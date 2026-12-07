@@ -1167,11 +1167,13 @@ async function approveAndSendActiveEmail() {
   if (!lead) return;
 
   const toEl = document.getElementById('insp-email-to');
+  const quickToEl = document.getElementById('ready-quick-email-input');
   const subjEl = document.getElementById('insp-email-subject');
   const bodyEl = document.getElementById('insp-email-body');
   const subEl = document.getElementById('insp-subdomain-input');
 
-  const recipientEmail = toEl ? toEl.value.trim() : lead.email;
+  const typedEmail = (toEl && toEl.value.trim()) || (quickToEl && quickToEl.value.trim()) || '';
+  const recipientEmail = typedEmail || lead.email;
   const customEmailSubject = subjEl ? subjEl.value.trim() : (lead.emailPitch ? lead.emailPitch.subject : '');
   const customEmailBody = bodyEl ? bodyEl.value.trim() : (lead.emailPitch ? lead.emailPitch.body : '');
   const shortSubdomain = subEl ? subEl.value.trim() : lead.shortSubdomain;
@@ -1559,18 +1561,142 @@ function renderRadar() {
 
   if (moreWrap) moreWrap.classList.remove('hidden');
 
-  listEl.innerHTML = leads.map((l, idx) => {
-    const shortName = formatShortBizName(l.businessName);
+  const headerHtml = `
+    <div class="flat-line-header">
+      <span>Name</span>
+      <span>Phone</span>
+      <span>Email</span>
+      <span>City</span>
+      <span>Tags</span>
+      <span>Rating</span>
+      <span></span>
+    </div>
+  `;
+
+  const rowsHtml = leads.map((l) => {
+    const fullName = String(l.businessName || 'Business').trim();
     const shortStar = formatShortStarRating(l.rating);
     const hasWeb = !!l.hasWebsite && /^https?:\/\//i.test(l.oldWebsiteUrl || '');
+    const phoneVal = (l.phone && String(l.phone).trim()) ? String(l.phone).trim() : '-';
+    const emailVal = (l.email && String(l.email).trim()) ? String(l.email).trim() : '-';
+    const cityRaw = (l.city || l.district || '-').split(',')[0].trim() || '-';
+    const indTag = getShortBusinessTagLabel(l);
 
-    const webBtnHtml = hasWeb
-      ? `<a href="${escapeHtml(l.oldWebsiteUrl)}" target="_blank" rel="noopener" class="row-mini-icon-btn" title="Open Website">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-        </a>`
-      : `<button type="button" class="row-mini-icon-btn dimmed" onclick="showRowQuickPopover('nowebsite', '${escapeHtml(l.id)}', event)" title="No Website">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
-        </button>`;
+    const statusTagHtml = hasWeb
+      ? `<a href="${escapeHtml(l.oldWebsiteUrl)}" target="_blank" rel="noopener" class="flat-tag tag-emerald" onclick="event.stopPropagation()" title="Open current website">has website</a>`
+      : `<span class="flat-tag tag-amber">no website</span>`;
+
+    const indTagHtml = indTag ? `<span class="flat-tag tag-indigo">${escapeHtml(indTag)}</span>` : '';
+
+    const phoneCellHtml = phoneVal !== '-'
+      ? `<button type="button" class="flat-cell-muted" onclick="copyTextHelper('${escapeHtml(phoneVal.replace(/'/g, "\\'"))}')" title="Click to copy phone">${escapeHtml(phoneVal)}</button>`
+      : `<span class="flat-cell-muted" style="cursor:default;">-</span>`;
+
+    const emailCellHtml = emailVal !== '-'
+      ? `<button type="button" class="flat-cell-muted" onclick="copyTextHelper('${escapeHtml(emailVal.replace(/'/g, "\\'"))}')" title="Click to copy email">${escapeHtml(emailVal)}</button>`
+      : `<span class="flat-cell-muted" style="cursor:default;">-</span>`;
+
+    const cityCellHtml = (l.mapsUrl && cityRaw !== '-')
+      ? `<a href="${escapeHtml(l.mapsUrl)}" target="_blank" rel="noopener" class="flat-cell-muted" title="Open on Google Maps">${escapeHtml(cityRaw)}</a>`
+      : `<span class="flat-cell-muted" style="cursor:default;">${escapeHtml(cityRaw)}</span>`;
+
+    return `
+      <div class="flat-line-row">
+        <button
+          type="button"
+          class="flat-cell-name"
+          onclick="openBusinessFullDetailsModal('${escapeHtml(l.id)}', event)"
+          title="${escapeHtml(fullName)}"
+        >${escapeHtml(fullName)}</button>
+
+        ${phoneCellHtml}
+
+        ${emailCellHtml}
+
+        ${cityCellHtml}
+
+        <div class="flat-cell-tags">
+          ${statusTagHtml}
+          ${indTagHtml}
+        </div>
+
+        <span class="flat-cell-rating">${escapeHtml(shortStar)}</span>
+
+        <button
+          type="button"
+          class="flat-dots-btn"
+          onclick="openRowActionMenu('${escapeHtml(l.id)}', event)"
+          title="Actions"
+          aria-label="Actions"
+        >⋯</button>
+      </div>
+    `;
+  }).join('');
+
+  listEl.innerHTML = `<div class="flat-table-inner">${headerHtml}${rowsHtml}</div>`;
+}
+
+function getShortBusinessTagLabel(lead = {}) {
+  const t = `${lead.category || ''} ${lead.businessName || ''}`.toLowerCase();
+  if (/silk|saree|handloom|pattu|textile|boutique/.test(t)) return 'silks';
+  if (/jewel|gold|thanga|diamond/.test(t)) return 'jewellery';
+  if (/dental|eye|clinic|hospital|ortho|medical|care/.test(t)) return 'healthcare';
+  if (/sweet|halwa|bakery|cafe|sub|deli|mess|restaurant|dining|biryani/.test(t)) return 'food';
+  if (/hotel|resort|residency|inn|mahal/.test(t)) return 'hotel';
+  if (/mart|supermarket|grocery|depart|retail|store/.test(t)) return 'retail';
+  if (/manufactur|pump|steel|cnc|industrial|engineer/.test(t)) return 'industrial';
+  if (/plumb|hvac|roof|construct|builder|electric/.test(t)) return 'services';
+  return '';
+}
+
+window.triggerDirectRowBuild = function triggerDirectRowBuild(leadId, ev) {
+  if (ev) ev.stopPropagation();
+  const pop = document.getElementById('row-quick-popover');
+  if (pop) pop.classList.add('hidden');
+  pendingTickBuildLeadId = leadId;
+  confirmTickBuildOk();
+};
+
+window.openRowActionMenu = function openRowActionMenu(leadId, ev) {
+  if (ev) ev.stopPropagation();
+  const pop = document.getElementById('row-quick-popover');
+  const lead = findLeadAny(leadId);
+  if (!pop || !lead) return;
+
+  const isSameOpen = !pop.classList.contains('hidden') && pop.dataset.menuLead === leadId;
+  if (isSameOpen) {
+    pop.classList.add('hidden');
+    pop.dataset.menuLead = '';
+    return;
+  }
+
+  const hasWeb = !!lead.hasWebsite && /^https?:\/\//i.test(lead.oldWebsiteUrl || '');
+  pop.dataset.menuLead = leadId;
+  pop.innerHTML = `
+    <button type="button" class="flat-menu-item primary-act" onclick="triggerDirectRowBuild('${escapeHtml(lead.id)}', event)">
+      <span>⚡</span><span>Build Website</span>
+    </button>
+    <button type="button" class="flat-menu-item" onclick="document.getElementById('row-quick-popover').classList.add('hidden');openBusinessFullDetailsModal('${escapeHtml(lead.id)}', event)">
+      <span>📋</span><span>Business Details</span>
+    </button>
+    <button type="button" class="flat-menu-item" onclick="document.getElementById('row-quick-popover').classList.add('hidden');openBusinessSeoModal('${escapeHtml(lead.id)}')">
+      <span>📊</span><span>SEO Report</span>
+    </button>
+    <button type="button" class="flat-menu-item" onclick="document.getElementById('row-quick-popover').classList.add('hidden');openLeadSkillsModal('${escapeHtml(lead.id)}', event)">
+      <span>🧩</span><span>Skills</span>
+    </button>
+    ${hasWeb ? `<a href="${escapeHtml(lead.oldWebsiteUrl)}" target="_blank" rel="noopener" class="flat-menu-item" onclick="document.getElementById('row-quick-popover').classList.add('hidden')"><span>🌐</span><span>Current Website ↗</span></a>` : ''}
+  `;
+  pop.classList.remove('hidden');
+
+  if (ev && ev.currentTarget) {
+    const rect = ev.currentTarget.getBoundingClientRect();
+    const left = Math.min(window.innerWidth - 205, Math.max(12, rect.right - 190));
+    const top = (rect.bottom + 185 > window.innerHeight) ? Math.max(12, rect.top - 175) : (rect.bottom + 6);
+    pop.style.left = `${left}px`;
+    pop.style.top = `${top}px`;
+  }
+};
 
 function ensureCleanBizDetailsModal() {
   let m = document.getElementById('clean-biz-details-modal');
@@ -1666,70 +1792,16 @@ window.openBusinessFullDetailsModal = function openBusinessFullDetailsModal(lead
   `;
 
   m.classList.remove('hidden');
-};
+}; /*
 
-    return `
-      <div class="clean-biz-row">
-        <!-- 1. Row Number -->
-        <span class="biz-row-num">${idx + 1}</span>
 
-        <!-- 2. Clickable Business Name (Opens Full Business Details) + Verified Tick -->
-        <div class="biz-row-name-cell">
-          <button
-            type="button"
-            class="biz-short-name"
-            style="background:transparent;border:none;padding:0;text-align:left;cursor:pointer;font-family:inherit;"
-            onmouseover="this.style.color='var(--green)';this.style.textDecoration='underline'"
-            onmouseout="this.style.color='var(--ink)';this.style.textDecoration='none'"
-            onclick="openBusinessFullDetailsModal('${escapeHtml(l.id)}', event)"
-            title="Click to view full details of ${escapeHtml(l.businessName)}"
-          >${escapeHtml(shortName)}</button>
-          <button type="button" class="biz-verify-tick" onclick="openWhySelectedModal('${escapeHtml(l.id)}')" title="Verified Real Business">✓</button>
-        </div>
-
-        <!-- 3. Star Rating (4.4 ★) -->
-        <span class="biz-star-cell">${escapeHtml(shortStar)}</span>
-
-        <!-- 4. Location Icon -->
-        <button type="button" class="row-mini-icon-btn" onclick="showRowQuickPopover('location', '${escapeHtml(l.id)}', event)" title="Location">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-        </button>
-
-        <!-- 5. SEO Report Icon -->
-        <button type="button" class="row-mini-icon-btn" onclick="openBusinessSeoModal('${escapeHtml(l.id)}')" title="SEO Report">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-        </button>
-
-        <!-- 6. Phone / Call Icon -->
-        <button type="button" class="row-mini-icon-btn" onclick="showRowQuickPopover('phone', '${escapeHtml(l.id)}', event)" title="Phone">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-        </button>
-
-        <!-- 7. Mail Icon -->
-        <button type="button" class="row-mini-icon-btn" onclick="showRowQuickPopover('mail', '${escapeHtml(l.id)}', event)" title="Email">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
-        </button>
-
-        <!-- 8. Website Icon -->
-        ${webBtnHtml}
 
         <!-- 9. Skills Icon -->
         <button type="button" class="row-mini-icon-btn" onclick="openLeadSkillsModal('${escapeHtml(l.id)}', event)" title="Skills">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.315 8.685a.98.98 0 0 1 .837-.276c.47.07.802.48.968.925a2.501 2.501 0 1 0 3.214-3.214c-.446-.166-.855-.497-.925-.968a.979.979 0 0 1 .276-.837l1.61-1.61a2.404 2.404 0 0 1 3.409 0l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z"/></svg>
         </button>
 
-        <!-- 10. Small Tick Box -> Shows "OK" -> Builds Website -->
-        <input
-          type="checkbox"
-          id="row-cb-${escapeHtml(l.id)}"
-          class="row-build-tickbox"
-          onchange="onRowBuildCheckboxToggle('${escapeHtml(l.id)}', this)"
-          title="Tick to Build Website"
-        />
-      </div>
-    `;
-  }).join('');
-}
+*/
 
 function renderLibrary() {
   const listEl = document.getElementById('library-list');
@@ -1756,7 +1828,7 @@ function renderLibrary() {
   const active = getActiveLead();
   listEl.innerHTML = developed.map(l => `
     <button type="button" class="lib-item ${active && active.id === l.id ? 'active' : ''}" onclick="selectFromLibrary('${l.id}')">
-      <div class="lib-item-sub">${escapeHtml(l.shortSubdomain)}.vimsenterprise.com</div>
+      <div class="lib-item-sub">/hosted/${escapeHtml(l.shortSubdomain || l.slug)}</div>
       <div class="lib-item-title">${escapeHtml(l.businessName)}</div>
       <div class="lib-item-meta">
         <span>${l.approvedOk ? '✓ Emailed' : '● Ready'}</span>
@@ -1853,13 +1925,18 @@ function renderPipelineAndInspector() {
     const descEl = document.getElementById('ready-banner-desc');
     const approveBtn = document.getElementById('btn-approve-send-main');
     const rebuildSendBtn = document.getElementById('btn-rebuild-send-another');
+    const quickToEl = document.getElementById('ready-quick-email-input');
+    if (quickToEl && quickToEl.dataset.leadId !== lead.id) {
+      quickToEl.dataset.leadId = lead.id;
+      quickToEl.value = lead.email || '';
+    }
     if (lead.approvedOk) {
       descEl.innerHTML = `Sent to <strong>${escapeHtml(lead.email)}</strong> (${escapeHtml(lead.emailSentAt || '')})`;
-      approveBtn.textContent = '✉ Resend Email';
+      approveBtn.textContent = '✉ Send Email';
       if (rebuildSendBtn) rebuildSendBtn.classList.remove('hidden');
     } else {
-      descEl.innerHTML = `<strong>${escapeHtml(lead.businessName)}</strong> · Design #${(lead.themeVariant || 0) + 1} · ${escapeHtml(lead.email)}`;
-      approveBtn.textContent = '✓ Approve & Send Email';
+      descEl.innerHTML = `<strong>${escapeHtml(lead.businessName)}</strong> · Design #${(lead.themeVariant || 0) + 1}`;
+      approveBtn.textContent = '✓ Send Email';
       if (rebuildSendBtn) rebuildSendBtn.classList.add('hidden');
     }
   } else {
@@ -2092,7 +2169,7 @@ function renderInspectorContent() {
       </div>
       <div class="preview-browser-bar">
         <span class="mini-label">PREVIEW</span>
-        <div class="preview-url-pill">http://localhost:4600/hosted/${escapeHtml(lead.slug)}</div>
+        <div class="preview-url-pill">${escapeHtml(lead.deployedLiveUrl || ('https://4600-agrdmvveixydgetclyc7gzeaju.instabox.tech/hosted/' + lead.slug))}</div>
       </div>
       <iframe
         id="live-website-iframe"
