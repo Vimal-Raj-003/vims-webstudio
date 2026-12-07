@@ -258,7 +258,8 @@ function extractInternalSubpages(html, baseUrl) {
     if (u.href.replace(/\/$/, '') === baseUrl.replace(/\/$/, '')) continue;
 
     const label = cleanText(m[2]).slice(0, 36);
-    const priority = /(room|suite|gallery|photo|product|collection|jewel|service|department|doctor|facilit|banquet|dining|restaurant|about)/i.test(u.pathname + ' ' + label) ? 2 : 1;
+    const isContactPage = /(contact|reach|enquir|connect|support)/i.test(u.pathname + ' ' + label);
+    const priority = isContactPage ? 9 : (/(room|suite|gallery|photo|product|collection|jewel|service|department|doctor|facilit|banquet|dining|restaurant|about)/i.test(u.pathname + ' ' + label) ? 2 : 1);
     if (!links.some(l => l.url === u.href)) {
       links.push({ url: u.href, label, priority });
     }
@@ -439,12 +440,25 @@ async function collectFullBrandData(lead, { hostingerIp, baseDomain, useHeadless
     .filter(l => l && l.length >= 3 && l.length <= 26 && !/^(home|click|more|read more|index)$/i.test(l))
     .slice(0, 6);
 
-  // Extract real emails & social links from site
-  const emailMatches = (combinedHtml.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || []).filter(
-    e => !/(example|sentry|wixpress|schema|w3\.org|\.png|\.jpg|\.webp|\.gif)/i.test(e)
+  // Extract real emails (prioritizing explicit mailto: links first, then page emails) & social links from site
+  const mailtoMatches = [];
+  const mailtoRe = /href\s*=\s*["']mailto:([^"'?&\s>]+)/gi;
+  let mm;
+  while ((mm = mailtoRe.exec(combinedHtml)) !== null) {
+    const em = decodeURIComponent(mm[1] || '').trim();
+    if (/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(em)) mailtoMatches.push(em);
+  }
+  const regexEmails = (combinedHtml.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || []);
+  const emailMatches = [...mailtoMatches, ...regexEmails].filter(
+    e => !/(example|sentry|wixpress|schema|w3\.org|cloudflare|wordpress|yoursite|yourdomain|\.png|\.jpg|\.webp|\.gif|\.svg|\.css|\.js)/i.test(e)
   );
-  if (emailMatches[0] && (!lead.email || /^(info|contact)@/.test(lead.email))) {
-    lead.email = emailMatches[0];
+  if (emailMatches[0]) {
+    lead.ownerEmail = emailMatches[0];
+    if (!lead.customEmailProvided && (!lead.email || /^(info|contact)@/.test(lead.email))) {
+      lead.email = emailMatches[0];
+    }
+  } else if (!lead.ownerEmail && lead.email) {
+    lead.ownerEmail = lead.email;
   }
 
   const ytMatch = combinedHtml.match(/https?:\/\/(?:www\.)?(?:youtube\.com\/(?:@|channel\/|c\/|user\/)[^\s"'<>]+|youtu\.be\/[^\s"'<>]+)/i);

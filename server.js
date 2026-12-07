@@ -2987,6 +2987,9 @@ const server = http.createServer(async (req, res) => {
     const defaultPhoneMap = { TN: '+91 98400 00000', US: '+1 (214) 555-0100', DUBAI: '+971 4 300 0000', AU: '+61 2 9000 0000' };
     const activeSkillProf = body.skillOverrides || loadActiveSkillProfile();
 
+    const customClientEmail = typeof body.clientEmail === 'string' ? body.clientEmail.trim() : '';
+    const fallbackOwnerEmail = isUrl ? `info@${cleanedHost}` : `contact@${slug}.com`;
+
     const record = {
       id,
       slug,
@@ -3014,7 +3017,9 @@ const server = http.createServer(async (req, res) => {
       websiteAgeAndFlaws: isUrl
         ? `Direct live crawl & 20-Skill redesign for ${cleanedHost}.`
         : `Direct 20-Skill official website build requested for ${displayName}.`,
-      email: isUrl ? `info@${cleanedHost}` : `contact@${slug}.com`,
+      ownerEmail: fallbackOwnerEmail,
+      customEmailProvided: !!customClientEmail,
+      email: customClientEmail || fallbackOwnerEmail,
       phone: defaultPhoneMap[regionCode] || '+91 98400 00000',
       themeVariant: Number(body.themeVariant) || 0,
       customInstruction: [body.designStyle || '', activeSkillProf.customBackendText || ''].filter(Boolean).join(' • '),
@@ -3188,11 +3193,23 @@ const server = http.createServer(async (req, res) => {
     const lead = ALL_CATALOG_MAP.get(body.id);
     if (!lead) return sendJson(res, 404, { error: 'Lead not found' });
 
+    if (!lead.ownerEmail && lead.email) {
+      lead.ownerEmail = lead.email;
+    }
     if (typeof body.shortSubdomain === 'string' && body.shortSubdomain.trim()) {
       lead.shortSubdomain = body.shortSubdomain.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
     }
-    if (typeof body.recipientEmail === 'string' && body.recipientEmail.trim()) {
-      lead.email = body.recipientEmail.trim();
+    const targetRecipientEmail =
+      (typeof body.recipientEmail === 'string' && body.recipientEmail.trim())
+        ? body.recipientEmail.trim()
+        : (lead.ownerEmail || lead.email || '').trim();
+    if (!targetRecipientEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetRecipientEmail)) {
+      return sendJson(res, 400, { ok: false, error: 'Please enter a valid email address (e.g. name@domain.com).' });
+    }
+    lead.lastSentEmail = targetRecipientEmail;
+    lead.sentRecipients = Array.isArray(lead.sentRecipients) ? lead.sentRecipients : [];
+    if (!lead.sentRecipients.includes(targetRecipientEmail)) {
+      lead.sentRecipients.push(targetRecipientEmail);
     }
     if (typeof body.deployCodeCommand === 'string' && body.deployCodeCommand.trim()) {
       lead.deployCodeCommand = body.deployCodeCommand.trim();
@@ -3234,7 +3251,7 @@ const server = http.createServer(async (req, res) => {
 
     // Send real email through BillionMail (billionmail.vimsenterprise.com -> vimal@vimsenterprise.com)
     let smtpResult = await sendRealEmailViaGmail({
-      to: lead.email,
+      to: targetRecipientEmail,
       subject: finalSubject,
       bodyText: finalBody,
       leadId: lead.id
@@ -3247,7 +3264,8 @@ const server = http.createServer(async (req, res) => {
     lead.smtpSenderUsed = PRIMARY_COMPANY_EMAIL;
     engineDb.upsertBusiness(lead);
     engineDb.logTrackingEvent(lead.id, 'email_sent', {
-      to: lead.email,
+      to: targetRecipientEmail,
+      ownerEmail: lead.ownerEmail || lead.email,
       sender: PRIMARY_COMPANY_EMAIL,
       mailServer: BILLIONMAIL_HOST,
       smtpOk: !!smtpResult.ok,
@@ -3261,7 +3279,7 @@ const server = http.createServer(async (req, res) => {
       smtpSender: lead.smtpSenderUsed,
       mailServer: BILLIONMAIL_HOST,
       notification: smtpResult.ok
-        ? `✉️ Sent via BillionMail (${PRIMARY_COMPANY_EMAIL}) to ${lead.email}!`
+        ? `✉️ Sent via BillionMail (${PRIMARY_COMPANY_EMAIL}) to ${targetRecipientEmail}!`
         : `⚠️ BillionMail Notice: ${smtpResult.error || 'check credentials'}`,
       lead
     });

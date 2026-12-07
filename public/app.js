@@ -946,8 +946,10 @@ async function loadMoreRadar() {
 // ============================================================================
 async function createWebsiteFromDirectUrl() {
   const inputEl = document.getElementById('direct-url-input');
+  const emailEl = document.getElementById('direct-email-input');
   const styleEl = document.getElementById('design-style-select');
   const urlOrName = inputEl ? inputEl.value.trim() : '';
+  const clientEmail = emailEl ? emailEl.value.trim() : '';
   if (!urlOrName) {
     if (inputEl) inputEl.focus();
     showToast('Please paste a business website URL or type a business name.');
@@ -961,6 +963,7 @@ async function createWebsiteFromDirectUrl() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         urlOrName,
+        clientEmail,
         region: directRegion,
         designStyle: styleEl ? styleEl.value : 'Auto-Match Industry Style'
       })
@@ -968,9 +971,17 @@ async function createWebsiteFromDirectUrl() {
     const data = await res.json();
     if (data.ok && data.lead) {
       inputEl.value = '';
+      if (emailEl) emailEl.value = '';
       activeLeadId = data.lead.id;
       activeInspectorTab = 'website';
       await fetchState();
+      if (clientEmail) {
+        const quickToEl = document.getElementById('ready-quick-email-input');
+        if (quickToEl) {
+          quickToEl.dataset.leadId = data.lead.id;
+          quickToEl.value = clientEmail;
+        }
+      }
       startLivePipelineAnimation(data.lead.id);
       scrollToSection('sec-pipeline-inspector', 'nav-inspector');
     }
@@ -1161,7 +1172,7 @@ function setInspectorTab(tabName) {
   renderInspectorContent();
 }
 
-async function approveAndSendActiveEmail() {
+async function approveAndSendActiveEmail(explicitEmail = '') {
   if (!activeLeadId) return;
   const lead = getActiveLead();
   if (!lead) return;
@@ -1172,8 +1183,20 @@ async function approveAndSendActiveEmail() {
   const bodyEl = document.getElementById('insp-email-body');
   const subEl = document.getElementById('insp-subdomain-input');
 
-  const typedEmail = (toEl && toEl.value.trim()) || (quickToEl && quickToEl.value.trim()) || '';
-  const recipientEmail = typedEmail || lead.email;
+  const ownerEm = (lead.ownerEmail || lead.email || '').trim();
+  const recipientEmail = (
+    explicitEmail.trim() ||
+    (quickToEl && quickToEl.value.trim()) ||
+    (toEl && toEl.value.trim()) ||
+    ownerEm
+  );
+
+  if (!recipientEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail)) {
+    showToast('Please enter a valid email address (e.g. name@gmail.com).');
+    if (quickToEl) quickToEl.focus();
+    return;
+  }
+
   const customEmailSubject = subjEl ? subjEl.value.trim() : (lead.emailPitch ? lead.emailPitch.subject : '');
   const customEmailBody = bodyEl ? bodyEl.value.trim() : (lead.emailPitch ? lead.emailPitch.body : '');
   const shortSubdomain = subEl ? subEl.value.trim() : lead.shortSubdomain;
@@ -1195,6 +1218,8 @@ async function approveAndSendActiveEmail() {
     if (data.ok) {
       showToast(data.notification);
       await fetchState();
+    } else if (data.error) {
+      showToast(data.error);
     }
     if (workflowMode === 'auto') {
       setTimeout(() => runNextAutoBusiness(), 1500);
@@ -1208,6 +1233,50 @@ async function approveAndSendActiveEmail() {
     showTopLoader(false);
   }
 }
+
+window.sendWebsiteToOwnerEmail = async function sendWebsiteToOwnerEmail() {
+  const lead = getActiveLead();
+  if (!lead) return;
+  const ownerEm = (lead.ownerEmail || lead.email || '').trim();
+  if (!ownerEm) {
+    showToast('No business owner email found online — please type an email ID in the box next to Send.');
+    const q = document.getElementById('ready-quick-email-input');
+    if (q) q.focus();
+    return;
+  }
+  await approveAndSendActiveEmail(ownerEm);
+};
+
+window.sendWebsiteToTypedEmail = async function sendWebsiteToTypedEmail() {
+  const q = document.getElementById('ready-quick-email-input');
+  const typed = q ? q.value.trim() : '';
+  if (!typed) {
+    showToast('Type any email ID in the box first, or click "Send to Owner".');
+    if (q) q.focus();
+    return;
+  }
+  await approveAndSendActiveEmail(typed);
+};
+
+window.sendWebsiteFromEmailTab = async function sendWebsiteFromEmailTab() {
+  const toEl = document.getElementById('insp-email-to');
+  const typed = toEl ? toEl.value.trim() : '';
+  await approveAndSendActiveEmail(typed);
+};
+
+window.focusCustomEmailSendForLead = function focusCustomEmailSendForLead(leadId) {
+  selectFromLibrary(leadId);
+  activeInspectorTab = 'website';
+  renderPipelineAndInspector();
+  scrollToSection('sec-pipeline-inspector', 'nav-inspector');
+  setTimeout(() => {
+    const q = document.getElementById('ready-quick-email-input');
+    if (q) {
+      q.focus();
+      q.select();
+    }
+  }, 120);
+};
 
 // ============================================================================
 // FETCH & RENDER ALL STUDIO SECTIONS
@@ -1928,20 +1997,34 @@ function renderPipelineAndInspector() {
   if (isComplete) {
     readyBanner.classList.remove('hidden');
     const descEl = document.getElementById('ready-banner-desc');
+    const ownerBtn = document.getElementById('btn-send-owner-email');
     const approveBtn = document.getElementById('btn-approve-send-main');
     const rebuildSendBtn = document.getElementById('btn-rebuild-send-another');
     const quickToEl = document.getElementById('ready-quick-email-input');
+    const ownerEm = (lead.ownerEmail || lead.email || '').trim();
+    const lastEm = (lead.lastSentEmail || lead.email || '').trim();
+
+    if (ownerBtn) {
+      if (ownerEm) {
+        ownerBtn.classList.remove('hidden');
+        ownerBtn.textContent = `🏢 Owner (${ownerEm})`;
+        ownerBtn.title = `Send directly to business owner email: ${ownerEm}`;
+      } else {
+        ownerBtn.classList.add('hidden');
+      }
+    }
+
     if (quickToEl && quickToEl.dataset.leadId !== lead.id) {
       quickToEl.dataset.leadId = lead.id;
-      quickToEl.value = lead.email || '';
+      quickToEl.value = lead.customEmailProvided ? (lead.email || '') : '';
     }
     if (lead.approvedOk) {
-      descEl.innerHTML = `Sent to <strong>${escapeHtml(lead.email)}</strong> (${escapeHtml(lead.emailSentAt || '')})`;
-      approveBtn.textContent = '✉ Send Email';
+      descEl.innerHTML = `<strong>${escapeHtml(lead.businessName)}</strong> · Sent to <strong>${escapeHtml(lastEm)}</strong>`;
+      approveBtn.textContent = '✉ Send';
       if (rebuildSendBtn) rebuildSendBtn.classList.remove('hidden');
     } else {
       descEl.innerHTML = `<strong>${escapeHtml(lead.businessName)}</strong> · Design #${(lead.themeVariant || 0) + 1}`;
-      approveBtn.textContent = '✓ Send Email';
+      approveBtn.textContent = '✉ Send';
       if (rebuildSendBtn) rebuildSendBtn.classList.add('hidden');
     }
   } else {
@@ -2023,10 +2106,16 @@ function renderInspectorContent() {
                       🧩 ${feCount + beCount + secCount} Skills
                     </button>
                   </td>
-                  <td style="font-size:0.76rem;">${escapeHtml(l.email || '—')}</td>
+                  <td style="font-size:0.76rem;">
+                    <div>${escapeHtml(l.lastSentEmail || l.ownerEmail || l.email || '—')}</div>
+                    ${(Array.isArray(l.sentRecipients) && l.sentRecipients.length > 1) ? `<div style="font-size:0.68rem;color:var(--ink-muted);">+${l.sentRecipients.length - 1} more sent</div>` : ''}
+                  </td>
                   <td>${statusBadge}</td>
                   <td>
                     <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                      <button type="button" class="btn-ghost sm" style="font-size:0.7rem;padding:4px 9px;" onclick="focusCustomEmailSendForLead('${escapeHtml(l.id)}')">
+                        ✉ Send to Email
+                      </button>
                       <button type="button" class="btn-ghost sm" style="font-size:0.7rem;padding:4px 9px;" onclick="editSpecificLeadDesign('${escapeHtml(l.id)}')">
                         ✏️ Edit
                       </button>
@@ -2189,10 +2278,14 @@ function renderInspectorContent() {
 
   if (activeInspectorTab === 'email') {
     const pitch = lead.emailPitch || { subject: '', body: '' };
+    const ownerEm = (lead.ownerEmail || lead.email || '').trim();
     panel.innerHTML = `
       <div class="field-block">
-        <label class="mini-label">TO (CLIENT EMAIL — AUTO-FILLED FROM BUSINESS)</label>
-        <input type="email" id="insp-email-to" class="field-input" value="${escapeHtml(lead.email || '')}" />
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <label class="mini-label">TO (TYPE ANY EMAIL ID OR USE BUSINESS OWNER EMAIL)</label>
+          ${ownerEm ? `<button type="button" class="btn-ghost sm" style="font-size:0.7rem;padding:2px 8px;" onclick="document.getElementById('insp-email-to').value='${escapeHtml(ownerEm.replace(/'/g, "\\'"))}'">🏢 Use Owner: ${escapeHtml(ownerEm)}</button>` : ''}
+        </div>
+        <input type="email" id="insp-email-to" class="field-input" placeholder="Type any email ID..." value="${escapeHtml(lead.lastSentEmail || ownerEm)}" />
       </div>
       <div class="field-block">
         <label class="mini-label">SUBJECT</label>
@@ -2202,7 +2295,7 @@ function renderInspectorContent() {
         <label class="mini-label">POSITIVE PITCH EMAIL BODY (FROM vimal@vimsenterprise.com • BillionMail)</label>
         <textarea id="insp-email-body" class="field-textarea">${escapeHtml(pitch.body || '')}</textarea>
       </div>
-      <button type="button" class="btn-green" onclick="approveAndSendActiveEmail()">✓ Approve &amp; Send Email Now</button>
+      <button type="button" class="btn-green" onclick="sendWebsiteFromEmailTab()">✓ Send Website Link to Above Email</button>
     `;
     return;
   }

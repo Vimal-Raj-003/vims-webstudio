@@ -1132,6 +1132,15 @@
               </button>
             </div>
 
+            <input
+              type="email"
+              id="direct-email-input"
+              class="field-input"
+              placeholder="Optional: Type email ID..."
+              autocomplete="off"
+              style="margin:0;height:38px;max-width:230px;min-width:175px;font-size:0.78rem;"
+            />
+
             <div class="region-seg">
               <button type="button" id="direct-reg-tn" class="seg-opt active" onclick="setDirectRegion('TN')">TN</button>
               <button type="button" id="direct-reg-us" class="seg-opt" onclick="setDirectRegion('US')">US</button>
@@ -1195,21 +1204,34 @@
             <div id="ready-to-send-banner" class="ready-banner hidden">
               <div id="ready-banner-desc" class="ready-desc">Ready</div>
               <div class="ready-actions" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <input
-                  type="email"
-                  id="ready-quick-email-input"
-                  class="field-input"
-                  placeholder="Enter client email..."
-                  style="height:34px;min-width:210px;max-width:250px;padding:0 10px;font-size:0.78rem;"
-                />
-                <button type="button" id="btn-approve-send-main" class="btn-green" onclick="approveAndSendActiveEmail()">
-                  ✓ Send Email
+                <button
+                  type="button"
+                  id="btn-send-owner-email"
+                  class="btn-ghost sm"
+                  style="height:34px;padding:0 11px;border-color:var(--green-border);color:var(--ink);font-weight:700;"
+                  onclick="sendWebsiteToOwnerEmail()"
+                  title="Send directly to the business owner's online email"
+                >
+                  🏢 Send to Owner
                 </button>
+                <div style="display:inline-flex;align-items:center;gap:6px;">
+                  <input
+                    type="email"
+                    id="ready-quick-email-input"
+                    class="field-input"
+                    placeholder="Type any email ID to send..."
+                    onkeydown="if(event.key==='Enter'){event.preventDefault();sendWebsiteToTypedEmail();}"
+                    style="margin:0;height:34px;min-width:215px;max-width:250px;padding:0 10px;font-size:0.78rem;"
+                  />
+                  <button type="button" id="btn-approve-send-main" class="btn-green" style="height:34px;padding:0 13px;" onclick="sendWebsiteToTypedEmail()">
+                    ✉ Send
+                  </button>
+                </div>
                 <button type="button" id="btn-rebuild-send-another" class="btn-ghost sm hidden" style="border-color:var(--green-border);color:var(--green);font-weight:800;" onclick="rebuildAnotherWebsiteAndSendActive()">
                   🔄 Build Another &amp; Send
                 </button>
                 <button type="button" class="btn-ghost sm" onclick="editAndRedesignActiveWebsite()">
-                  ✏️ Edit Website
+                  ✏️ Edit
                 </button>
               </div>
             </div>
@@ -1281,6 +1303,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261207_globemed1"></script>
+  <script src="app.js?v=20261207_dualemail1"></script>
 </body>
 </html>
