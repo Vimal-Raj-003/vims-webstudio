@@ -3,6 +3,7 @@ const https = require('https');
 const tls = require('tls');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const { exec } = require('child_process');
 
 // Option 1 Modular Automation Engine (SQLite DB + Places Discovery + Deep Auditor + Live AI Builder + Vercel DNS Deployer)
@@ -2483,8 +2484,14 @@ const server = http.createServer(async (req, res) => {
 
     const diskIndex = path.join(GENERATED_SITES_DIR, lead ? (lead.slug || lead.id) : slug, 'index.html');
     if (fs.existsSync(diskIndex)) {
+      const htmlBuf = fs.readFileSync(diskIndex);
+      if (/\bgzip\b/i.test(req.headers['accept-encoding'] || '') && htmlBuf.length > 1024) {
+        const gz = zlib.gzipSync(htmlBuf);
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding', ...sec.getSecurityHeaders() });
+        return res.end(gz);
+      }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ...sec.getSecurityHeaders() });
-      return res.end(fs.readFileSync(diskIndex));
+      return res.end(htmlBuf);
     }
 
     if (!lead) {
@@ -2725,7 +2732,13 @@ const server = http.createServer(async (req, res) => {
     const judgeRun = runThreeAgentAnalyzeBatch(rawRegionAll, curReg, activeDistrictQuery);
     const regionAll = judgeRun.approvedLeads;
 
-    return sendJson(res, 200, {
+    const slimLead = (l) => {
+      if (!l || !l.aiGeneratedHtml) return l;
+      const { aiGeneratedHtml, ...rest } = l;
+      return rest;
+    };
+
+    const statePayload = {
       subscriptions: SUBSCRIPTIONS,
       selectedProvider,
       analyzeMenuOpen,
@@ -2761,10 +2774,24 @@ const server = http.createServer(async (req, res) => {
         clientsViewed: viewedLeads.length,
         clientsReplied: repliedLeads.length
       },
-      leads: displayedLeads,
-      allLeads: allTracked,
+      leads: displayedLeads.map(slimLead),
+      allLeads: allTracked.map(slimLead),
       chatHistory
-    });
+    };
+
+    const jsonBuf = Buffer.from(JSON.stringify(statePayload), 'utf8');
+    if (/\bgzip\b/i.test(req.headers['accept-encoding'] || '') && jsonBuf.length > 1024) {
+      const gz = zlib.gzipSync(jsonBuf);
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Encoding': 'gzip',
+        'Vary': 'Accept-Encoding',
+        'Cache-Control': 'no-store',
+        'Access-Control-Allow-Origin': '*'
+      });
+      return res.end(gz);
+    }
+    return sendJson(res, 200, statePayload);
   }
 
   // POST /api/analyze-action
@@ -3264,11 +3291,22 @@ const server = http.createServer(async (req, res) => {
       return res.end('Not found');
     }
     const ext = path.extname(filePath).toLowerCase();
+    const hasVer = parsedUrl.searchParams.has('v') || ext === '.ico' || ext === '.svg' || ext === '.png' || ext === '.woff2';
+    const cacheHdr = hasVer ? 'public, max-age=86400' : 'no-cache';
+    const canGzip = /\.(html|js|css|svg|json)$/i.test(ext) && content.length > 1024 && /\bgzip\b/i.test(req.headers['accept-encoding'] || '');
+    if (canGzip) {
+      const gz = zlib.gzipSync(content);
+      res.writeHead(200, {
+        'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+        'Content-Encoding': 'gzip',
+        'Vary': 'Accept-Encoding',
+        'Cache-Control': cacheHdr
+      });
+      return res.end(gz);
+    }
     res.writeHead(200, {
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-      'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
-      'Pragma': 'no-cache',
-      'Expires': '0'
+      'Cache-Control': cacheHdr
     });
     res.end(content);
   });
