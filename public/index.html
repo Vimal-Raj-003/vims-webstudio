@@ -1208,22 +1208,22 @@
                   type="button"
                   id="btn-send-owner-email"
                   class="btn-ghost sm"
-                  style="height:34px;padding:0 11px;border-color:var(--green-border);color:var(--ink);font-weight:700;"
+                  style="height:34px;padding:0 11px;border-color:var(--green-border);color:var(--ink);font-weight:700;white-space:nowrap;"
                   onclick="sendWebsiteToOwnerEmail()"
                   title="Send directly to the business owner's online email"
                 >
                   🏢 Send to Owner
                 </button>
-                <div style="display:inline-flex;align-items:center;gap:6px;">
+                <div style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
                   <input
                     type="email"
                     id="ready-quick-email-input"
                     class="field-input"
                     placeholder="Type any email ID to send..."
                     onkeydown="if(event.key==='Enter'){event.preventDefault();sendWebsiteToTypedEmail();}"
-                    style="margin:0;height:34px;min-width:215px;max-width:250px;padding:0 10px;font-size:0.78rem;"
+                    style="margin:0;height:34px;min-width:205px;max-width:240px;padding:0 10px;font-size:0.78rem;"
                   />
-                  <button type="button" id="btn-approve-send-main" class="btn-green" style="height:34px;padding:0 13px;" onclick="sendWebsiteToTypedEmail()">
+                  <button type="button" id="btn-approve-send-main" class="btn-green" style="height:34px;padding:0 14px;white-space:nowrap;flex-shrink:0;" onclick="sendWebsiteToTypedEmail()">
                     ✉ Send
                   </button>
                 </div>
