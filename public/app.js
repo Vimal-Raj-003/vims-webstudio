@@ -2636,105 +2636,239 @@ async function openWhySelectedModal(leadId) {
   }
 }
 
+function renderLighthouseRingSvg(score, size = 54) {
+  const s = Math.max(0, Math.min(100, Number(score) || 0));
+  const color = s >= 90 ? '#10b981' : (s >= 50 ? '#f59e0b' : '#ef4444');
+  const bgTrack = s >= 90 ? 'rgba(16,185,129,0.16)' : (s >= 50 ? 'rgba(245,158,11,0.16)' : 'rgba(239,68,68,0.16)');
+  const r = 21;
+  const circ = (2 * Math.PI * r).toFixed(2);
+  const dash = ((Math.max(4, s) / 100) * 2 * Math.PI * r).toFixed(2);
+  return `
+    <svg width="${size}" height="${size}" viewBox="0 0 52 52" style="flex-shrink:0;display:block;">
+      <circle cx="26" cy="26" r="${r}" fill="none" stroke="${bgTrack}" stroke-width="4.5"></circle>
+      <circle cx="26" cy="26" r="${r}" fill="none" stroke="${color}" stroke-width="4.5" stroke-linecap="round"
+        stroke-dasharray="${dash} ${circ}" transform="rotate(-90 26 26)"></circle>
+      <text x="26" y="30" text-anchor="middle" fill="${color}" font-size="13" font-weight="800" font-family="Inter, system-ui, sans-serif">${s}</text>
+    </svg>
+  `;
+}
+
 function buildSeoReportHtmlView(rep, leadId) {
-  const starOnly = rep.starOnly || ((String(rep.rating || '').match(/([345]\.\d)/) || [])[1] ? `${(String(rep.rating || '').match(/([345]\.\d)/) || [])[1]} ★` : '4.4 ★');
-  const revSub = rep.reviewsSub || ((String(rep.rating || '').match(/\(([^)]+)\)/) || [])[1] || 'Verified Reviews');
-  const searchBig = rep.searchNum || String(rep.monthlySearches || '5,000+').split(' ')[0];
+  const starOnly = rep.starOnly || '4.5 ★';
+  const revSub = rep.reviewsSub || 'Verified Reviews';
+  const searchBig = rep.monthlySearches || `${rep.searchNum || '5,000+'} / mo`;
+  const pillars = Array.isArray(rep.pillars) && rep.pillars.length ? rep.pillars : [
+    { label: 'SEO Health', before: rep.beforeScore || 31, after: rep.afterScore || 98, detail: 'Meta, Sitemap & Schema' },
+    { label: 'Mobile & Core Web Vitals', before: Math.max(0, (rep.beforeScore || 31) - 4), after: 97, detail: 'LCP < 1.2s Responsive' },
+    { label: 'Local Pack & Maps Rank', before: 28, after: 96, detail: `${rep.city} Top-3 Visibility` },
+    { label: 'AI Search (ChatGPT / Gemini)', before: 0, after: 95, detail: 'JSON-LD + FAQPage Schema' }
+  ];
+  const compMatrix = Array.isArray(rep.competitorMatrix) ? rep.competitorMatrix : [];
+  const kwGaps = Array.isArray(rep.keywordGaps) ? rep.keywordGaps : [];
+  const techRows = Array.isArray(rep.technicalAudit) ? rep.technicalAudit : [];
+  const roadmap = Array.isArray(rep.roadmap) ? rep.roadmap : [];
+
+  const thStyle = 'padding:9px 10px;text-align:left;font-size:0.71rem;font-weight:600;color:var(--ink-muted);border-bottom:1px solid var(--border);white-space:nowrap;';
+  const tdStyle = 'padding:10px 10px;font-size:0.78rem;color:var(--ink-sec);border-bottom:1px solid var(--border);vertical-align:middle;';
+  const secTitleStyle = 'font-size:0.74rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:var(--ink);margin:20px 0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px;';
 
   return `
-    <!-- Clean Header Row -->
-    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;">
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <span style="font-size:1.05rem;font-weight:800;color:var(--ink);">${escapeHtml(rep.businessName)}</span>
-        <span class="tag-chip">📍 ${escapeHtml(rep.city)}</span>
-      </div>
-      <a href="/api/seo-report/${encodeURIComponent(leadId)}/pdf" target="_blank" class="btn-green" style="text-decoration:none;font-size:0.76rem;padding:7px 14px;">
-        ⬇ PDF Report ↗
-      </a>
-    </div>
-
-    <!-- Row 1: 4 Crisp Equal KPI Boxes (Zero Wrapping, Zero Paragraphs) -->
-    <div style="display:grid;grid-template-columns:repeat(4,minmax(125px,1fr));gap:10px;margin-bottom:14px;">
-      <div class="spec-box" style="text-align:center;padding:13px 10px;border-color:rgba(250,204,21,0.4);">
-        <div class="mini-label" style="color:#facc15;">RATING</div>
-        <div style="font-size:1.45rem;font-weight:900;color:#facc15;margin:5px 0 3px;">${escapeHtml(starOnly)}</div>
-        <div class="mini-meta">${escapeHtml(revSub)}</div>
-      </div>
-
-      <div class="spec-box" style="text-align:center;padding:13px 10px;border-color:rgba(56,189,248,0.4);">
-        <div class="mini-label" style="color:#38bdf8;">GOOGLE SEARCH</div>
-        <div style="font-size:1.45rem;font-weight:900;color:#38bdf8;margin:5px 0 3px;">${escapeHtml(searchBig)}</div>
-        <div class="mini-meta">Per Month</div>
-      </div>
-
-      <div class="spec-box" style="text-align:center;padding:13px 10px;border-color:rgba(244,63,94,0.45);">
-        <div class="mini-label" style="color:#fb7185;">TODAY</div>
-        <div style="font-size:1.45rem;font-weight:900;color:#fb7185;margin:5px 0 6px;">${rep.beforeScore}<span style="font-size:0.85rem;opacity:0.7;">/100</span></div>
-        <div style="height:5px;border-radius:99px;background:rgba(244,63,94,0.18);overflow:hidden;">
-          <div style="height:100%;width:${Math.max(4, rep.beforeScore)}%;background:#fb7185;"></div>
-        </div>
-      </div>
-
-      <div class="spec-box" style="text-align:center;padding:13px 10px;border-color:rgba(34,197,94,0.5);">
-        <div class="mini-label" style="color:#22c55e;">NEW WEBSITE</div>
-        <div style="font-size:1.45rem;font-weight:900;color:#22c55e;margin:5px 0 6px;">${rep.afterScore}<span style="font-size:0.85rem;opacity:0.7;">/100</span></div>
-        <div style="height:5px;border-radius:99px;background:rgba(34,197,94,0.18);overflow:hidden;">
-          <div style="height:100%;width:${rep.afterScore}%;background:#22c55e;"></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Row 2: 3 Clean Side-by-Side Revenue Cards (Competitor vs Today vs New Site) -->
-    <div style="display:grid;grid-template-columns:repeat(3,minmax(160px,1fr));gap:10px;margin-bottom:14px;">
-      ${(rep.competitors || []).map(c => {
-        const accent = c.isBefore ? '#fb7185' : (c.isAfter ? '#22c55e' : '#38bdf8');
-        const bdr = c.isBefore ? 'rgba(244,63,94,0.42)' : (c.isAfter ? 'rgba(34,197,94,0.5)' : 'rgba(56,189,248,0.35)');
-        return `
-          <div class="spec-box" style="padding:13px 14px;border-color:${bdr};display:flex;flex-direction:column;justify-content:space-between;gap:6px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <span class="mini-label" style="color:${accent};margin:0;">${escapeHtml(c.who)}</span>
-              <span style="font-size:0.72rem;font-weight:800;padding:2px 7px;border-radius:6px;background:rgba(148,163,184,0.14);">${escapeHtml(c.score)}</span>
-            </div>
-            <div style="font-size:1.05rem;font-weight:900;color:${accent};">${escapeHtml(c.monthlyResult)}</div>
-            <div class="mini-meta">${escapeHtml(c.websiteStatus)}</div>
+    <div style="font-family:Inter,system-ui,sans-serif;color:var(--ink);">
+      <!-- 1. EXECUTIVE IDENTIFICATION & DIAGNOSIS HEADER -->
+      <div style="padding-bottom:14px;border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px;">
+        <div style="min-width:240px;flex:1;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <h2 style="font-size:1.12rem;font-weight:800;margin:0;color:var(--ink);">${escapeHtml(rep.businessName)}</h2>
+            <span class="flat-tag ${rep.hasOldWebsite ? 'tag-amber' : 'tag-indigo'}">${rep.hasOldWebsite ? 'Legacy Domain Audited' : 'No Domain Indexed'}</span>
           </div>
-        `;
-      }).join('')}
-    </div>
-
-    <!-- Row 3: Neat 6-Feature Visual Table (Short Labels + Badges Only) -->
-    <div class="spec-box" style="padding:12px 14px;">
-      <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;padding-bottom:8px;margin-bottom:6px;border-bottom:1px solid var(--border);font-size:0.69rem;font-weight:800;color:var(--ink-muted);letter-spacing:0.04em;">
-        <div>SEO CHECK</div>
-        <div>TODAY</div>
-        <div>NEW WEBSITE</div>
+          <div style="display:flex;flex-wrap:wrap;gap:14px;margin-top:6px;font-size:0.77rem;color:var(--ink-sec);">
+            <span><strong>Domain:</strong> ${escapeHtml(rep.cleanDomain || rep.oldWebsiteUrl)}</span>
+            <span><strong>Category:</strong> ${escapeHtml(rep.category || 'Local Business')}</span>
+            <span><strong>Market:</strong> ${escapeHtml(rep.city)}</span>
+            <span><strong>Google Reputation:</strong> ${escapeHtml(starOnly)} (${escapeHtml(revSub)})</span>
+            <span><strong>Local Demand:</strong> ${escapeHtml(searchBig)}</span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+          <a href="/api/seo-report/${encodeURIComponent(leadId)}/pdf" target="_blank" class="btn-ghost sm" style="text-decoration:none;font-weight:700;">
+            ⬇ Export PDF ↗
+          </a>
+          <button type="button" class="btn-green" style="padding:7px 14px;font-size:0.76rem;" onclick="closeJudgeSeoModal();pendingTickBuildLeadId='${escapeHtml(leadId)}';confirmTickBuildOk()">
+            ⚡ Build Upgraded Site
+          </button>
+        </div>
       </div>
-      <div style="display:flex;flex-direction:column;gap:6px;">
-        ${(rep.simpleChecks || []).map(c => `
-          <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;padding:7px 8px;border-radius:8px;background:var(--card);font-size:0.78rem;align-items:center;">
-            <div style="font-weight:700;">${escapeHtml(c.item)}</div>
-            <div>
-              <span style="display:inline-block;padding:2px 8px;border-radius:6px;font-size:0.72rem;font-weight:700;background:${c.beforeOk ? 'rgba(34,197,94,0.14)' : 'rgba(244,63,94,0.14)'};color:${c.beforeOk ? '#22c55e' : '#fb7185'};">
-                ${c.beforeOk ? '✓' : '✗'} ${escapeHtml(c.beforeText)}
-              </span>
-            </div>
-            <div>
-              <span style="display:inline-block;padding:2px 8px;border-radius:6px;font-size:0.72rem;font-weight:800;background:rgba(34,197,94,0.15);color:#22c55e;">
-                ✓ ${escapeHtml(c.afterText)}
-              </span>
+
+      <!-- Executive Diagnosis Summary Line -->
+      <div style="margin-top:12px;padding:11px 14px;border-left:3px solid #7c3aed;background:rgba(124,58,237,0.07);border-radius:0 8px 8px 0;font-size:0.8rem;line-height:1.55;color:var(--ink);">
+        <strong style="color:#a78bfa;">Executive Diagnosis:</strong> ${escapeHtml(rep.executiveDiagnosis || '')}
+      </div>
+
+      <!-- 2. LIGHTHOUSE & SEMRUSH 4-PILLAR HEALTH RINGS (CURRENT -> UPGRADED) -->
+      <div style="${secTitleStyle}">
+        <span>1. Technical Health &amp; Visibility Scores (Current vs Upgraded Site)</span>
+        <span style="font-size:0.7rem;font-weight:500;color:var(--ink-muted);text-transform:none;">Lighthouse / Core Web Vitals Benchmark</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:10px;overflow:hidden;">
+        ${pillars.map(p => `
+          <div style="background:var(--card);padding:12px 14px;display:flex;align-items:center;gap:12px;">
+            ${renderLighthouseRingSvg(p.before, 50)}
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:0.77rem;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.label)}</div>
+              <div style="font-size:0.72rem;color:var(--ink-muted);margin-top:2px;">
+                Today <strong style="color:#ef4444;">${p.before}/100</strong> → New <strong style="color:#10b981;">${p.after}/100</strong>
+              </div>
+              <div style="font-size:0.69rem;color:var(--ink-sec);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.detail || '')}</div>
             </div>
           </div>
         `).join('')}
       </div>
+
+      <!-- 3. NAMED COMPETITOR COMPARISON MATRIX -->
+      <div style="${secTitleStyle}">
+        <span>2. Market Competitor Comparison Matrix (${escapeHtml(rep.city)} &amp; Regional Leaders)</span>
+        <span style="font-size:0.7rem;font-weight:500;color:var(--ink-muted);text-transform:none;">Organic SERP &amp; Authority Benchmark</span>
+      </div>
+      <div style="overflow-x:auto;border-top:1px solid var(--border);">
+        <table style="width:100%;border-collapse:collapse;min-width:680px;">
+          <thead>
+            <tr>
+              <th style="${thStyle}">Brand &amp; Domain</th>
+              <th style="${thStyle}">Authority</th>
+              <th style="${thStyle}">SEO / Speed</th>
+              <th style="${thStyle}">Est. Organic Traffic</th>
+              <th style="${thStyle}">Ranked Keywords &amp; Top Strength</th>
+              <th style="${thStyle}">Est. Web Impact</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${compMatrix.map(row => {
+              const rowBg = row.isClientCurrent
+                ? 'rgba(239,68,68,0.06)'
+                : (row.isClientProjected ? 'rgba(16,185,129,0.07)' : 'transparent');
+              const badgeCls = row.isClientCurrent
+                ? 'tag-amber'
+                : (row.isClientProjected ? 'tag-emerald' : 'tag-indigo');
+              const scoreColor = Number(row.seoScore) >= 85 ? '#10b981' : (Number(row.seoScore) >= 50 ? '#f59e0b' : '#ef4444');
+              return `
+                <tr style="background:${rowBg};">
+                  <td style="${tdStyle}">
+                    <div style="display:flex;align-items:center;gap:7px;">
+                      <span class="flat-tag ${badgeCls}" style="font-size:0.63rem;padding:1px 7px;">${escapeHtml(row.rankLabel)}</span>
+                      <strong style="color:var(--ink);font-size:0.8rem;">${escapeHtml(row.name)}</strong>
+                    </div>
+                    <div style="font-size:0.71rem;color:var(--ink-muted);margin-top:2px;">${escapeHtml(row.domain)}</div>
+                  </td>
+                  <td style="${tdStyle};font-weight:600;color:var(--ink);">DA ${escapeHtml(String(row.da))}</td>
+                  <td style="${tdStyle};font-weight:800;color:${scoreColor};">${escapeHtml(String(row.seoScore))} / 100</td>
+                  <td style="${tdStyle};font-weight:600;color:var(--ink);">${escapeHtml(row.monthlyTraffic)} / mo</td>
+                  <td style="${tdStyle}">
+                    <div style="font-weight:600;color:var(--ink);font-size:0.76rem;">${escapeHtml(row.keywordsCount)}</div>
+                    <div style="font-size:0.7rem;color:var(--ink-muted);">${escapeHtml(row.topKeyword)}</div>
+                  </td>
+                  <td style="${tdStyle};font-weight:700;color:${row.isClientCurrent ? '#ef4444' : (row.isClientProjected ? '#10b981' : 'var(--ink)')};white-space:nowrap;">
+                    ${escapeHtml(row.estRevenue)}
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 4. LOCAL BUYER KEYWORD OPPORTUNITY GAP -->
+      <div style="${secTitleStyle}">
+        <span>3. High-Intent Google Keyword Gap (${escapeHtml(rep.city)})</span>
+        <span style="font-size:0.7rem;font-weight:500;color:var(--ink-muted);text-transform:none;">Searches Currently Lost to Competitors</span>
+      </div>
+      <div style="overflow-x:auto;border-top:1px solid var(--border);">
+        <table style="width:100%;border-collapse:collapse;min-width:640px;">
+          <thead>
+            <tr>
+              <th style="${thStyle}">Buyer Search Query</th>
+              <th style="${thStyle}">Volume</th>
+              <th style="${thStyle}">Intent</th>
+              <th style="${thStyle}">Current Rank</th>
+              <th style="${thStyle}">Capturing Competitor</th>
+              <th style="${thStyle}">Target (New Site)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${kwGaps.map(k => `
+              <tr>
+                <td style="${tdStyle};color:var(--ink);font-weight:600;">"${escapeHtml(k.kw)}"</td>
+                <td style="${tdStyle};white-space:nowrap;">${escapeHtml(k.vol)}</td>
+                <td style="${tdStyle}"><span class="flat-tag tag-indigo">${escapeHtml(k.intent)}</span></td>
+                <td style="${tdStyle};color:#ef4444;font-weight:600;white-space:nowrap;">${escapeHtml(k.currentPos)}</td>
+                <td style="${tdStyle};color:var(--ink-sec);">${escapeHtml(k.leader)}</td>
+                <td style="${tdStyle};color:#10b981;font-weight:700;white-space:nowrap;">${escapeHtml(k.targetPos)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 5. 10-POINT TECHNICAL SEO, CORE WEB VITALS & CONVERSION AUDIT -->
+      <div style="${secTitleStyle}">
+        <span>4. Technical SEO, Schema &amp; Conversion Audit (${techRows.length} Parameters)</span>
+        <span style="font-size:0.7rem;font-weight:500;color:var(--ink-muted);text-transform:none;">On-Page, Core Web Vitals, AI Schema &amp; Checkout</span>
+      </div>
+      <div style="overflow-x:auto;border-top:1px solid var(--border);">
+        <table style="width:100%;border-collapse:collapse;min-width:640px;">
+          <thead>
+            <tr>
+              <th style="${thStyle}">Audit Parameter</th>
+              <th style="${thStyle}">Category</th>
+              <th style="${thStyle}">Current Audit Finding</th>
+              <th style="${thStyle}">Resolution in Upgraded 2026 Website</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${techRows.map(t => {
+              const isPass = t.status === 'pass';
+              const isWarn = t.status === 'warn';
+              const stColor = isPass ? '#10b981' : (isWarn ? '#f59e0b' : '#ef4444');
+              const stSym = isPass ? '✓' : (isWarn ? '!' : '✗');
+              return `
+                <tr>
+                  <td style="${tdStyle};color:var(--ink);font-weight:600;">${escapeHtml(t.parameter)}</td>
+                  <td style="${tdStyle};white-space:nowrap;font-size:0.73rem;color:var(--ink-muted);">${escapeHtml(t.category)}</td>
+                  <td style="${tdStyle};color:${stColor};font-weight:600;">${stSym} ${escapeHtml(t.currentFinding)}</td>
+                  <td style="${tdStyle};color:#10b981;font-weight:600;">✓ ${escapeHtml(t.upgradedFix)}</td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 6. 30-DAY ACTION ROADMAP -->
+      ${roadmap.length ? `
+        <div style="${secTitleStyle}">
+          <span>5. Prioritized 30-Day SEO &amp; Revenue Action Plan</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;padding-top:4px;">
+          ${roadmap.map(r => `
+            <div style="padding:12px 14px;border:1px solid var(--border);border-radius:9px;background:transparent;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;">
+                <span style="font-size:0.69rem;font-weight:800;color:#a78bfa;text-transform:uppercase;">${escapeHtml(r.phase)}</span>
+                <span class="flat-tag tag-emerald" style="font-size:0.64rem;">${escapeHtml(r.impact)}</span>
+              </div>
+              <div style="font-size:0.8rem;font-weight:700;color:var(--ink);margin-bottom:4px;">${escapeHtml(r.title)}</div>
+              <div style="font-size:0.73rem;color:var(--ink-sec);line-height:1.45;">${escapeHtml(r.outcome)}</div>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
     </div>
   `;
 }
 
 async function openBusinessSeoModal(leadId) {
   const m = ensureJudgeSeoModalElement();
-  document.getElementById('jmodal-eyebrow').textContent = 'SEO SCORECARD';
-  document.getElementById('jmodal-title').textContent = 'Loading SEO Report...';
-  document.getElementById('jmodal-body').innerHTML = `<p class="empty-muted">Loading...</p>`;
+  document.getElementById('jmodal-eyebrow').textContent = 'EXECUTIVE SEO & COMPETITOR AUDIT';
+  document.getElementById('jmodal-title').textContent = 'Analyzing Domain, Competitors & Local SERP...';
+  document.getElementById('jmodal-body').innerHTML = `<p class="empty-muted">Generating audit...</p>`;
   m.classList.remove('hidden');
 
   try {
@@ -2744,7 +2878,7 @@ async function openBusinessSeoModal(leadId) {
       document.getElementById('jmodal-body').innerHTML = `<p class="empty-muted">Could not load SEO report.</p>`;
       return;
     }
-    document.getElementById('jmodal-title').textContent = `${d.report.businessName} — SEO & Competitor Revenue Report`;
+    document.getElementById('jmodal-title').textContent = `${d.report.businessName} — SEO & Competitor Intelligence Report`;
     document.getElementById('jmodal-body').innerHTML = buildSeoReportHtmlView(d.report, leadId);
   } catch (e) {
     document.getElementById('jmodal-body').innerHTML = `<p class="empty-muted">Error loading SEO report.</p>`;

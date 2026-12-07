@@ -2599,95 +2599,153 @@ const server = http.createServer(async (req, res) => {
     }
 
     const escH = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const pillars = Array.isArray(rep.pillars) ? rep.pillars : [];
+    const compMatrix = Array.isArray(rep.competitorMatrix) ? rep.competitorMatrix : [];
+    const kwGaps = Array.isArray(rep.keywordGaps) ? rep.keywordGaps : [];
+    const techRows = Array.isArray(rep.technicalAudit) ? rep.technicalAudit : [];
+    const roadmap = Array.isArray(rep.roadmap) ? rep.roadmap : [];
+
     const htmlDoc = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>SEO &amp; Business Growth Report — ${escH(rep.businessName)}</title>
+  <title>Executive SEO &amp; Competitor Audit — ${escH(rep.businessName)}</title>
   <style>
-    body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 28px; }
-    .sheet { max-width: 880px; margin: 0 auto; background: #fff; border-radius: 18px; padding: 34px; border: 1px solid #cbd5e1; }
-    .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 2px solid #0f172a; padding-bottom: 16px; margin-bottom: 20px; }
-    .summary { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; padding: 16px; margin-bottom: 20px; font-size: 14px; line-height: 1.6; color: #1e3a8a; font-weight: 600; }
-    .cards { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 24px; }
-    .cbox { border-radius: 14px; padding: 16px; border: 1px solid #e2e8f0; }
-    .big { font-size: 28px; font-weight: 800; margin: 6px 0; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; margin-bottom: 22px; }
-    th, td { border: 1px solid #cbd5e1; padding: 10px 12px; text-align: left; }
-    th { background: #f1f5f9; font-size: 11px; text-transform: uppercase; }
-    @media print { body { background: #fff; padding: 0; } .sheet { border: 0; padding: 10px; } .no-print { display: none; } }
+    * { box-sizing: border-box; }
+    body { font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; padding: 28px; }
+    .sheet { max-width: 960px; margin: 0 auto; background: #ffffff; border-radius: 12px; padding: 36px 40px; border: 1px solid #cbd5e1; box-shadow: 0 10px 30px rgba(15,23,42,0.06); }
+    .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 2px solid #0f172a; padding-bottom: 18px; margin-bottom: 18px; }
+    .eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: #6d28d9; text-transform: uppercase; }
+    .meta-strip { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 8px; font-size: 12.5px; color: #334155; }
+    .diagnosis { background: #f8fafc; border-left: 4px solid #6d28d9; padding: 13px 16px; margin-bottom: 22px; font-size: 13.5px; line-height: 1.6; color: #1e293b; }
+    .sec-h { font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #0f172a; margin: 24px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; }
+    .pillar-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 8px; }
+    .pbox { border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 10px; }
+    th { text-align: left; padding: 9px 10px; font-size: 11px; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.03em; border-bottom: 1.5px solid #cbd5e1; background: #f8fafc; }
+    td { padding: 9px 10px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; color: #1e293b; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; }
+    .p-red { background: #fee2e2; color: #b91c1c; }
+    .p-green { background: #d1fae5; color: #047857; }
+    .p-indigo { background: #e0e7ff; color: #4338ca; }
+    .road-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 8px; }
+    @media print { body { background: #fff; padding: 0; } .sheet { border: 0; box-shadow: none; padding: 14px; } .no-print { display: none; } }
   </style>
 </head>
 <body>
   <div class="sheet">
     <div class="top">
       <div>
-        <div style="font-size:11px;font-weight:800;color:#16a34a;text-transform:uppercase;">${escH(rep.modeTitle)}</div>
-        <h1 style="margin:6px 0 4px;font-size:24px;">${escH(rep.businessName)}</h1>
-        <div style="font-size:13px;color:#475569;">${escH(rep.category)} • ${escH(rep.city)}</div>
+        <div class="eyebrow">${escH(rep.modeTitle)} • ${escH(rep.auditDate || '')}</div>
+        <h1 style="margin:6px 0 4px;font-size:24px;font-weight:800;">${escH(rep.businessName)}</h1>
+        <div class="meta-strip">
+          <span><strong>Domain:</strong> ${escH(rep.cleanDomain || rep.oldWebsiteUrl)}</span>
+          <span><strong>Industry:</strong> ${escH(rep.category)}</span>
+          <span><strong>Market:</strong> ${escH(rep.city)}</span>
+          <span><strong>Google Rating:</strong> ${escH(rep.starOnly)} (${escH(rep.reviewsSub)})</span>
+          <span><strong>Monthly Demand:</strong> ${escH(rep.monthlySearches)}</span>
+        </div>
       </div>
-      <button class="no-print" onclick="window.print()" style="padding:10px 18px;border-radius:10px;background:#0f172a;color:#fff;border:0;font-weight:700;cursor:pointer;">⬇ Print / Save PDF</button>
+      <button class="no-print" onclick="window.print()" style="padding:10px 18px;border-radius:8px;background:#6d28d9;color:#fff;border:0;font-weight:700;cursor:pointer;white-space:nowrap;">⬇ Print / Save PDF</button>
     </div>
 
-    <div class="cards" style="grid-template-columns:repeat(4,1fr);">
-      <div class="cbox" style="background:#fefce8;border-color:#fde047;text-align:center;">
-        <div style="font-size:11px;font-weight:800;color:#854d0e;">RATING</div>
-        <div class="big" style="font-size:22px;color:#a16207;">${escH(rep.starOnly || rep.rating)}</div>
-        <div style="font-size:12px;color:#713f12;">${escH(rep.reviewsSub || '')}</div>
-      </div>
-      <div class="cbox" style="background:#f0f9ff;border-color:#bae6fd;text-align:center;">
-        <div style="font-size:11px;font-weight:800;color:#0369a1;">GOOGLE SEARCH</div>
-        <div class="big" style="font-size:22px;color:#0284c7;">${escH(rep.searchNum || rep.monthlySearches)}</div>
-        <div style="font-size:12px;color:#0c4a6e;">Per Month</div>
-      </div>
-      <div class="cbox" style="background:#fff1f2;border-color:#fecdd3;text-align:center;">
-        <div style="font-size:11px;font-weight:800;color:#be123c;">TODAY</div>
-        <div class="big" style="font-size:22px;color:#be123c;">${rep.beforeScore} / 100</div>
-        <div style="font-size:12px;color:#881337;">${escH(rep.oldWebsiteUrl)}</div>
-      </div>
-      <div class="cbox" style="background:#ecfdf5;border-color:#a7f3d0;text-align:center;">
-        <div style="font-size:11px;font-weight:800;color:#047857;">NEW WEBSITE</div>
-        <div class="big" style="font-size:22px;color:#047857;">${rep.afterScore} / 100</div>
-        <div style="font-size:12px;color:#065f46;">2026 Ready</div>
-      </div>
+    <div class="diagnosis">
+      <strong>Executive Diagnosis:</strong> ${escH(rep.executiveDiagnosis || '')}
     </div>
 
-    <h3 style="margin:0 0 6px;font-size:15px;">Revenue Comparison</h3>
+    <div class="sec-h"><span>1. Lighthouse &amp; Search Visibility Scores</span><span>Current vs Upgraded 2026 Site</span></div>
+    <div class="pillar-grid">
+      ${pillars.map(p => `
+        <div class="pbox">
+          <div style="font-size:11.5px;font-weight:700;color:#334155;">${escH(p.label)}</div>
+          <div style="margin:6px 0 4px;font-size:18px;font-weight:800;">
+            <span style="color:#dc2626;">${p.before}</span> <span style="font-size:12px;color:#94a3b8;">→</span> <span style="color:#059669;">${p.after}/100</span>
+          </div>
+          <div style="font-size:11px;color:#64748b;">${escH(p.detail || '')}</div>
+        </div>
+      `).join('')}
+    </div>
+
+    <div class="sec-h"><span>2. Named Competitor Comparison Matrix (${escH(rep.city)} &amp; Regional Leaders)</span><span>Semrush / SERP Benchmark</span></div>
     <table>
       <thead>
-        <tr><th>Stage</th><th>Website</th><th>Score</th><th>Monthly Revenue</th></tr>
+        <tr>
+          <th>Brand &amp; Domain</th>
+          <th>Authority</th>
+          <th>SEO / Speed</th>
+          <th>Est. Monthly Traffic</th>
+          <th>Ranked Keywords &amp; Top Strength</th>
+          <th>Est. Web Impact</th>
+        </tr>
       </thead>
       <tbody>
-        ${rep.competitors.map(c => `
-          <tr style="${c.isBefore ? 'background:#fff1f2;' : (c.isAfter ? 'background:#ecfdf5;font-weight:700;' : '')}">
-            <td><strong>${escH(c.who)}</strong></td>
-            <td>${escH(c.websiteStatus)}</td>
-            <td><strong>${escH(c.score)}</strong></td>
-            <td style="font-weight:700;color:${c.isBefore ? '#be123c' : '#047857'};">${escH(c.monthlyResult)}</td>
+        ${compMatrix.map(r => `
+          <tr style="${r.isClientCurrent ? 'background:#fff1f2;' : (r.isClientProjected ? 'background:#ecfdf5;' : '')}">
+            <td>
+              <span class="pill ${r.isClientCurrent ? 'p-red' : (r.isClientProjected ? 'p-green' : 'p-indigo')}">${escH(r.rankLabel)}</span>
+              <strong style="margin-left:5px;">${escH(r.name)}</strong>
+              <div style="font-size:11px;color:#64748b;margin-top:2px;">${escH(r.domain)}</div>
+            </td>
+            <td><strong>DA ${escH(String(r.da))}</strong></td>
+            <td style="font-weight:800;color:${Number(r.seoScore) >= 85 ? '#047857' : '#b91c1c'};">${escH(String(r.seoScore))} / 100</td>
+            <td><strong>${escH(r.monthlyTraffic)} / mo</strong></td>
+            <td><strong>${escH(r.keywordsCount)}</strong><div style="font-size:11px;color:#64748b;">${escH(r.topKeyword)}</div></td>
+            <td style="font-weight:700;color:${r.isClientCurrent ? '#b91c1c' : '#047857'};">${escH(r.estRevenue)}</td>
           </tr>
         `).join('')}
       </tbody>
     </table>
 
-    <h3 style="margin:0 0 6px;font-size:15px;">SEO Checklist</h3>
+    <div class="sec-h"><span>3. High-Intent Local Keyword Opportunity Gap (${escH(rep.city)})</span><span>Buyer Queries</span></div>
     <table>
       <thead>
-        <tr><th style="width:34%;">Feature</th><th style="width:33%;">Today</th><th style="width:33%;">New Website</th></tr>
+        <tr><th>Search Keyword</th><th>Volume</th><th>Intent</th><th>Current Rank</th><th>Leading Competitor</th><th>Target Rank</th></tr>
       </thead>
       <tbody>
-        ${rep.simpleChecks.map(c => `
+        ${kwGaps.map(k => `
           <tr>
-            <td><strong>${escH(c.item)}</strong></td>
-            <td style="color:${c.beforeOk ? '#0f172a' : '#b91c1c'};">${c.beforeOk ? '✓' : '✗'} ${escH(c.beforeText)}</td>
-            <td style="color:#047857;font-weight:600;">✓ ${escH(c.afterText)}</td>
+            <td><strong>"${escH(k.kw)}"</strong></td>
+            <td>${escH(k.vol)}</td>
+            <td><span class="pill p-indigo">${escH(k.intent)}</span></td>
+            <td style="color:#b91c1c;font-weight:600;">${escH(k.currentPos)}</td>
+            <td>${escH(k.leader)}</td>
+            <td style="color:#047857;font-weight:700;">${escH(k.targetPos)}</td>
           </tr>
         `).join('')}
       </tbody>
     </table>
 
-    <div style="margin-top:16px;padding-top:12px;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;display:flex;justify-content:space-between;">
+    <div class="sec-h"><span>4. Technical SEO, Core Web Vitals &amp; Conversion Audit (10 Parameters)</span><span>Engineering Checklist</span></div>
+    <table>
+      <thead>
+        <tr><th>Audit Parameter</th><th>Category</th><th>Current Finding</th><th>Resolution in Upgraded 2026 Website</th></tr>
+      </thead>
+      <tbody>
+        ${techRows.map(t => `
+          <tr>
+            <td><strong>${escH(t.parameter)}</strong></td>
+            <td style="color:#64748b;">${escH(t.category)}</td>
+            <td style="color:${t.status === 'pass' ? '#047857' : '#b91c1c'};font-weight:600;">${t.status === 'pass' ? '✓' : '✗'} ${escH(t.currentFinding)}</td>
+            <td style="color:#047857;font-weight:600;">✓ ${escH(t.upgradedFix)}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+
+    <div class="sec-h"><span>5. Prioritized 30-Day SEO &amp; Revenue Action Roadmap</span></div>
+    <div class="road-grid">
+      ${roadmap.map(r => `
+        <div class="pbox">
+          <div style="font-size:10.5px;font-weight:800;color:#6d28d9;text-transform:uppercase;">${escH(r.phase)}</div>
+          <div style="font-size:13px;font-weight:800;margin:4px 0;">${escH(r.title)}</div>
+          <div style="font-size:11.5px;color:#475569;line-height:1.45;">${escH(r.outcome)}</div>
+        </div>
+      `).join('')}
+    </div>
+
+    <div style="margin-top:20px;padding-top:12px;border-top:1px solid #e2e8f0;font-size:11.5px;color:#64748b;display:flex;justify-content:space-between;">
       <span>Prepared by VIMS Enterprise WebStudio (${escH(PRIMARY_COMPANY_EMAIL)})</span>
-      <span>Preview: ${escH(rep.newPreviewUrl)}</span>
+      <span>Upgraded Live Preview: ${escH(rep.newPreviewUrl)}</span>
     </div>
   </div>
 </body>
@@ -2733,7 +2791,7 @@ const server = http.createServer(async (req, res) => {
     const regionAll = judgeRun.approvedLeads;
 
     const slimLead = (l) => {
-      if (!l || !l.aiGeneratedHtml) return l;
+      if (!l) return l;
       const { aiGeneratedHtml, ...rest } = l;
       return rest;
     };
