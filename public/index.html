@@ -397,9 +397,9 @@
     .flat-line-header,
     .flat-line-row {
       display: grid;
-      grid-template-columns: 32px minmax(185px, 1.6fr) minmax(120px, 1fr) minmax(175px, 1.45fr) minmax(105px, 0.85fr) minmax(140px, 1.15fr) 68px 34px;
+      grid-template-columns: 30px minmax(180px, 1.55fr) minmax(118px, 0.95fr) minmax(168px, 1.38fr) minmax(118px, 0.95fr) minmax(168px, 1.3fr) 64px 32px;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
       padding: 11px 12px;
       border: none;
       border-radius: 0;
@@ -507,6 +507,7 @@
     .flat-tag {
       display: inline-flex;
       align-items: center;
+      gap: 4px;
       padding: 2px 9px;
       border-radius: 999px;
       font-size: 0.69rem;
@@ -515,6 +516,35 @@
       white-space: nowrap;
       border: none;
       text-decoration: none;
+    }
+
+    .flat-tag svg {
+      width: 11.5px;
+      height: 11.5px;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .flat-city-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .flat-city-cell svg {
+      width: 13px;
+      height: 13px;
+      flex-shrink: 0;
+      color: var(--green);
+      opacity: 0.88;
+    }
+
+    .flat-city-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .flat-tag.tag-amber {
@@ -1032,9 +1062,9 @@
             <div class="flt-drop-wrap">
               <button type="button" id="flt-btn-website" class="flt-icon-pill" onclick="toggleFilterMenu('website', event)" title="Website">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
-                  <line x1="8" y1="21" x2="16" y2="21"/>
-                  <line x1="12" y1="17" x2="12" y2="21"/>
+                  <circle cx="12" cy="12" r="10"/>
+                  <line x1="2" y1="12" x2="22" y2="12"/>
+                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
                 </svg>
                 <span id="flt-lbl-website">Website</span>
                 <span class="flt-caret">▾</span>
@@ -1251,6 +1281,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261207_num1"></script>
+  <script src="app.js?v=20261207_globemed1"></script>
 </body>
 </html>

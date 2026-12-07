@@ -354,7 +354,7 @@ function getNamedCompetitorsForLead(lead = {}) {
   const regMap = NAMED_INDUSTRY_COMPETITORS[reg] || NAMED_INDUSTRY_COMPETITORS.TN;
   const list = regMap[vKey] || regMap.default || NAMED_INDUSTRY_COMPETITORS.TN[vKey] || NAMED_INDUSTRY_COMPETITORS.TN.retail;
   const selfLower = String(lead.businessName || '').toLowerCase();
-  return list.filter(c => !selfLower.includes(c.name.toLowerCase().split(' ')[0]) || c.name.length < 4).slice(0, 4);
+  return list.filter(c => !selfLower.includes(c.name.toLowerCase().split(' ')[0]) || c.name.length < 4).slice(0, 3);
 }
 
 function buildKeywordGapRows(lead = {}, cityShort = 'Local Area', namedCompetitors = []) {
@@ -423,7 +423,7 @@ function buildKeywordGapRows(lead = {}, cityShort = 'Local Area', namedCompetito
     ]
   };
 
-  return templates[vKey] || templates.retail;
+  return (templates[vKey] || templates.retail).slice(0, 3);
 }
 
 function buildClientClosingSeoReport(lead = {}, { port = 4600 } = {}) {
@@ -449,148 +449,108 @@ function buildClientClosingSeoReport(lead = {}, { port = 4600 } = {}) {
     ? String(lead.oldWebsiteUrl).replace(/^https?:\/\/(www\.)?/i, '').replace(/\/.*$/, '')
     : 'No Official Domain Indexed';
 
-  // 1. 4-Pillar Lighthouse & Semrush Scores
+  // 1. 4-Pillar Lighthouse & Semrush Scores (Compact Medium Labels)
   const pillars = [
-    { label: 'SEO Health', before: beforeScore, after: 98, detail: hasOldWeb ? 'Missing Meta, Sitemap & Schema' : '0 Pages Indexed on Google' },
-    { label: 'Mobile & Core Web Vitals', before: !hasOldWeb ? 0 : Math.max(18, beforeScore - 4), after: 97, detail: hasOldWeb ? `Slow LCP (${ad.measuredLoadSec || '5.8s'}) -> 1.1s` : '100% Responsive 1.1s Load' },
-    { label: 'Local Pack & Maps Rank', before: !hasOldWeb ? 22 : Math.min(48, beforeScore + 6), after: 96, detail: `${cityShort} Top-3 Map Pack Sync` },
-    { label: 'AI Search (ChatGPT / Gemini)', before: 0, after: 95, detail: 'JSON-LD @graph + FAQPage Schema' }
+    { label: 'SEO Health', before: beforeScore, after: 98 },
+    { label: 'Mobile Speed', before: !hasOldWeb ? 0 : Math.max(18, beforeScore - 4), after: 97 },
+    { label: 'Local Maps SEO', before: !hasOldWeb ? 22 : Math.min(48, beforeScore + 6), after: 96 },
+    { label: 'AI Search Ready', before: 0, after: 95 }
   ];
 
-  // 2. Real Named Competitor Comparison Matrix
+  // 2. Real Named Competitor Comparison Matrix (Top 3 Competitors — Medium Length)
   const namedCompetitors = getNamedCompetitorsForLead(lead);
   const topCompNames = namedCompetitors.slice(0, 3).map(c => c.name).join(', ');
 
   const executiveDiagnosis = hasOldWeb
-    ? `${lead.businessName} holds a strong ${starOnly} offline reputation (${reviewsSub}) in ${cityShort}, but its current domain (${cleanDomain}) scores ${beforeScore}/100 on Google Technical & Mobile Core Web Vitals. As a result, over 62% of ${rev.monthlySearches} local Google buyers bounce to ${topCompNames}.`
-    : `${lead.businessName} enjoys an established ${starOnly} offline reputation (${reviewsSub}) in ${cityShort}, yet has zero official website indexed on Google (0/100 Organic Domain Visibility). Nearly 100% of ${rev.monthlySearches} high-intent searches in this category are currently captured by ${topCompNames}.`;
+    ? `${starOnly} rated in ${cityShort}, but ${cleanDomain} scores ${beforeScore}/100 — losing ${rev.monthlySearches} local Google searches to ${topCompNames}.`
+    : `${starOnly} rated in ${cityShort} (${reviewsSub}), but 0/100 Google visibility — ${rev.monthlySearches} local searches go to ${topCompNames}.`;
 
   const competitorMatrix = [
     {
       isClientCurrent: true,
-      rankLabel: 'CURRENT',
-      name: `${lead.businessName} (Today)`,
+      rankLabel: 'TODAY',
+      name: lead.businessName,
       domain: cleanDomain,
       da: hasOldWeb ? 14 : 0,
       seoScore: beforeScore,
-      monthlyTraffic: hasOldWeb ? '180 – 340' : '0 (Offline Only)',
-      keywordsCount: hasOldWeb ? '6 (Brand Only)' : '0 Ranked',
-      topKeyword: hasOldWeb ? 'Failing Mobile & Local Keywords' : 'Not Indexed on Google SERP',
+      monthlyTraffic: hasOldWeb ? '180 – 340' : '0 (Offline)',
+      keywordsCount: hasOldWeb ? '6 Keywords' : '0 Ranked',
+      topKeyword: hasOldWeb ? 'Low Mobile Rank' : 'Not on Google',
       estRevenue: `${rev.currentLoss} Missed`
     },
     ...namedCompetitors.map((c, idx) => ({
       isCompetitor: true,
-      rankLabel: `#${idx + 1} COMP`,
+      rankLabel: `#${idx + 1}`,
       name: c.name,
       domain: c.domain,
       da: c.da,
       seoScore: c.seoScore,
       monthlyTraffic: c.monthlyTraffic,
-      keywordsCount: c.keywordsCount,
+      keywordsCount: `${c.keywordsCount} kw`,
       topKeyword: c.topKeyword,
       estRevenue: c.estRevenue
     })),
     {
       isClientProjected: true,
-      rankLabel: 'TARGET',
-      name: `${lead.businessName} (With Upgraded 2026 Site)`,
-      domain: `${lead.shortSubdomain || slug} · Custom Domain Ready`,
+      rankLabel: 'NEW SITE',
+      name: `${lead.businessName} (Upgraded)`,
+      domain: '2026 Mobile + Local SEO Site',
       da: '38+ Target',
       seoScore: afterScore,
       monthlyTraffic: '3,800 – 6,400+',
-      keywordsCount: '45+ Local Page-1',
-      topKeyword: `#1–3 in ${cityShort} + Direct Checkout`,
-      estRevenue: `${rev.newSiteGain} Est. Lift`
+      keywordsCount: '45+ Top-3 kw',
+      topKeyword: `Page-1 in ${cityShort}`,
+      estRevenue: `${rev.newSiteGain} Lift`
     }
   ];
 
-  // 3. Keyword Opportunity Gap Rows
+  // 3. Keyword Opportunity Gap Rows (Top 3 Buyer Queries)
   const keywordGaps = buildKeywordGapRows(lead, cityShort, namedCompetitors).map(r => ({
     ...r,
-    currentPos: hasOldWeb ? 'Page 4+ (> #35)' : 'Not Indexed',
-    targetPos: 'Page 1 (Top 3)'
+    currentPos: hasOldWeb ? 'Page 4+' : 'Not Ranked',
+    targetPos: 'Top 3 (Page 1)'
   }));
 
-  // 4. 10-Point Technical SEO, Core Web Vitals & Conversion Audit
+  // 4. 5-Point Core Technical SEO & Conversion Audit (Medium Length, Crisp Text)
   const technicalAudit = [
     {
-      parameter: 'HTTPS / TLS 1.3 & HSTS Security',
-      category: 'Security & Trust',
+      parameter: 'HTTPS / SSL Security',
+      category: 'Security',
       status: oldUsesHttps ? 'pass' : 'fail',
-      currentFinding: !hasOldWeb ? 'No Domain / No SSL' : (oldUsesHttps ? 'Basic SSL Active' : 'Insecure HTTP ("Not Secure" Warning)'),
-      upgradedFix: 'Full HTTPS + HSTS + CSP + OWASP Security Shield'
+      currentFinding: !hasOldWeb ? 'No Domain / SSL' : (oldUsesHttps ? 'Basic SSL' : 'Not Secure (HTTP)'),
+      upgradedFix: 'Full HTTPS + Security Shield'
     },
     {
-      parameter: 'Mobile Viewport & Touch UI Fit',
-      category: 'Mobile UX',
+      parameter: 'Mobile & Core Web Vitals',
+      category: 'Speed & UX',
       status: oldHasViewport ? 'warn' : 'fail',
-      currentFinding: !hasOldWeb ? 'Missing' : (oldHasViewport ? 'Outdated Mobile Layout' : 'Desktop-Only Layout (Pinch-Zoom Overflow)'),
-      upgradedFix: '100% Mobile-First 72px Header + Slide Drawer UI'
+      currentFinding: !hasOldWeb ? 'No Mobile Site' : `Slow (${beforeScore}/100)`,
+      upgradedFix: '98/100 Mobile (< 1.2s Load)'
     },
     {
-      parameter: 'Core Web Vitals (LCP / INP / CLS)',
-      category: 'Performance',
+      parameter: 'Local SEO & XML Sitemap',
+      category: 'Google Rank',
       status: 'fail',
-      currentFinding: !hasOldWeb ? '0 / 100 Unmeasured' : `Score ${beforeScore}/100 · Slow Render (${ad.measuredLoadSec || '5.8s'})`,
-      upgradedFix: '98/100 Speed · Gzip + Local WebP/HD Assets (< 1.2s LCP)'
+      currentFinding: `Not Ranked in ${cityShort}`,
+      upgradedFix: `${cityShort} Meta + Sitemap.xml`
     },
     {
-      parameter: 'Meta Title, Description & H1–H3 Hierarchy',
-      category: 'On-Page SEO',
-      status: hasOldWeb && ad.pageTitle ? 'warn' : 'fail',
-      currentFinding: !hasOldWeb ? 'Missing' : 'Weak / Non-Geo-Targeted Title & Missing Meta Tags',
-      upgradedFix: `City + Category Optimized Meta & Canonical Tags (${cityShort})`
-    },
-    {
-      parameter: 'Google LocalBusiness & Catalog JSON-LD',
-      category: 'Structured Data',
+      parameter: 'Google & AI Schema (JSON-LD)',
+      category: 'AI & SERP',
       status: 'fail',
-      currentFinding: '0 Rich Snippet Schema Detected',
-      upgradedFix: 'Full @graph LocalBusiness, Rating & Offer JSON-LD'
+      currentFinding: '0 Rich Schema',
+      upgradedFix: 'LocalBusiness + AI FAQ Schema'
     },
     {
-      parameter: 'AI Search Readiness (ChatGPT / AI Overviews)',
-      category: 'AEO / AI SEO',
+      parameter: 'Direct Leads & UPI QR Pay',
+      category: 'Conversion',
       status: 'fail',
-      currentFinding: 'Invisible to ChatGPT, Gemini & Perplexity Answers',
-      upgradedFix: 'Verified FAQPage Schema + Entity Citation Answers'
-    },
-    {
-      parameter: 'XML Sitemap & Robots.txt Crawl Directives',
-      category: 'Indexation',
-      status: 'fail',
-      currentFinding: !hasOldWeb ? 'Not Indexed' : 'Missing Clean XML Sitemap / Crawl Waste',
-      upgradedFix: 'Auto-Generated /sitemap.xml & /robots.txt'
-    },
-    {
-      parameter: 'Google Maps Embed & Local NAP Sync',
-      category: 'Local SEO',
-      status: 'fail',
-      currentFinding: 'No Interactive Map / Broken Address Schema on Site',
-      upgradedFix: `Live Embedded Map + Verified ${cityShort} NAP Footer`
-    },
-    {
-      parameter: 'Direct Conversion Funnel (WhatsApp + CRM)',
-      category: 'CRO & Leads',
-      status: 'fail',
-      currentFinding: 'No Instant Mobile Lead Capture or SQLite Booking Desk',
-      upgradedFix: '1-Click WhatsApp, Click-to-Call & Live SQLite Enquiry CRM'
-    },
-    {
-      parameter: '0%-Commission Online Payment Gateway',
-      category: 'Revenue',
-      status: 'fail',
-      currentFinding: 'No Direct Online Payment / UPI QR Checkout',
-      upgradedFix: 'Integrated Razorpay + Instant UPI QR Scanner Checkout'
+      currentFinding: 'No Booking / QR Pay',
+      upgradedFix: 'WhatsApp + CRM + Live UPI QR'
     }
   ];
 
-  // 5. 30-Day Prioritized Action Roadmap
-  const roadmap = [
-    { phase: 'Days 1 – 7 · Technical Launch', title: 'Deploy 98/100 Mobile, SSL & JSON-LD Website', impact: 'High Impact · Immediate', outcome: 'Eliminates mobile bounce & submits XML sitemap to Google Search Console.' },
-    { phase: 'Days 8 – 21 · Local SERP & AEO', title: `Capture Top-5 "${cityShort}" Buyer Keywords & Maps Sync`, impact: 'High Traffic Lift', outcome: `Starts outranking ${namedCompetitors[0] ? namedCompetitors[0].domain : 'local competitors'} on local "Near Me" & AI queries.` },
-    { phase: 'Day 30+ · Direct Revenue Capture', title: '0%-Commission Bookings, WhatsApp & UPI QR Orders', impact: rev.newSiteGain, outcome: 'Converts organic visitors directly into paying customers without middleman app fees.' }
-  ];
+  const roadmap = [];
 
   // Keep legacy fields for backward compatibility while exposing full executive dataset
   const competitors = [
