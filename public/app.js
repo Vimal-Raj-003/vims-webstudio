@@ -2526,6 +2526,7 @@ async function saveEngineSettings() {
     ['cfg-gemini-key', 'geminiApiKey'],
     ['cfg-openai-key', 'openaiApiKey'],
     ['cfg-claude-key', 'claudeApiKey'],
+    ['cfg-billionmail-key', 'billionMailApiKey'],
     ['cfg-vercel-token', 'vercelToken']
   ];
   for (const [elId, key] of map) {

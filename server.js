@@ -300,10 +300,78 @@ function sendViaBillionMailStartTls587({ to, subject, bodyText, leadId }) {
   });
 }
 
+function sendViaBillionMailHttpsApi({ to, subject, bodyText, leadId }) {
+  return new Promise((resolve) => {
+    const apiKey = (process.env.BILLIONMAIL_API_KEY || engineDb.getSetting('billionMailApiKey', '') || '').trim();
+    if (!apiKey) return resolve({ ok: false, skipped: true, error: 'Missing BILLIONMAIL_API_KEY' });
+    const recipient = (to || '').trim();
+    if (!recipient || !recipient.includes('@')) return resolve({ ok: false, error: 'Invalid recipient email' });
+
+    const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const htmlBody = escHtml(bodyText || '')
+      .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#6d28d9;font-weight:700;text-decoration:underline;">$1</a>')
+      .replace(/\r?\n/g, '<br/>') +
+      (leadId ? `<img src="https://web.vimsenterprise.com/api/track/open/${encodeURIComponent(leadId)}.gif" width="1" height="1" alt="" style="display:none;" />` : '');
+
+    const payload = JSON.stringify({
+      recipient,
+      addresser: PRIMARY_COMPANY_EMAIL,
+      attribs: {
+        subject: subject || 'New 2026 Website Preview Ready',
+        content: bodyText || '',
+        body_html: htmlBody
+      }
+    });
+
+    const req = https.request({
+      hostname: BILLIONMAIL_HOST,
+      port: 443,
+      path: '/api/batch_mail/api/send',
+      method: 'POST',
+      rejectUnauthorized: false,
+      headers: {
+        'X-API-Key': apiKey,
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(payload)
+      },
+      timeout: 15000
+    }, (res) => {
+      let d = '';
+      res.on('data', c => d += c);
+      res.on('end', () => {
+        try {
+          const parsed = JSON.parse(d);
+          if (parsed && (parsed.success === true || parsed.code === 0 || parsed.code === 200)) {
+            return resolve({ ok: true, sender: PRIMARY_COMPANY_EMAIL, server: `${BILLIONMAIL_HOST}:443`, recipient, response: 'HTTPS API 200' });
+          }
+          return resolve({ ok: false, error: (parsed && parsed.msg) || `HTTPS API ${res.statusCode}` });
+        } catch (e) {
+          return resolve({ ok: false, error: `HTTPS API parse (${res.statusCode})` });
+        }
+      });
+    });
+    req.on('timeout', () => { req.destroy(); resolve({ ok: false, error: 'BillionMail HTTPS timeout' }); });
+    req.on('error', (err) => resolve({ ok: false, error: err.message }));
+    req.write(payload);
+    req.end();
+  });
+}
+
 async function sendRealEmailViaGmail(payload) {
+  const resHttps = await sendViaBillionMailHttpsApi(payload);
+  if (resHttps.ok) return resHttps;
   const res465 = await sendViaBillionMailSmtps465(payload);
   if (res465.ok) return res465;
-  return await sendViaBillionMailStartTls587(payload);
+  const res587 = await sendViaBillionMailStartTls587(payload);
+  if (res587.ok) return res587;
+  if (!resHttps.skipped && resHttps.error) return resHttps;
+  if (/ECONNREFUSED/i.test(res587.error || '')) {
+    return {
+      ok: false,
+      error: 'Cloud SMTP port blocked — paste BillionMail Send API Key (HTTPS 443) in ⚙ Settings'
+    };
+  }
+  return res587;
 }
 
 try {
@@ -2261,7 +2329,7 @@ const server = http.createServer(async (req, res) => {
   // Option 1: POST /api/engine/settings — Persist API keys safely into SQLite
   if (req.method === 'POST' && pathname === '/api/engine/settings') {
     const body = await readJsonBody(req);
-    const allowed = ['googlePlacesKey', 'serperApiKey', 'geminiApiKey', 'openaiApiKey', 'claudeApiKey', 'vercelToken'];
+    const allowed = ['googlePlacesKey', 'serperApiKey', 'geminiApiKey', 'openaiApiKey', 'claudeApiKey', 'vercelToken', 'billionMailApiKey'];
     for (const k of allowed) {
       if (typeof body[k] === 'string') {
         engineDb.setSetting(k, body[k].trim());
