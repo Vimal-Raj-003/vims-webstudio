@@ -1,0 +1,2754 @@
+let appState = null;
+let currentProvider = 'chatgpt';
+let directRegion = 'TN';
+let workflowMode = 'human'; // 'human' | 'auto'
+let activeLeadId = null;
+let auditingLeadId = null;
+let activeInspectorTab = 'website';
+let previewViewport = 'desktop'; // 'desktop' | 'mobile'
+let liveBuildStageMap = {}; // { [leadId]: 1..10 } (1..9 = building step-by-step, 10 = complete!)
+let lastRenderedIframeKey = '';
+let liveBuildTimer = null;
+let clockInterval = null;
+let buildStartTime = 0;
+let recognition = null;
+let isRecordingVoice = false;
+
+function setStudioTheme(theme) {
+  const valid = theme === 'light' ? 'light' : 'matte';
+  document.body.dataset.theme = valid;
+  try { localStorage.setItem('vims_studio_theme', valid); } catch (e) {}
+  const moonBtn = document.getElementById('theme-moon-btn');
+  if (moonBtn) {
+    moonBtn.classList.toggle('active', valid === 'light');
+    moonBtn.title = valid === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode';
+  }
+}
+
+function toggleDarkLightTheme() {
+  const next = document.body.dataset.theme === 'light' ? 'matte' : 'light';
+  setStudioTheme(next);
+}
+
+function setStudioAccent() {
+  document.body.dataset.accent = 'purple';
+  try { localStorage.setItem('vims_studio_accent', 'purple'); } catch (e) {}
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  try {
+    const savedTheme = localStorage.getItem('vims_studio_theme');
+    setStudioTheme(savedTheme === 'light' ? 'light' : 'matte');
+    setStudioAccent();
+  } catch (e) {
+    setStudioTheme('matte');
+    setStudioAccent();
+  }
+
+  const directInput = document.getElementById('direct-url-input');
+  if (directInput) {
+    directInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        createWebsiteFromDirectUrl();
+      }
+    });
+  }
+
+  const distInput = document.getElementById('district-search-input');
+  if (distInput) {
+    distInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        runDistrictSearch();
+      }
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    const wrap = document.querySelector('.sub-selector-wrap');
+    const menu = document.getElementById('sub-dropdown-menu');
+    if (wrap && menu && !wrap.contains(e.target)) {
+      menu.classList.add('hidden');
+    }
+  });
+
+  initVoiceRecognition();
+  fetchState();
+  loadSkillsCatalog();
+
+  setInterval(() => {
+    // Poll quietly when Email Outcome is open OR when background 38-district mokka scanner is actively discovering!
+    const isBuildingNow = Object.values(liveBuildStageMap).some(v => v >= 1 && v < 10);
+    if (!isBuildingNow && (activeInspectorTab === 'outcome' || (appState && appState.scannerState && appState.scannerState.running))) {
+      fetchState();
+    }
+  }, 6000);
+});
+
+// ============================================================================
+// SKILLS VAULT CONTROLLER (Frontend 54 | Backend 10 | Security 10 — Isolated!)
+// ============================================================================
+let skillsCatalogData = {
+  frontendSkills: [],
+  frontendPresets: {},
+  backendSkills: [],
+  securitySkills: [],
+  activeProfile: {
+    mode: 'default',
+    presetVertical: 'universal_custom',
+    frontendCodes: ['UI-12', 'CF-01', 'UI-01', 'UI-19', 'UI-26', 'UI-24', 'UI-36', 'UI-37', 'UI-42'],
+    backendCodes: ['BS-01', 'BS-02', 'BS-03', 'BS-08', 'BS-10'],
+    securityCodes: ['SS-01', 'SS-02', 'SS-03', 'SS-04', 'SS-05', 'SS-06', 'SS-07', 'SS-08', 'SS-09', 'SS-10'],
+    customBackendText: ''
+  }
+};
+let activeSkillsVaultTab = '';
+let draftSkillSelection = {
+  presetVertical: 'universal_custom',
+  frontendCodes: new Set(['UI-12', 'CF-01', 'UI-01', 'UI-19', 'UI-26', 'UI-24', 'UI-36', 'UI-37', 'UI-42']),
+  backendCodes: new Set(['BS-01', 'BS-02', 'BS-03', 'BS-08', 'BS-10']),
+  securityCodes: new Set(['SS-01', 'SS-02', 'SS-03', 'SS-04', 'SS-05', 'SS-06', 'SS-07', 'SS-08', 'SS-09', 'SS-10']),
+  customBackendText: ''
+};
+
+const PRESET_DEFAULT_BACKEND_MAP = {
+  universal_custom: ['BS-01', 'BS-02', 'BS-03', 'BS-08', 'BS-10'],
+  grocery: ['BS-01', 'BS-02', 'BS-03', 'BS-04', 'BS-05', 'BS-08', 'BS-09', 'BS-10'],
+  boutique: ['BS-01', 'BS-02', 'BS-03', 'BS-04', 'BS-05', 'BS-08', 'BS-09', 'BS-10'],
+  healthcare: ['BS-01', 'BS-02', 'BS-03', 'BS-04', 'BS-05', 'BS-06', 'BS-08', 'BS-09', 'BS-10'],
+  hospitality: ['BS-01', 'BS-02', 'BS-03', 'BS-04', 'BS-06', 'BS-08', 'BS-09', 'BS-10'],
+  restaurant: ['BS-01', 'BS-02', 'BS-03', 'BS-04', 'BS-05', 'BS-06', 'BS-08', 'BS-09', 'BS-10'],
+  home_trades: ['BS-01', 'BS-02', 'BS-03', 'BS-04', 'BS-07', 'BS-08', 'BS-09', 'BS-10'],
+  tech: ['BS-01', 'BS-02', 'BS-03', 'BS-04', 'BS-07', 'BS-08', 'BS-09', 'BS-10'],
+  industrial: ['BS-01', 'BS-02', 'BS-03', 'BS-04', 'BS-07', 'BS-08', 'BS-09', 'BS-10'],
+  salon: ['BS-01', 'BS-02', 'BS-03', 'BS-04', 'BS-06', 'BS-08', 'BS-09', 'BS-10']
+};
+
+async function loadSkillsCatalog() {
+  try {
+    const res = await fetch('/api/skills/catalog?_t=' + Date.now());
+    const data = await res.json();
+    if (data && data.ok) {
+      skillsCatalogData = data;
+      const prof = data.activeProfile || skillsCatalogData.activeProfile;
+      draftSkillSelection.presetVertical = prof.presetVertical || 'universal_custom';
+      draftSkillSelection.frontendCodes = new Set(prof.frontendCodes || []);
+      draftSkillSelection.backendCodes = new Set(prof.backendCodes || []);
+      draftSkillSelection.securityCodes = new Set(prof.securityCodes || []);
+      draftSkillSelection.customBackendText = prof.customBackendText || '';
+
+      const presetSel = document.getElementById('skills-preset-select');
+      if (presetSel) presetSel.value = draftSkillSelection.presetVertical;
+      const customInp = document.getElementById('sk-custom-backend-input');
+      if (customInp) customInp.value = draftSkillSelection.customBackendText;
+
+      syncSkillStatusBanners();
+      renderSkillsVaultGrids();
+    }
+  } catch (err) {
+    console.error('Skills catalog load error:', err);
+  }
+}
+
+function openSkillsVaultPage() {
+  document.querySelectorAll('.side-nav-btn').forEach(b => b.classList.remove('active'));
+  const navBtn = document.getElementById('nav-skills');
+  if (navBtn) navBtn.classList.add('active');
+
+  const studioWrap = document.getElementById('studio-workspace-sections');
+  const skillsPage = document.getElementById('sec-skills-page');
+  if (studioWrap) studioWrap.classList.add('hidden');
+  if (skillsPage) skillsPage.classList.remove('hidden');
+
+  // Start with NO skills shown until the user clicks Frontend, Backend, or Security!
+  activeSkillsVaultTab = '';
+  ['frontend', 'backend', 'security'].forEach(k => {
+    const tBtn = document.getElementById('sk-tab-' + k);
+    const pan = document.getElementById('sk-panel-' + k);
+    if (tBtn) tBtn.classList.remove('active');
+    if (pan) pan.classList.add('hidden');
+  });
+
+  loadSkillsCatalog();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function closeSkillsVaultToStudio() {
+  const studioWrap = document.getElementById('studio-workspace-sections');
+  const skillsPage = document.getElementById('sec-skills-page');
+  if (skillsPage) skillsPage.classList.add('hidden');
+  if (studioWrap) studioWrap.classList.remove('hidden');
+
+  document.querySelectorAll('.side-nav-btn').forEach(b => b.classList.remove('active'));
+  const radarNav = document.getElementById('nav-radar');
+  if (radarNav) radarNav.classList.add('active');
+}
+
+function switchSkillsVaultTab(tab) {
+  if (!['frontend', 'backend', 'security'].includes(tab)) {
+    activeSkillsVaultTab = '';
+  } else {
+    activeSkillsVaultTab = (activeSkillsVaultTab === tab) ? '' : tab;
+  }
+  ['frontend', 'backend', 'security'].forEach(k => {
+    const tBtn = document.getElementById('sk-tab-' + k);
+    const pan = document.getElementById('sk-panel-' + k);
+    if (tBtn) tBtn.classList.toggle('active', k === activeSkillsVaultTab);
+    if (pan) pan.classList.toggle('hidden', k !== activeSkillsVaultTab);
+  });
+}
+
+function getDefaultCodesForCurrentPreset() {
+  const vert = draftSkillSelection.presetVertical || 'universal_custom';
+  const fePreset = (skillsCatalogData.frontendPresets || {})[vert];
+  const feDefaults = fePreset && Array.isArray(fePreset.defaultCodes)
+    ? fePreset.defaultCodes
+    : ['UI-12', 'CF-01', 'UI-01', 'UI-19', 'UI-26', 'UI-24', 'UI-36', 'UI-37', 'UI-42'];
+  const beDefaults = PRESET_DEFAULT_BACKEND_MAP[vert] || PRESET_DEFAULT_BACKEND_MAP.universal_custom;
+  const secDefaults = (skillsCatalogData.securitySkills || []).map(s => s.code);
+  return { feDefaults, beDefaults, secDefaults };
+}
+
+function previewBusinessPresetDefaults(verticalKey) {
+  draftSkillSelection.presetVertical = verticalKey || 'universal_custom';
+  const defs = getDefaultCodesForCurrentPreset();
+  draftSkillSelection.frontendCodes = new Set(defs.feDefaults);
+  draftSkillSelection.backendCodes = new Set(defs.beDefaults);
+  draftSkillSelection.securityCodes = new Set(defs.secDefaults);
+  renderSkillsVaultGrids();
+  showToast('Loaded default Frontend, Backend & Security skills for ' + verticalKey + '. Customize any item or click Use!');
+}
+
+function resetSelectionToCurrentPreset() {
+  const presetSel = document.getElementById('skills-preset-select');
+  previewBusinessPresetDefaults(presetSel ? presetSel.value : 'universal_custom');
+}
+
+function quickSwapFrontendUi(targetUiCode) {
+  const uiLibs = ['UI-01', 'UI-14', 'UI-15', 'UI-18', 'UI-20', 'UI-21'];
+  uiLibs.forEach(c => draftSkillSelection.frontendCodes.delete(c));
+  draftSkillSelection.frontendCodes.add(targetUiCode);
+  renderSkillsVaultGrids();
+  const found = (skillsCatalogData.frontendSkills || []).find(x => x.code === targetUiCode);
+  showToast('Swapped UI component system to ' + (found ? found.name : targetUiCode) + '. Click "✓ Use Selected Skills" to lock in!');
+}
+
+function toggleFrontendSkillCode(code) {
+  toggleSkillSelection('frontend', code);
+}
+
+function toggleSkillSelection(vault, code) {
+  const targetSet = vault === 'frontend'
+    ? draftSkillSelection.frontendCodes
+    : (vault === 'backend' ? draftSkillSelection.backendCodes : draftSkillSelection.securityCodes);
+
+  if (targetSet.has(code)) {
+    if (targetSet.size <= 1) {
+      showToast('Keep at least 1 skill enabled in ' + vault + '.');
+      return;
+    }
+    targetSet.delete(code);
+  } else {
+    targetSet.add(code);
+  }
+  renderSkillsVaultGrids();
+  // Auto-save selected skills silently in background so no extra "Custom Mode" banner/button is needed!
+  fetch('/api/skills/active-profile', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      mode: 'custom',
+      presetVertical: draftSkillSelection.presetVertical || 'universal_custom',
+      frontendCodes: Array.from(draftSkillSelection.frontendCodes),
+      backendCodes: Array.from(draftSkillSelection.backendCodes),
+      securityCodes: Array.from(draftSkillSelection.securityCodes),
+      customBackendText: ''
+    })
+  }).catch(() => {});
+}
+
+function describeSkillSimply(vault, s = {}) {
+  const n = String(s.name || '').toLowerCase();
+  if (vault === 'backend') {
+    if (/router|node/i.test(n)) return 'Handles fast server routing and API requests cleanly for the website.';
+    if (/rest|search|filter|pagination/i.test(n)) return 'Powers instant product/service search, category filters, and smooth listing APIs.';
+    if (/sqlite|database|schema/i.test(n)) return 'Stores enquiries, orders, bookings, and customer records safely in SQLite.';
+    if (/enquiry|lead|whatsapp/i.test(n)) return 'Captures customer enquiries and connects directly with WhatsApp / owner desk.';
+    if (/cart|checkout|order|tax|gst/i.test(n)) return 'Calculates item totals, GST/VAT tax, stock checks, and online cart checkout.';
+    if (/slot|booking|appointment|date/i.test(n)) return 'Manages date & time-slot reservations without double-booking.';
+    if (/quote|crm|rfq/i.test(n)) return 'Collects custom B2B / project quotation requests with status tracking.';
+    if (/upload|file|prescription/i.test(n)) return 'Allows customers to safely attach prescriptions, photos, or project files.';
+    if (/invoice|receipt|pdf/i.test(n)) return 'Generates clean printable digital receipts and invoices automatically.';
+    if (/admin|pin|cms|csv/i.test(n)) return 'Provides a private PIN-protected owner dashboard to view orders & export CSV.';
+    if (/aeo|schema|json-ld/i.test(n)) return 'Generates Google & AI Search JSON-LD Schema (@graph + FAQPage + Ratings) and sitemap.xml.';
+    if (/billionmail|funnel|sync/i.test(n)) return 'Syncs website orders, bookings, and Razorpay conversions with BillionMail tracking.';
+    return 'Provides dedicated backend server logic and database storage for this website.';
+  }
+  if (vault === 'security') {
+    if (/owasp|sqli|xss/i.test(n)) return 'Blocks SQL Injection and XSS script attacks on all forms and inputs.';
+    if (/header|helmet|frameguard/i.test(n)) return 'Adds strict browser security headers and prevents clickjacking.';
+    if (/rate|ddos|brute/i.test(n)) return 'Stops spam floods, brute-force attempts, and abusive bot traffic.';
+    if (/honeypot|bot/i.test(n)) return 'Silently catches and blocks automated spam bots on forms.';
+    if (/csrf|origin/i.test(n)) return 'Verifies requests come only from the genuine website session.';
+    if (/upload|magic|malware/i.test(n)) return 'Scans uploaded files at byte-level to block unsafe or disguised files.';
+    if (/path|traversal|tenant/i.test(n)) return 'Locks file access strictly inside that business folder (zero path leaks).';
+    if (/price|tamper|integrity/i.test(n)) return 'Prevents anyone from altering product prices before Razorpay payment.';
+    if (/privacy|gdpr|dpdp/i.test(n)) return 'Protects customer phone/email data according to regional privacy rules.';
+    if (/secret|hmac|env/i.test(n)) return 'Keeps API secrets server-only and verifies Razorpay HMAC-SHA256 signatures.';
+    return 'Protects the website and customer data against common web attacks.';
+  }
+  // Frontend 54 skills
+  if (/shadcn|radix|headless|ariakit/i.test(n)) return 'Clean, accessible modern buttons, modals, tabs, and form controls.';
+  if (/aceternity|magic|21st|cult|origin|eldora|farm|luxe|hover|motion-primitives/i.test(n)) return 'Premium 2026 visual cards, hero highlights, glassmorphism, and subtle micro-interactions.';
+  if (/tailwind|daisy|flowbite|preline|hyperui|sailboat|kutty/i.test(n)) return 'Responsive mobile-first layout styling that fits phones, tablets, and desktops cleanly.';
+  if (/material|ant|mantine|chakra|hero|nextui|prime|blueprint|fluent|shoelace/i.test(n)) return 'Structured enterprise UI components for catalogs, tables, search bars, and drawers.';
+  if (/gsap|framer|motion|anime|auto-animate|aos|locomotive|barba/i.test(n)) return 'Smooth hardware-accelerated reveal animations and page transitions without scroll lag.';
+  if (/three|spline|ogl|webgl|canvas|particles|atropos|tilt/i.test(n)) return 'Interactive 3D depth, subtle hero canvas visuals, and card perspective effects.';
+  if (/swiper|embla|splide|glide/i.test(n)) return 'Touch-friendly HD photo sliders and product carousels for mobile & desktop.';
+  if (/glightbox|photoswipe|lightgallery|medium-zoom/i.test(n)) return 'Full-screen HD photo zoom gallery for products, rooms, and portfolio images.';
+  if (/lucide|phosphor|heroicons|tabler|iconify/i.test(n)) return 'Crisp vector SVG icons for navigation, contact actions, and service highlights.';
+  if (/chart|recharts|apex|tremor/i.test(n)) return 'Clean visual charts, trust counters, and metric displays.';
+  if (/distinct|archetype|anti-template/i.test(n)) return 'Rotates Dark Velvet, Menu Board, Zig-Zag Suites, Bento & Storefront designs so no two websites ever look the same.';
+  if (/conversion|copy|cro/i.test(n)) return 'Writes authentic human brand headlines, verified customer reviews, and high-converting CTAs.';
+  return 'Enhances the website frontend layout, visual polish, and mobile user experience.';
+}
+
+window.openSkillInfoModal = function openSkillInfoModal(vault, code, ev) {
+  if (ev) ev.stopPropagation();
+  const pool = vault === 'frontend'
+    ? (skillsCatalogData.frontendSkills || [])
+    : (vault === 'backend' ? (skillsCatalogData.backendSkills || []) : (skillsCatalogData.securitySkills || []));
+  const s = pool.find(x => x.code === code);
+  if (!s) return;
+
+  const activeSet = vault === 'frontend'
+    ? draftSkillSelection.frontendCodes
+    : (vault === 'backend' ? draftSkillSelection.backendCodes : draftSkillSelection.securityCodes);
+  const isSelected = activeSet.has(s.code);
+  const vaultTitle = vault === 'frontend' ? 'Frontend Skill' : (vault === 'backend' ? 'Backend Skill' : 'Security Skill');
+  const desc = s.description || describeSkillSimply(vault, s);
+
+  const m = ensureJudgeSeoModalElement();
+  document.getElementById('jmodal-eyebrow').textContent = `${vaultTitle.toUpperCase()} • ${s.code}`;
+  document.getElementById('jmodal-title').textContent = s.name;
+  document.getElementById('jmodal-body').innerHTML = `
+    <div style="padding:4px 0 14px;font-size:0.9rem;line-height:1.6;color:var(--ink);">
+      ${escapeHtml(desc)}
+    </div>
+    ${s.repo ? `<div style="font-size:0.76rem;color:var(--ink-muted);margin-bottom:16px;">Source: ${escapeHtml(s.repo)}</div>` : ''}
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:12px;border-top:1px solid var(--border);">
+      <span style="font-size:0.8rem;font-weight:700;color:${isSelected ? 'var(--green)' : 'var(--ink-muted)'};">
+        ${isSelected ? '✓ Currently Active' : 'Not Active'}
+      </span>
+      <button
+        type="button"
+        class="${isSelected ? 'btn-green' : 'btn-ghost'}"
+        onclick="toggleSkillSelection('${escapeHtml(vault)}', '${escapeHtml(s.code)}');openSkillInfoModal('${escapeHtml(vault)}', '${escapeHtml(s.code)}');if(!document.getElementById('lead-skills-modal').classList.contains('hidden')) renderLeadSkillsModalBody();"
+      >
+        ${isSelected ? '✓ Using (Click to Remove)' : '+ Use This Skill'}
+      </button>
+    </div>
+  `;
+  m.classList.remove('hidden');
+};
+
+function renderPlainSkillListHtml(vault, items, activeSet) {
+  return items.map((s, idx) => {
+    const isSelected = activeSet.has(s.code);
+    return `
+      <button
+        type="button"
+        class="plain-skill-link ${isSelected ? 'is-active' : ''}"
+        onclick="openSkillInfoModal('${escapeHtml(vault)}', '${escapeHtml(s.code)}', event)"
+      >
+        <span class="plain-skill-num">${idx + 1}.</span>
+        <span>${escapeHtml(s.name)}</span>
+      </button>
+    `;
+  }).join('');
+}
+
+function renderSkillsVaultGrids() {
+  const q = ((document.getElementById('sk-fe-search') || {}).value || '').trim().toLowerCase();
+  const feGrid = document.getElementById('sk-grid-frontend');
+  if (feGrid) {
+    const items = (skillsCatalogData.frontendSkills || []).filter(s =>
+      !q || s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q)
+    );
+    feGrid.innerHTML = renderPlainSkillListHtml('frontend', items, draftSkillSelection.frontendCodes);
+  }
+
+  const beGrid = document.getElementById('sk-grid-backend');
+  if (beGrid) {
+    beGrid.innerHTML = renderPlainSkillListHtml('backend', skillsCatalogData.backendSkills || [], draftSkillSelection.backendCodes);
+  }
+
+  const secGrid = document.getElementById('sk-grid-security');
+  if (secGrid) {
+    secGrid.innerHTML = renderPlainSkillListHtml('security', skillsCatalogData.securitySkills || [], draftSkillSelection.securityCodes);
+  }
+}
+
+async function applySkillsProfile(mode, goBackToStudio = false) {
+  const customInp = document.getElementById('sk-custom-backend-input');
+  const customBackendText = customInp ? customInp.value.trim() : '';
+  draftSkillSelection.customBackendText = customBackendText;
+
+  const payload = {
+    mode: mode === 'custom' ? 'custom' : 'default',
+    presetVertical: draftSkillSelection.presetVertical || 'universal_custom',
+    frontendCodes: Array.from(draftSkillSelection.frontendCodes),
+    backendCodes: Array.from(draftSkillSelection.backendCodes),
+    securityCodes: Array.from(draftSkillSelection.securityCodes),
+    customBackendText
+  };
+
+  showTopLoader(true);
+  try {
+    const res = await fetch('/api/skills/active-profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (data && data.ok) {
+      skillsCatalogData.activeProfile = data.activeProfile;
+      syncSkillStatusBanners();
+      showToast(
+        payload.mode === 'custom'
+          ? `✓ Custom Skills Activated! Next "Develop Website" will use your ${payload.frontendCodes.length} Frontend + ${payload.backendCodes.length} Backend + ${payload.securityCodes.length} Security skills!`
+          : '⚡ Smart Default Skills Activated! Auto-matching best Frontend, Backend & Security per business.'
+      );
+      if (goBackToStudio) {
+        closeSkillsVaultToStudio();
+      }
+    }
+  } catch (err) {
+    console.error(err);
+  } finally {
+    showTopLoader(false);
+  }
+}
+
+function syncSkillStatusBanners() {
+  const prof = (skillsCatalogData && skillsCatalogData.activeProfile) || { mode: 'default' };
+  const isCustom = prof.mode === 'custom';
+
+  const sideBadge = document.getElementById('side-badge-skills');
+  if (sideBadge) sideBadge.textContent = isCustom ? 'Custom' : 'Default';
+
+  const topLbl = document.getElementById('top-skills-pill-label');
+  if (topLbl) topLbl.textContent = isCustom ? `Custom (${(prof.frontendCodes || []).length} FE / ${(prof.backendCodes || []).length} BE)` : 'Default (Auto)';
+
+  const feNames = (skillsCatalogData.frontendSkills || [])
+    .filter(s => (prof.frontendCodes || []).includes(s.code))
+    .slice(0, 4)
+    .map(s => s.name)
+    .join(', ');
+  const beNames = (skillsCatalogData.backendSkills || [])
+    .filter(s => (prof.backendCodes || []).includes(s.code))
+    .slice(0, 3)
+    .map(s => s.name)
+    .join(', ');
+
+  const summaryText = isCustom
+    ? `🎯 Custom Selected — FE: [${feNames || (prof.frontendCodes || []).join(', ')}] • BE: [${beNames || (prof.backendCodes || []).join(', ')}]${prof.customBackendText ? ` • Note: "${prof.customBackendText}"` : ''} • Security (${(prof.securityCodes || []).length}/10) • Razorpay Active`
+    : '⚡ Default Auto-Match — Automatically picks matching Frontend UI, Backend & OWASP Security per business (+ Universal Razorpay)';
+
+  const rSum = document.getElementById('radar-skills-summary');
+  if (rSum) rSum.textContent = summaryText;
+  const dSum = document.getElementById('direct-skills-summary');
+  if (dSum) dSum.textContent = summaryText;
+
+  const pBadge = document.getElementById('skills-page-mode-badge');
+  const pDesc = document.getElementById('skills-page-mode-desc');
+  if (pBadge) {
+    pBadge.textContent = isCustom
+      ? '🎯 Mode: Custom User-Selected Skills Active!'
+      : '⚡ Mode: Default Auto-Match Active';
+  }
+  if (pDesc) {
+    pDesc.textContent = isCustom
+      ? `Every website you develop now will strictly use your selected ${(prof.frontendCodes || []).length} Frontend, ${(prof.backendCodes || []).length} Backend, and ${(prof.securityCodes || []).length} Security skills${prof.customBackendText ? ` + "${prof.customBackendText}"` : ''}.`
+      : 'System automatically picks the exact matching Frontend, Backend & OWASP Security skills per business. Toggle any skill below and click "✓ Use Selected Skills" to override!';
+  }
+}
+
+function scrollToSection(sectionId, navId) {
+  const studioWrap = document.getElementById('studio-workspace-sections');
+  const skillsPage = document.getElementById('sec-skills-page');
+  if (skillsPage) skillsPage.classList.add('hidden');
+  if (studioWrap) studioWrap.classList.remove('hidden');
+
+  document.querySelectorAll('.side-nav-btn').forEach(b => b.classList.remove('active'));
+  const navBtn = document.getElementById(navId);
+  if (navBtn) navBtn.classList.add('active');
+
+  const el = document.getElementById(sectionId);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function openEmailOutcomeTab() {
+  setInspectorTab('outcome');
+  scrollToSection('sec-pipeline-inspector', 'nav-outcome');
+}
+
+function toggleSubDropdown(e) {
+  if (e) e.stopPropagation();
+  const menu = document.getElementById('sub-dropdown-menu');
+  if (menu) menu.classList.toggle('hidden');
+}
+
+const AI_PROVIDER_LOGOS = {
+  chatgpt: `<svg viewBox="0 0 24 24" fill="#10a37f"><path d="M22.282 9.821a5.985 5.985 0 0 0-.516-4.91 6.046 6.046 0 0 0-6.51-2.9A6.065 6.065 0 0 0 4.981 4.18a5.985 5.985 0 0 0-3.998 2.9 6.046 6.046 0 0 0 .743 7.097 5.98 5.98 0 0 0 .51 4.911 6.051 6.051 0 0 0 6.515 2.9A5.985 5.985 0 0 0 13.26 24a6.056 6.056 0 0 0 5.772-4.206 5.99 5.99 0 0 0 3.997-2.9 6.056 6.056 0 0 0-.747-7.073zM13.26 22.43a4.476 4.476 0 0 1-2.876-1.04l.141-.081 4.779-2.758a.795.795 0 0 0 .392-.681v-6.737l2.02 1.168a.071.071 0 0 1 .038.052v5.583a4.504 4.504 0 0 1-4.494 4.494zM3.6 18.304a4.47 4.47 0 0 1-.535-3.014l.142.085 4.783 2.759a.771.771 0 0 0 .78 0l5.843-3.369v2.332a.08.08 0 0 1-.033.062L9.74 19.95a4.5 4.5 0 0 1-6.14-1.646zM2.34 7.896a4.485 4.485 0 0 1 2.366-1.973V11.6a.766.766 0 0 0 .388.676l5.815 3.355-2.02 1.168a.076.076 0 0 1-.071 0l-4.83-2.786A4.504 4.504 0 0 1 2.34 7.872zm16.597 3.855l-5.833-3.387L15.119 7.2a.076.076 0 0 1 .071 0l4.83 2.791a4.494 4.494 0 0 1-.676 8.105v-5.678a.79.79 0 0 0-.407-.667zm2.01-3.023l-.141-.085-4.774-2.782a.776.776 0 0 0-.785 0L9.409 9.23V6.897a.066.066 0 0 1 .028-.061l4.83-2.787a4.5 4.5 0 0 1 6.68 4.66zm-12.64 4.135l-2.02-1.164a.08.08 0 0 1-.038-.057V6.075a4.5 4.5 0 0 1 7.375-3.453l-.142.08L8.704 5.46a.795.795 0 0 0-.393.681zm1.097-2.365l2.602-1.5 2.607 1.5v2.999l-2.597 1.5-2.607-1.5z"/></svg>`,
+  antigravity: `<svg viewBox="0 0 24 24" fill="none"><path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z" fill="#8b5cf6"/><circle cx="18.5" cy="5.5" r="2" fill="#38bdf8"/></svg>`,
+  claude: `<svg viewBox="0 0 24 24" stroke="#d97757" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="2.5" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="21.5" y2="12"/><line x1="5.3" y1="5.3" x2="18.7" y2="18.7"/><line x1="18.7" y1="5.3" x2="5.3" y2="18.7"/><line x1="8.2" y1="3.3" x2="15.8" y2="20.7"/><line x1="3.3" y1="8.2" x2="20.7" y2="15.8"/></svg>`
+};
+
+async function selectSubscription(providerId, e) {
+  if (e) e.stopPropagation();
+  currentProvider = providerId;
+  const labelMap = { chatgpt: 'ChatGPT', claude: 'Claude', antigravity: 'Antigravity' };
+  const logoSlot = document.getElementById('active-ai-logo-slot');
+  if (logoSlot && AI_PROVIDER_LOGOS[providerId]) {
+    logoSlot.innerHTML = AI_PROVIDER_LOGOS[providerId];
+  }
+  const triggerBtn = document.getElementById('ai-logo-trigger-btn');
+  if (triggerBtn) {
+    const aiName = labelMap[providerId] || 'ChatGPT';
+    triggerBtn.setAttribute('data-tip', aiName);
+    triggerBtn.setAttribute('aria-label', aiName);
+  }
+
+  ['chatgpt', 'antigravity', 'claude'].forEach(id => {
+    const el = document.getElementById(`sub-opt-${id}`);
+    if (el) el.classList.toggle('active', id === providerId);
+  });
+
+  const menu = document.getElementById('sub-dropdown-menu');
+  if (menu) menu.classList.add('hidden');
+
+  try {
+    await fetch('/api/select-provider', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: providerId })
+    });
+  } catch (err) {}
+}
+
+const REGION_LABELS = {
+  TN: 'Tamil Nadu',
+  US: 'United States',
+  DUBAI: 'Dubai (UAE)',
+  AU: 'Australia'
+};
+
+function setDirectRegion(reg) {
+  directRegion = reg;
+  ['tn', 'us', 'dubai', 'au'].forEach(k => {
+    const el = document.getElementById(`direct-reg-${k}`);
+    if (el) el.classList.toggle('active', reg === k.toUpperCase());
+  });
+}
+
+let autoSessionBuiltCount = 0;
+const AUTO_DAILY_SAFE_CAP = 50;
+
+function toggleAutoModeSwitch() {
+  const nextMode = workflowMode === 'auto' ? 'human' : 'auto';
+  setWorkflowMode(nextMode);
+}
+
+async function setWorkflowMode(mode) {
+  workflowMode = mode;
+  const sw = document.getElementById('auto-mode-switch');
+  if (sw) {
+    const isAuto = mode === 'auto';
+    sw.classList.toggle('on', isAuto);
+    sw.setAttribute('aria-checked', isAuto ? 'true' : 'false');
+    sw.setAttribute('data-tip', isAuto ? 'Auto Mode: ON (Click for Manual)' : 'Manual Mode (Click for Auto)');
+  }
+
+  if (mode === 'auto') {
+    autoSessionBuiltCount = 0;
+    showToast('⚡ Auto Mode ON: Automatically building websites & sending via BillionMail...');
+    await runNextAutoBusiness();
+  } else {
+    if (liveBuildTimer) {
+      clearTimeout(liveBuildTimer);
+      liveBuildTimer = null;
+    }
+    if (clockInterval) {
+      clearInterval(clockInterval);
+      clockInterval = null;
+    }
+    setTimerStatus('IDLE');
+    showToast('Manual Mode ON (Auto OFF)');
+    if (!appState || !appState.activeAnalyzedRegion) {
+      await analyzeRegionRadar('TN');
+    }
+  }
+}
+
+async function runNextAutoBusiness() {
+  if (workflowMode !== 'auto') return;
+
+  if (autoSessionBuiltCount >= AUTO_DAILY_SAFE_CAP) {
+    setWorkflowMode('human');
+    showToast(`✓ Daily Auto batch of ${AUTO_DAILY_SAFE_CAP} websites completed!`);
+    return;
+  }
+
+  if (!appState || !appState.activeAnalyzedRegion || !(appState.leads && appState.leads.length)) {
+    await analyzeRegionRadar(selectedRadarRegion || 'TN');
+  }
+
+  const leads = (appState && appState.leads) || [];
+  // Prioritize No-Website first, then Old-Website that has not been developed yet!
+  let nextLead =
+    leads.find(l => !l.websiteDeveloped && !l.hasWebsite) ||
+    leads.find(l => !l.websiteDeveloped);
+
+  if (!nextLead) {
+    await loadMoreRadar();
+    const refreshed = (appState && appState.leads) || [];
+    nextLead =
+      refreshed.find(l => !l.websiteDeveloped && !l.hasWebsite) ||
+      refreshed.find(l => !l.websiteDeveloped);
+  }
+
+  if (nextLead) {
+    await auditBusinessStep(nextLead.id, true);
+  } else {
+    setWorkflowMode('human');
+    showToast('✓ All businesses in the current filter have websites built!');
+  }
+}
+
+// ============================================================================
+// SECTION 01: ICON FILTER CONTROLLERS (STRICT REGION -> STATE -> BUSINESS -> WEBSITE)
+// ============================================================================
+let selectedRadarRegion = 'TN';
+let selectedStateFilter = 'ALL';
+let selectedBusinessCategory = 'ALL';
+let selectedWebsiteFilter = 'ALL';
+
+function normalizeClientRegion(raw) {
+  const up = String(raw || 'TN').toUpperCase().trim();
+  if (up === 'DB' || up === 'DUBAI' || up === 'UAE') return 'DUBAI';
+  if (up === 'US' || up === 'USA') return 'US';
+  if (up === 'AU' || up === 'AUS') return 'AU';
+  return 'TN';
+}
+
+const REGION_SHORT_CODE = {
+  TN: 'TN',
+  US: 'US',
+  DUBAI: 'DB',
+  AU: 'AU'
+};
+
+// Strict built-in fallback places per region so State NEVER mixes regions!
+const STRICT_FALLBACK_PLACES = {
+  TN: [
+    'Chennai', 'Coimbatore', 'Madurai', 'Tiruchirappalli', 'Salem', 'Tiruppur', 'Erode',
+    'Tirunelveli', 'Vellore', 'Thoothukudi', 'Dindigul', 'Thanjavur', 'Kanchipuram',
+    'Cuddalore', 'Karur', 'Hosur', 'Nagercoil', 'Kumbakonam', 'Sivakasi', 'Namakkal',
+    'Pollachi', 'Tiruvannamalai', 'Villupuram', 'Virudhunagar', 'Pudukkottai',
+    'Nagapattinam', 'Dharmapuri', 'Krishnagiri', 'Ramanathapuram', 'Sivaganga',
+    'Theni', 'Tenkasi', 'Mayiladuthurai', 'Chidambaram', 'Ambur', 'Ooty', 'Kodaikanal', 'Kanyakumari'
+  ],
+  US: [
+    'Chicago, IL', 'Dallas, TX', 'Houston, TX', 'Austin, TX', 'San Antonio, TX',
+    'Atlanta, GA', 'Miami, FL', 'Tampa, FL', 'Orlando, FL', 'Phoenix, AZ',
+    'Charlotte, NC', 'Columbus, OH', 'Cleveland, OH', 'Detroit, MI',
+    'Indianapolis, IN', 'Nashville, TN', 'Denver, CO', 'St. Louis, MO',
+    'Pittsburgh, PA', 'Philadelphia, PA'
+  ],
+  DUBAI: [
+    'Deira, Dubai', 'Bur Dubai, Dubai', 'Al Karama, Dubai', 'Al Quoz Industrial, Dubai',
+    'Business Bay, Dubai', 'Sheikh Zayed Road, Dubai', 'Dubai Marina & JLT, Dubai',
+    'Al Qusais & Al Nahda, Dubai', 'Jebel Ali Industrial, Dubai', 'Ras Al Khor Industrial, Dubai',
+    'Al Barsha, Dubai', 'Dubai Investment Park, Dubai', 'Oud Metha & Garhoud, Dubai',
+    'Satwa & Jumeirah, Dubai', 'Sharjah Industrial & Rolla', 'Abu Dhabi & Mussafah, UAE',
+    'Ajman Industrial Area, UAE', 'Ras Al Khaimah (RAK), UAE', 'Fujairah Commercial, UAE', 'Al Ain, UAE'
+  ],
+  AU: [
+    'Sydney, NSW', 'Parramatta & Western Sydney, NSW', 'Melbourne, VIC', 'Dandenong Industrial, VIC',
+    'Brisbane, QLD', 'Gold Coast, QLD', 'Perth, WA', 'Fremantle & Osborne Park, WA',
+    'Adelaide, SA', 'Canberra, ACT', 'Newcastle, NSW', 'Wollongong, NSW',
+    'Geelong, VIC', 'Sunshine Coast, QLD', 'Townsville, QLD', 'Cairns, QLD', 'Hobart, TAS', 'Darwin, NT'
+  ]
+};
+
+const DEFAULT_BUSINESS_CATEGORIES = [
+  { id: 'ALL', label: 'All' },
+  { id: 'HOTELS', label: 'Hotels & Resorts' },
+  { id: 'HOSPITALS', label: 'Hospitals & Clinics' },
+  { id: 'JEWELLERY_SILKS', label: 'Jewellery & Silks' },
+  { id: 'RESTAURANTS_SWEETS', label: 'Restaurants & Bakery' },
+  { id: 'RETAIL_SUPERMARKET', label: 'Supermarket & Retail' },
+  { id: 'MANUFACTURING', label: 'Manufacturing & Industrial' },
+  { id: 'SERVICES_CONTRACTORS', label: 'Contractors & Services' }
+];
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.flt-drop-wrap')) {
+    closeAllFilterMenus();
+  }
+});
+
+function closeAllFilterMenus() {
+  ['region', 'state', 'business', 'website'].forEach(k => {
+    const m = document.getElementById('flt-menu-' + k);
+    if (m) m.classList.add('hidden');
+  });
+}
+
+function toggleFilterMenu(which, e) {
+  if (e) e.stopPropagation();
+  const target = document.getElementById('flt-menu-' + which);
+  if (!target) return;
+  const wasHidden = target.classList.contains('hidden');
+  closeAllFilterMenus();
+  if (wasHidden) {
+    if (which === 'state') {
+      renderStateMenuOptions();
+      setTimeout(() => {
+        const inp = document.getElementById('flt-state-search');
+        if (inp) inp.focus();
+      }, 30);
+    } else if (which === 'business') {
+      renderBusinessMenuOptions();
+    }
+    target.classList.remove('hidden');
+  }
+}
+
+function getStatesForActiveRegion() {
+  const reg = normalizeClientRegion(selectedRadarRegion);
+  if (appState) {
+    const serverMap = {
+      TN: appState.tnDistricts,
+      US: appState.usCities,
+      DUBAI: appState.dubaiAreas,
+      AU: appState.auCities
+    };
+    if (Array.isArray(serverMap[reg]) && serverMap[reg].length > 0) {
+      return serverMap[reg];
+    }
+  }
+  return STRICT_FALLBACK_PLACES[reg] || STRICT_FALLBACK_PLACES.TN;
+}
+
+function renderStateMenuOptions() {
+  const wrap = document.getElementById('flt-state-options');
+  if (!wrap) return;
+  const q = ((document.getElementById('flt-state-search') || {}).value || '').trim().toLowerCase();
+  const allPlaces = getStatesForActiveRegion();
+  const filtered = allPlaces.filter(p => !q || p.toLowerCase().includes(q));
+  const cur = selectedStateFilter || 'ALL';
+
+  let html = '';
+  if (!q || 'all'.includes(q)) {
+    html += `<button type="button" class="flt-opt-btn ${cur === 'ALL' ? 'active' : ''}" onclick="pickStateFilter('ALL')"><span>All</span></button>`;
+  }
+  html += filtered.map(place => {
+    const shortLbl = place.split(',')[0].trim();
+    const isAct = cur === place;
+    return `<button type="button" class="flt-opt-btn ${isAct ? 'active' : ''}" onclick="pickStateFilter('${escapeHtml(place.replace(/'/g, "\\'"))}')"><span>${escapeHtml(shortLbl)}</span></button>`;
+  }).join('');
+
+  wrap.innerHTML = html || `<div style="padding:8px 10px;font-size:0.75rem;opacity:0.65;">No matches</div>`;
+}
+
+function renderBusinessMenuOptions() {
+  const wrap = document.getElementById('flt-business-options');
+  if (!wrap) return;
+  const cats = (appState && appState.businessCategories && appState.businessCategories.length)
+    ? appState.businessCategories
+    : DEFAULT_BUSINESS_CATEGORIES;
+  const cur = selectedBusinessCategory || 'ALL';
+
+  // Strictly compute categories ONLY from businesses in the selected Region (and selected State if set!)
+  const reg = normalizeClientRegion(selectedRadarRegion);
+  const sf = (selectedStateFilter && selectedStateFilter !== 'ALL')
+    ? selectedStateFilter.toLowerCase().split(',')[0].split('&')[0].trim()
+    : '';
+
+  const regionLeads = ((appState && appState.allLeads) || []).filter(l => {
+    if (l.region !== reg || l.websiteDeveloped || !l.category) return false;
+    if (sf) {
+      return (l.district || '').toLowerCase().includes(sf) || (l.city || '').toLowerCase().includes(sf);
+    }
+    return true;
+  });
+
+  const regionRawCats = Array.from(new Set(regionLeads.map(l => String(l.category).trim()))).slice(0, 18);
+
+  let html = cats.map(c => `
+    <button type="button" class="flt-opt-btn ${cur === c.id ? 'active' : ''}" onclick="pickBusinessFilter('${escapeHtml(c.id)}')">
+      <span>${escapeHtml(c.label)}</span>
+    </button>
+  `).join('');
+
+  if (regionRawCats.length > 0) {
+    html += `<div style="height:1px;background:var(--border);margin:4px 6px;"></div>`;
+    html += regionRawCats.map(rc => `
+      <button type="button" class="flt-opt-btn ${cur === rc ? 'active' : ''}" onclick="pickBusinessFilter('${escapeHtml(rc.replace(/'/g, "\\'"))}')">
+        <span>${escapeHtml(rc)}</span>
+      </button>
+    `).join('');
+  }
+
+  wrap.innerHTML = html;
+}
+
+async function applyUnifiedFilters(patch = {}) {
+  if (patch.region) {
+    const nextReg = normalizeClientRegion(patch.region);
+    selectedRadarRegion = nextReg;
+    selectedStateFilter = 'ALL';
+    selectedBusinessCategory = 'ALL';
+    selectedWebsiteFilter = 'ALL';
+    const stInp = document.getElementById('flt-state-search');
+    if (stInp) stInp.value = '';
+    const distInputEl = document.getElementById('district-search-input');
+    if (distInputEl && patch.searchQuery === undefined) distInputEl.value = '';
+  }
+  if (patch.stateFilter !== undefined) selectedStateFilter = patch.stateFilter || 'ALL';
+  if (patch.businessCategory !== undefined) selectedBusinessCategory = patch.businessCategory || 'ALL';
+  if (patch.websiteFilter !== undefined) selectedWebsiteFilter = patch.websiteFilter || 'ALL';
+
+  closeAllFilterMenus();
+  renderStateMenuOptions();
+  renderBusinessMenuOptions();
+
+  const distInput = document.getElementById('district-search-input');
+  const searchQuery = patch.searchQuery !== undefined ? patch.searchQuery : (distInput ? distInput.value.trim() : '');
+
+  showTopLoader(true);
+  try {
+    await fetch('/api/analyze-action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'SET_FILTERS',
+        region: selectedRadarRegion,
+        stateFilter: selectedStateFilter,
+        businessCategory: selectedBusinessCategory,
+        websiteFilter: selectedWebsiteFilter,
+        searchQuery
+      })
+    });
+    await fetchState();
+  } catch (err) {
+    console.error(err);
+  } finally {
+    showTopLoader(false);
+  }
+}
+
+function pickRegionFilter(regionCode) {
+  applyUnifiedFilters({ region: regionCode });
+}
+
+function pickStateFilter(stateVal) {
+  applyUnifiedFilters({ stateFilter: stateVal });
+}
+
+function pickBusinessFilter(catId) {
+  applyUnifiedFilters({ businessCategory: catId });
+}
+
+function pickWebsiteFilter(webVal) {
+  applyUnifiedFilters({ websiteFilter: webVal });
+}
+
+function selectRegionOnly(regionCode) {
+  pickRegionFilter(regionCode);
+}
+
+async function handleMainAnalyzeBtn() {
+  await runDistrictSearch();
+}
+
+async function analyzeRegionRadar(regionCode) {
+  await applyUnifiedFilters({ region: regionCode });
+}
+
+async function runDistrictSearch() {
+  const distInput = document.getElementById('district-search-input');
+  const district = distInput ? distInput.value.trim() : '';
+  const region = selectedRadarRegion || (appState && appState.activeAnalyzedRegion) || 'TN';
+  const btn = document.getElementById('btn-district-search');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '...';
+  }
+  showTopLoader(true);
+  try {
+    if (district) {
+      await fetch('/api/search-district', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ region, district })
+      });
+    }
+    await fetch('/api/analyze-action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'SET_FILTERS',
+        region,
+        stateFilter: selectedStateFilter,
+        businessCategory: selectedBusinessCategory,
+        websiteFilter: selectedWebsiteFilter,
+        searchQuery: district
+      })
+    });
+    await fetchState();
+  } catch (err) {
+    console.error(err);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Analyze';
+    }
+    showTopLoader(false);
+  }
+}
+
+async function filterRadarStatus(statusFilter) {
+  await applyUnifiedFilters({ websiteFilter: statusFilter });
+}
+
+async function loadMoreRadar() {
+  showTopLoader(true);
+  try {
+    await fetch('/api/analyze-action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'SCROLL_MORE' })
+    });
+    await fetchState();
+  } catch (err) {
+    console.error(err);
+  } finally {
+    showTopLoader(false);
+  }
+}
+
+// ============================================================================
+// SECTION 02: DIRECT URL / NAME WEBSITE BUILD
+// ============================================================================
+async function createWebsiteFromDirectUrl() {
+  const inputEl = document.getElementById('direct-url-input');
+  const styleEl = document.getElementById('design-style-select');
+  const urlOrName = inputEl ? inputEl.value.trim() : '';
+  if (!urlOrName) {
+    if (inputEl) inputEl.focus();
+    showToast('Please paste a business website URL or type a business name.');
+    return;
+  }
+
+  showTopLoader(true);
+  try {
+    const res = await fetch('/api/develop-from-url', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        urlOrName,
+        region: directRegion,
+        designStyle: styleEl ? styleEl.value : 'Auto-Match Industry Style'
+      })
+    });
+    const data = await res.json();
+    if (data.ok && data.lead) {
+      inputEl.value = '';
+      activeLeadId = data.lead.id;
+      activeInspectorTab = 'website';
+      await fetchState();
+      startLivePipelineAnimation(data.lead.id);
+      scrollToSection('sec-pipeline-inspector', 'nav-inspector');
+    }
+  } catch (err) {
+    console.error(err);
+  } finally {
+    showTopLoader(false);
+  }
+}
+
+// ============================================================================
+// SECTION 03 & 04: STEP 1 (LIVE AUDIT -> ✓ DONE) -> STEP 2 (GENERATE WEBSITE)
+// ============================================================================
+async function auditBusinessStep(leadId, autoGenerateAfter = false) {
+  auditingLeadId = leadId;
+  activeLeadId = leadId;
+  activeInspectorTab = 'website';
+  lastRenderedIframeKey = '';
+  setTimerStatus('AUDITING');
+  renderRadar();
+  showTopLoader(true);
+
+  try {
+    const res = await fetch('/api/audit-business', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: leadId })
+    });
+    const data = await res.json();
+    auditingLeadId = null;
+    if (data.ok && data.lead) {
+      await fetchState();
+      showToast(`✓ Website audited & marked Done for ${data.lead.businessName}. Click "OK — Generate Website" to build!`);
+      scrollToSection('sec-pipeline-inspector', 'nav-inspector');
+      if (autoGenerateAfter || workflowMode === 'auto') {
+        setTimeout(() => selectAndBuildBusiness(leadId, false), 650);
+      } else {
+        setTimerStatus('IDLE');
+      }
+    }
+  } catch (err) {
+    auditingLeadId = null;
+    console.error(err);
+    setTimerStatus('IDLE');
+  } finally {
+    showTopLoader(false);
+  }
+}
+
+async function selectAndBuildBusiness(leadId, regenerateTheme = false) {
+  activeLeadId = leadId;
+  activeInspectorTab = 'website';
+  lastRenderedIframeKey = '';
+  const styleEl = document.getElementById('design-style-select');
+
+  showTopLoader(true);
+  try {
+    await fetch('/api/develop-one', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: leadId,
+        regenerateTheme,
+        customInstruction: styleEl ? styleEl.value : ''
+      })
+    });
+    await fetchState();
+    startLivePipelineAnimation(leadId);
+    scrollToSection('sec-pipeline-inspector', 'nav-inspector');
+  } catch (err) {
+    console.error(err);
+  } finally {
+    showTopLoader(false);
+  }
+}
+
+function setPreviewViewport(mode) {
+  previewViewport = mode === 'mobile' ? 'mobile' : 'desktop';
+  const iframe = document.getElementById('live-website-iframe');
+  if (iframe) iframe.classList.toggle('mobile-mode', previewViewport === 'mobile');
+  const dBtn = document.getElementById('vp-desktop-btn');
+  const mBtn = document.getElementById('vp-mobile-btn');
+  if (dBtn) dBtn.classList.toggle('active', previewViewport === 'desktop');
+  if (mBtn) mBtn.classList.toggle('active', previewViewport === 'mobile');
+}
+
+function startLivePipelineAnimation(leadId) {
+  if (liveBuildTimer) clearTimeout(liveBuildTimer);
+  if (clockInterval) clearInterval(clockInterval);
+
+  buildStartTime = performance.now();
+  setTimerStatus('RUNNING');
+
+  clockInterval = setInterval(() => {
+    const elapsedSec = (performance.now() - buildStartTime) / 1000;
+    const mins = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
+    const secs = (elapsedSec % 60).toFixed(1).padStart(4, '0');
+    const clockEl = document.getElementById('timer-clock');
+    if (clockEl) clockEl.textContent = `${mins}:${secs}`;
+  }, 100);
+
+  stepPipelineForward(leadId, 1);
+}
+
+function stepPipelineForward(leadId, stepIdx) {
+  liveBuildStageMap[leadId] = stepIdx;
+  renderPipelineAndInspector();
+
+  if (stepIdx < 10) {
+    liveBuildTimer = setTimeout(() => {
+      stepPipelineForward(leadId, stepIdx + 1);
+    }, 900);
+  } else {
+    liveBuildTimer = null;
+    if (clockInterval) {
+      clearInterval(clockInterval);
+      clockInterval = null;
+    }
+    setTimerStatus('READY');
+    renderSidebarPulse();
+    if (workflowMode === 'auto') {
+      autoSessionBuiltCount++;
+      // Automatically send via BillionMail (vimal@vimsenterprise.com), which then advances to runNextAutoBusiness()!
+      setTimeout(() => {
+        if (workflowMode === 'auto') {
+          approveAndSendActiveEmail();
+        }
+      }, 900);
+    }
+  }
+}
+
+function setTimerStatus(state) {
+  const dot = document.getElementById('timer-dot');
+  const lbl = document.getElementById('timer-label');
+  const pulse = document.getElementById('pulse-status');
+  const inspBadge = document.getElementById('side-badge-inspector');
+
+  if (state === 'AUDITING') {
+    if (dot) dot.className = 'status-dot running';
+    if (lbl) lbl.textContent = 'AUDITING';
+    if (pulse) pulse.textContent = 'Auditing';
+    if (inspBadge) inspBadge.textContent = 'Audit';
+  } else if (state === 'RUNNING') {
+    if (dot) dot.className = 'status-dot running';
+    if (lbl) lbl.textContent = 'BUILDING';
+    if (pulse) pulse.textContent = 'Running';
+    if (inspBadge) inspBadge.textContent = 'Live';
+  } else if (state === 'READY') {
+    if (dot) dot.className = 'status-dot green';
+    if (lbl) lbl.textContent = 'READY';
+    if (pulse) pulse.textContent = 'Ready';
+    if (inspBadge) inspBadge.textContent = 'Ready';
+  } else {
+    if (dot) dot.className = 'status-dot';
+    if (lbl) lbl.textContent = 'IDLE';
+    if (pulse) pulse.textContent = 'Standby';
+    if (inspBadge) inspBadge.textContent = 'Idle';
+  }
+}
+
+function selectFromLibrary(leadId) {
+  activeLeadId = leadId;
+  lastRenderedIframeKey = '';
+  if (!liveBuildStageMap[leadId]) liveBuildStageMap[leadId] = 10;
+  renderLibrary();
+  renderPipelineAndInspector();
+}
+
+function replayActiveBuild() {
+  if (!activeLeadId) return;
+  activeInspectorTab = 'website';
+  lastRenderedIframeKey = '';
+  startLivePipelineAnimation(activeLeadId);
+}
+
+function changeActiveWebsiteColor() {
+  if (!activeLeadId) return;
+  selectAndBuildBusiness(activeLeadId, true);
+}
+
+function setInspectorTab(tabName) {
+  activeInspectorTab = tabName;
+  lastRenderedIframeKey = '';
+  document.querySelectorAll('.insp-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.tab === tabName);
+  });
+  renderInspectorContent();
+}
+
+async function approveAndSendActiveEmail() {
+  if (!activeLeadId) return;
+  const lead = getActiveLead();
+  if (!lead) return;
+
+  const toEl = document.getElementById('insp-email-to');
+  const subjEl = document.getElementById('insp-email-subject');
+  const bodyEl = document.getElementById('insp-email-body');
+  const subEl = document.getElementById('insp-subdomain-input');
+
+  const recipientEmail = toEl ? toEl.value.trim() : lead.email;
+  const customEmailSubject = subjEl ? subjEl.value.trim() : (lead.emailPitch ? lead.emailPitch.subject : '');
+  const customEmailBody = bodyEl ? bodyEl.value.trim() : (lead.emailPitch ? lead.emailPitch.body : '');
+  const shortSubdomain = subEl ? subEl.value.trim() : lead.shortSubdomain;
+
+  showTopLoader(true);
+  try {
+    const res = await fetch('/api/git-push-deploy', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: lead.id,
+        recipientEmail,
+        customEmailSubject,
+        customEmailBody,
+        shortSubdomain
+      })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      showToast(data.notification);
+      await fetchState();
+    }
+    if (workflowMode === 'auto') {
+      setTimeout(() => runNextAutoBusiness(), 1500);
+    }
+  } catch (err) {
+    console.error(err);
+    if (workflowMode === 'auto') {
+      setTimeout(() => runNextAutoBusiness(), 2000);
+    }
+  } finally {
+    showTopLoader(false);
+  }
+}
+
+// ============================================================================
+// FETCH & RENDER ALL STUDIO SECTIONS
+// ============================================================================
+async function fetchState() {
+  try {
+    const reg = normalizeClientRegion(selectedRadarRegion);
+    const distInput = document.getElementById('district-search-input');
+    const qVal = distInput ? distInput.value.trim() : '';
+    const qs = new URLSearchParams({
+      region: reg,
+      state: selectedStateFilter || 'ALL',
+      category: selectedBusinessCategory || 'ALL',
+      website: selectedWebsiteFilter || 'ALL',
+      q: qVal,
+      _t: String(Date.now())
+    });
+    const res = await fetch(`/api/state?${qs.toString()}`);
+    appState = await res.json();
+    renderAll();
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+function getActiveLead() {
+  if (!appState) return null;
+  const all = appState.allLeads || [];
+  if (activeLeadId) {
+    const exact = all.find(l => l.id === activeLeadId);
+    if (exact && (exact.auditedDone || exact.websiteDeveloped)) return exact;
+  }
+  const developed = all.filter(l => l.websiteDeveloped);
+  if (developed.length > 0) return developed[developed.length - 1];
+  const audited = all.filter(l => l.auditedDone);
+  if (audited.length > 0) return audited[audited.length - 1];
+  return null;
+}
+
+function renderAll() {
+  if (!appState) return;
+  renderSidebarPulse();
+  renderRadar();
+  renderLibrary();
+  renderPipelineAndInspector();
+}
+
+function renderSidebarPulse() {
+  const dl = document.getElementById('district-suggestions');
+  if (dl) {
+    const reg = normalizeClientRegion(selectedRadarRegion);
+    const opts = getStatesForActiveRegion();
+    if (dl.dataset.reg !== reg && opts.length) {
+      dl.dataset.reg = reg;
+      dl.innerHTML = opts.map(d => `<option value="${escapeHtml(d.split(',')[0].trim())}"></option>`).join('');
+    }
+  }
+}
+
+// ============================================================================
+// 1-LINE NUMBERED ROW HELPERS: SHORT NAME, POPOVERS, SKILLS MODAL & TICK-BUILD
+// ============================================================================
+let pendingTickBuildLeadId = null;
+let activeSkillsModalLeadId = null;
+let modalSkillsActiveTab = 'frontend';
+
+document.addEventListener('click', () => {
+  const pop = document.getElementById('row-quick-popover');
+  if (pop) pop.classList.add('hidden');
+});
+
+function formatShortBizName(name = '') {
+  const cleaned = String(name || '')
+    .replace(/\s*\([^)]*\)\s*/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned.length > 28 ? cleaned.slice(0, 27).trim() + '…' : cleaned;
+}
+
+function formatShortStarRating(rating = '') {
+  const m = String(rating || '').match(/([345]\.\d)/);
+  return `${m ? m[1] : '4.5'} ★`;
+}
+
+function findLeadAny(leadId) {
+  if (!appState) return null;
+  return ((appState.leads || []).find(x => x.id === leadId)) ||
+         ((appState.allLeads || []).find(x => x.id === leadId)) || null;
+}
+
+function copyTextHelper(txt) {
+  if (navigator.clipboard && txt) {
+    navigator.clipboard.writeText(txt).then(() => showToast('✓ Copied: ' + txt)).catch(() => {});
+  }
+}
+
+function showRowQuickPopover(kind, leadId, ev) {
+  if (ev) ev.stopPropagation();
+  const lead = findLeadAny(leadId);
+  const pop = document.getElementById('row-quick-popover');
+  if (!lead || !pop) return;
+
+  let html = '';
+  if (kind === 'location') {
+    html = `
+      <div style="font-size:0.68rem;font-weight:800;color:var(--green);margin-bottom:4px;">LOCATION</div>
+      <div style="font-weight:700;margin-bottom:8px;line-height:1.4;">${escapeHtml(lead.city || lead.district || '')}</div>
+      <a href="${escapeHtml(lead.mapsUrl || '#')}" target="_blank" class="btn-green" style="display:inline-block;padding:5px 11px;font-size:0.72rem;text-decoration:none;">📍 Open Google Maps ↗</a>
+    `;
+  } else if (kind === 'phone') {
+    const ph = lead.phone || 'Not listed';
+    html = `
+      <div style="font-size:0.68rem;font-weight:800;color:var(--green);margin-bottom:4px;">PHONE</div>
+      <div style="font-weight:800;font-size:0.9rem;margin-bottom:8px;">${escapeHtml(ph)}</div>
+      <div style="display:flex;gap:6px;">
+        <a href="tel:${escapeHtml(ph.replace(/\s+/g, ''))}" class="btn-green" style="padding:5px 11px;font-size:0.72rem;text-decoration:none;">📞 Call</a>
+        <button type="button" class="btn-ghost sm" onclick="copyTextHelper('${escapeHtml(ph.replace(/'/g, "\\'"))}')">Copy</button>
+      </div>
+    `;
+  } else if (kind === 'mail') {
+    const em = lead.email || 'Not listed';
+    html = `
+      <div style="font-size:0.68rem;font-weight:800;color:var(--green);margin-bottom:4px;">EMAIL</div>
+      <div style="font-weight:700;font-size:0.82rem;word-break:break-all;margin-bottom:8px;">${escapeHtml(em)}</div>
+      <div style="display:flex;gap:6px;">
+        <a href="mailto:${escapeHtml(em)}" class="btn-green" style="padding:5px 11px;font-size:0.72rem;text-decoration:none;">✉ Mail</a>
+        <button type="button" class="btn-ghost sm" onclick="copyTextHelper('${escapeHtml(em.replace(/'/g, "\\'"))}')">Copy</button>
+      </div>
+    `;
+  } else if (kind === 'nowebsite') {
+    html = `
+      <div style="font-size:0.68rem;font-weight:800;color:#fb7185;margin-bottom:4px;">WEBSITE</div>
+      <div style="font-weight:700;">No Website Yet</div>
+    `;
+  }
+
+  pop.innerHTML = html;
+  pop.classList.remove('hidden');
+
+  if (ev && ev.currentTarget) {
+    const rect = ev.currentTarget.getBoundingClientRect();
+    const left = Math.min(window.innerWidth - 290, Math.max(12, rect.left - 40));
+    const top = (rect.bottom + 120 > window.innerHeight) ? Math.max(12, rect.top - 96) : (rect.bottom + 6);
+    pop.style.left = `${left}px`;
+    pop.style.top = `${top}px`;
+  }
+}
+
+function guessPresetVerticalForLead(lead = {}) {
+  const t = `${lead.category || ''} ${lead.businessName || ''}`.toLowerCase();
+  if (/hotel|resort|residency|inn|lodge|mahal|banquet/.test(t)) return 'hospitality';
+  if (/hospital|clinic|dental|eye|medical|scan|lab|pharma/.test(t)) return 'healthcare';
+  if (/jewel|gold|diamond|silk|saree|boutique|textile|fashion/.test(t)) return 'boutique';
+  if (/sweet|bakery|patisserie|restaurant|mess|cafe|dining/.test(t)) return 'restaurant';
+  if (/supermarket|grocery|hypermarket|mart|store/.test(t)) return 'grocery';
+  if (/manufactur|pump|cnc|steel|industrial|engineering/.test(t)) return 'industrial';
+  if (/plumb|hvac|roof|builder|construct|electric|mainten/.test(t)) return 'home_trades';
+  return 'universal_custom';
+}
+
+async function openLeadSkillsModal(leadId, ev) {
+  if (ev) ev.stopPropagation();
+  const lead = findLeadAny(leadId);
+  if (!lead) return;
+  activeSkillsModalLeadId = leadId;
+
+  if (!skillsCatalogData.frontendSkills || skillsCatalogData.frontendSkills.length === 0) {
+    await loadSkillsCatalog();
+  }
+
+  const prof = skillsCatalogData.activeProfile || { mode: 'default' };
+  if (prof.mode !== 'custom') {
+    const guessed = guessPresetVerticalForLead(lead);
+    draftSkillSelection.presetVertical = guessed;
+    const defs = getDefaultCodesForCurrentPreset();
+    draftSkillSelection.frontendCodes = new Set(defs.feDefaults);
+    draftSkillSelection.backendCodes = new Set(defs.beDefaults);
+    draftSkillSelection.securityCodes = new Set(defs.secDefaults);
+  }
+
+  const titleEl = document.getElementById('lead-skills-modal-title');
+  if (titleEl) titleEl.textContent = `Skills — ${formatShortBizName(lead.businessName)}`;
+
+  modalSkillsActiveTab = '';
+  renderLeadSkillsModalBody();
+  const modal = document.getElementById('lead-skills-modal');
+  if (modal) modal.classList.remove('hidden');
+}
+
+function switchLeadModalSkillsTab(tab) {
+  modalSkillsActiveTab = (modalSkillsActiveTab === tab) ? '' : tab;
+  renderLeadSkillsModalBody();
+}
+
+function toggleLeadModalSkill(vault, code) {
+  toggleSkillSelection(vault, code);
+  renderLeadSkillsModalBody();
+}
+
+function resetLeadModalToDefaultSkills() {
+  const lead = findLeadAny(activeSkillsModalLeadId);
+  const guessed = lead ? guessPresetVerticalForLead(lead) : 'universal_custom';
+  draftSkillSelection.presetVertical = guessed;
+  const defs = getDefaultCodesForCurrentPreset();
+  draftSkillSelection.frontendCodes = new Set(defs.feDefaults);
+  draftSkillSelection.backendCodes = new Set(defs.beDefaults);
+  draftSkillSelection.securityCodes = new Set(defs.secDefaults);
+  applySkillsProfile('default');
+  renderLeadSkillsModalBody();
+}
+
+async function saveLeadSkillsFromModal() {
+  await applySkillsProfile('custom');
+  closeLeadSkillsModal();
+}
+
+function closeLeadSkillsModal() {
+  const modal = document.getElementById('lead-skills-modal');
+  if (modal) modal.classList.add('hidden');
+}
+
+function renderLeadSkillsModalBody() {
+  const body = document.getElementById('lead-skills-modal-body');
+  if (!body) return;
+
+  const pool = modalSkillsActiveTab === 'frontend'
+    ? (skillsCatalogData.frontendSkills || [])
+    : (modalSkillsActiveTab === 'backend' ? (skillsCatalogData.backendSkills || []) : (skillsCatalogData.securitySkills || []));
+  const activeSet = modalSkillsActiveTab === 'frontend'
+    ? draftSkillSelection.frontendCodes
+    : (modalSkillsActiveTab === 'backend' ? draftSkillSelection.backendCodes : draftSkillSelection.securityCodes);
+
+  body.innerHTML = `
+    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+      <button type="button" class="skills-tab-btn ${modalSkillsActiveTab === 'frontend' ? 'active' : ''}" onclick="switchLeadModalSkillsTab('frontend')">🎨 Frontend</button>
+      <button type="button" class="skills-tab-btn ${modalSkillsActiveTab === 'backend' ? 'active' : ''}" onclick="switchLeadModalSkillsTab('backend')">⚙️ Backend</button>
+      <button type="button" class="skills-tab-btn ${modalSkillsActiveTab === 'security' ? 'active' : ''}" onclick="switchLeadModalSkillsTab('security')">🛡️ Security</button>
+    </div>
+
+    ${modalSkillsActiveTab ? `
+      <div class="skills-grid" style="max-height:320px;overflow-y:auto;padding-right:4px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
+        ${renderPlainSkillListHtml(modalSkillsActiveTab, pool, activeSet)}
+      </div>
+    ` : ''}
+  `;
+}
+
+function onRowBuildCheckboxToggle(leadId, checkboxEl) {
+  if (!checkboxEl.checked) return;
+  const lead = findLeadAny(leadId);
+  pendingTickBuildLeadId = leadId;
+  const nm = document.getElementById('tick-confirm-biz-name');
+  if (nm) nm.textContent = lead ? `Build Website — ${formatShortBizName(lead.businessName)}?` : 'Build Website?';
+  const modal = document.getElementById('tick-build-confirm-modal');
+  if (modal) modal.classList.remove('hidden');
+}
+
+function cancelTickBuildModal() {
+  if (pendingTickBuildLeadId) {
+    const cb = document.getElementById('row-cb-' + pendingTickBuildLeadId);
+    if (cb) cb.checked = false;
+  }
+  pendingTickBuildLeadId = null;
+  const modal = document.getElementById('tick-build-confirm-modal');
+  if (modal) modal.classList.add('hidden');
+}
+
+async function confirmTickBuildOk() {
+  const leadId = pendingTickBuildLeadId;
+  pendingTickBuildLeadId = null;
+  const modal = document.getElementById('tick-build-confirm-modal');
+  if (modal) modal.classList.add('hidden');
+  if (!leadId) return;
+
+  // Run Audit + Full Website Generation immediately in one seamless flow!
+  auditingLeadId = leadId;
+  activeLeadId = leadId;
+  lastRenderedIframeKey = '';
+  renderRadar();
+  showTopLoader(true);
+  showToast('Building website...');
+
+  try {
+    await fetch('/api/audit-business', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: leadId })
+    });
+    auditingLeadId = null;
+    await selectAndBuildBusiness(leadId, false);
+  } catch (err) {
+    auditingLeadId = null;
+    console.error(err);
+  } finally {
+    showTopLoader(false);
+  }
+}
+
+function renderRadar() {
+  const activeRegion = normalizeClientRegion(selectedRadarRegion);
+  const activeState = (selectedStateFilter && selectedStateFilter !== 'ALL') ? selectedStateFilter : '';
+  const activeCat = selectedBusinessCategory || 'ALL';
+  const activeWeb = selectedWebsiteFilter || 'ALL';
+  // Hard client-side region lock: ONLY show businesses belonging to activeRegion!
+  const leads = ((appState && appState.leads) || []).filter(l => l.region === activeRegion);
+
+  // 1. Sync Region Icon Button (TN / US / DB / AU)
+  const regLbl = document.getElementById('flt-lbl-region');
+  if (regLbl) regLbl.textContent = REGION_SHORT_CODE[activeRegion] || activeRegion;
+  document.querySelectorAll('[data-reg-opt]').forEach(b => {
+    b.classList.toggle('active', b.dataset.regOpt === activeRegion);
+  });
+
+  // 2. Sync State Icon Button
+  const stLbl = document.getElementById('flt-lbl-state');
+  const stBtn = document.getElementById('flt-btn-state');
+  if (stLbl) stLbl.textContent = activeState ? activeState.split(',')[0].trim() : 'State';
+  if (stBtn) stBtn.classList.toggle('has-selection', !!activeState);
+
+  // 3. Sync Business Icon Button
+  const bizLbl = document.getElementById('flt-lbl-business');
+  const bizBtn = document.getElementById('flt-btn-business');
+  const cats = (appState && appState.businessCategories) || DEFAULT_BUSINESS_CATEGORIES;
+  const foundCat = cats.find(c => c.id === activeCat);
+  if (bizLbl) {
+    bizLbl.textContent = (!activeCat || activeCat === 'ALL')
+      ? 'Business'
+      : (foundCat ? foundCat.label : activeCat.slice(0, 18));
+  }
+  if (bizBtn) bizBtn.classList.toggle('has-selection', activeCat && activeCat !== 'ALL');
+
+  // 4. Sync Website Icon Button
+  const webLbl = document.getElementById('flt-lbl-website');
+  const webBtn = document.getElementById('flt-btn-website');
+  const webMap = { ALL: 'Website', OLD_WEBSITE: 'Has Website', NO_WEBSITE: 'No Website' };
+  if (webLbl) webLbl.textContent = webMap[activeWeb] || 'Website';
+  if (webBtn) webBtn.classList.toggle('has-selection', activeWeb && activeWeb !== 'ALL');
+  document.querySelectorAll('[data-web-opt]').forEach(b => {
+    b.classList.toggle('active', b.dataset.webOpt === activeWeb);
+  });
+
+  const listEl = document.getElementById('radar-list');
+  const moreWrap = document.getElementById('radar-load-more-wrap');
+  if (!listEl) return;
+
+  if (leads.length === 0) {
+    if (moreWrap) moreWrap.classList.add('hidden');
+    listEl.innerHTML = `<p class="empty-muted" style="padding:14px 4px;">No businesses match this filter.</p>`;
+    return;
+  }
+
+  if (moreWrap) moreWrap.classList.remove('hidden');
+
+  listEl.innerHTML = leads.map((l, idx) => {
+    const shortName = formatShortBizName(l.businessName);
+    const shortStar = formatShortStarRating(l.rating);
+    const hasWeb = !!l.hasWebsite && /^https?:\/\//i.test(l.oldWebsiteUrl || '');
+
+    const webBtnHtml = hasWeb
+      ? `<a href="${escapeHtml(l.oldWebsiteUrl)}" target="_blank" rel="noopener" class="row-mini-icon-btn" title="Open Website">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        </a>`
+      : `<button type="button" class="row-mini-icon-btn dimmed" onclick="showRowQuickPopover('nowebsite', '${escapeHtml(l.id)}', event)" title="No Website">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+        </button>`;
+
+function ensureCleanBizDetailsModal() {
+  let m = document.getElementById('clean-biz-details-modal');
+  if (m) return m;
+  m = document.createElement('div');
+  m.id = 'clean-biz-details-modal';
+  m.className = 'studio-modal-backdrop hidden';
+  m.onclick = (e) => { if (e.target === m) m.classList.add('hidden'); };
+  m.innerHTML = `
+    <div class="studio-modal-card" style="max-width:460px;width:92vw;padding:22px 24px;border-radius:16px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--border);">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <h3 id="cbiz-title" style="font-size:1.05rem;font-weight:800;color:var(--ink);margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Business</h3>
+          <span class="biz-verify-tick" style="cursor:default;">✓</span>
+        </div>
+        <button type="button" class="icon-only-btn" style="width:30px;height:30px;border-radius:8px;font-size:0.85rem;" onclick="document.getElementById('clean-biz-details-modal').classList.add('hidden')">✕</button>
+      </div>
+      <div id="cbiz-body" style="padding:6px 0;"></div>
+    </div>
+  `;
+  document.body.appendChild(m);
+  return m;
+}
+
+window.openBusinessFullDetailsModal = function openBusinessFullDetailsModal(leadId, ev) {
+  if (ev) ev.stopPropagation();
+  const lead = findLeadAny(leadId);
+  if (!lead) return;
+
+  const m = ensureCleanBizDetailsModal();
+  const hasWeb = !!lead.hasWebsite && /^https?:\/\//i.test(lead.oldWebsiteUrl || '');
+  const cleanHost = hasWeb ? String(lead.oldWebsiteUrl).replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '') : '';
+  const starStr = formatShortStarRating(lead.rating);
+  const ph = lead.phone || '—';
+  const em = lead.email || '—';
+  const loc = lead.city || lead.district || '—';
+
+  document.getElementById('cbiz-title').textContent = lead.businessName;
+
+  const rowStyle = 'display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--border);font-size:0.84rem;';
+  const lblStyle = 'color:var(--ink-muted);font-weight:600;flex-shrink:0;';
+  const valStyle = 'color:var(--ink);font-weight:700;text-align:right;word-break:break-word;';
+
+  document.getElementById('cbiz-body').innerHTML = `
+    <div style="${rowStyle}">
+      <span style="${lblStyle}">Business</span>
+      <span style="${valStyle}">${escapeHtml(lead.category || 'Local Business')}</span>
+    </div>
+
+    <div style="${rowStyle}">
+      <span style="${lblStyle}">Rating</span>
+      <span style="color:#facc15;font-weight:800;">${escapeHtml(starStr)}</span>
+    </div>
+
+    <div style="${rowStyle}">
+      <span style="${lblStyle}">Location</span>
+      <a href="${escapeHtml(lead.mapsUrl || '#')}" target="_blank" rel="noopener" style="${valStyle}color:var(--ink);text-decoration:none;" onmouseover="this.style.color='var(--green)'" onmouseout="this.style.color='var(--ink)'">
+        ${escapeHtml(loc)} ↗
+      </a>
+    </div>
+
+    <div style="${rowStyle}">
+      <span style="${lblStyle}">Phone</span>
+      <button type="button" onclick="copyTextHelper('${escapeHtml(ph.replace(/'/g, "\\'"))}')" style="background:transparent;border:none;padding:0;cursor:pointer;font-family:inherit;${valStyle}" title="Click to copy">
+        ${escapeHtml(ph)}
+      </button>
+    </div>
+
+    <div style="${rowStyle}">
+      <span style="${lblStyle}">Email</span>
+      <button type="button" onclick="copyTextHelper('${escapeHtml(em.replace(/'/g, "\\'"))}')" style="background:transparent;border:none;padding:0;cursor:pointer;font-family:inherit;${valStyle}" title="Click to copy">
+        ${escapeHtml(em)}
+      </button>
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 0;font-size:0.84rem;">
+      <span style="${lblStyle}">Website</span>
+      ${
+        hasWeb
+          ? `<a href="${escapeHtml(lead.oldWebsiteUrl)}" target="_blank" rel="noopener" style="color:var(--green);font-weight:800;text-decoration:none;">${escapeHtml(cleanHost)} ↗</a>`
+          : `<span style="color:#fb7185;font-weight:700;">No Website</span>`
+      }
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:14px;margin-top:4px;border-top:1px solid var(--border);">
+      <button type="button" class="btn-ghost sm" onclick="document.getElementById('clean-biz-details-modal').classList.add('hidden');openBusinessSeoModal('${escapeHtml(lead.id)}')">
+        📊 SEO Report
+      </button>
+      <button type="button" class="btn-green" onclick="document.getElementById('clean-biz-details-modal').classList.add('hidden');pendingTickBuildLeadId='${escapeHtml(lead.id)}';confirmTickBuildOk()">
+        Build Website
+      </button>
+    </div>
+  `;
+
+  m.classList.remove('hidden');
+};
+
+    return `
+      <div class="clean-biz-row">
+        <!-- 1. Row Number -->
+        <span class="biz-row-num">${idx + 1}</span>
+
+        <!-- 2. Clickable Business Name (Opens Full Business Details) + Verified Tick -->
+        <div class="biz-row-name-cell">
+          <button
+            type="button"
+            class="biz-short-name"
+            style="background:transparent;border:none;padding:0;text-align:left;cursor:pointer;font-family:inherit;"
+            onmouseover="this.style.color='var(--green)';this.style.textDecoration='underline'"
+            onmouseout="this.style.color='var(--ink)';this.style.textDecoration='none'"
+            onclick="openBusinessFullDetailsModal('${escapeHtml(l.id)}', event)"
+            title="Click to view full details of ${escapeHtml(l.businessName)}"
+          >${escapeHtml(shortName)}</button>
+          <button type="button" class="biz-verify-tick" onclick="openWhySelectedModal('${escapeHtml(l.id)}')" title="Verified Real Business">✓</button>
+        </div>
+
+        <!-- 3. Star Rating (4.4 ★) -->
+        <span class="biz-star-cell">${escapeHtml(shortStar)}</span>
+
+        <!-- 4. Location Icon -->
+        <button type="button" class="row-mini-icon-btn" onclick="showRowQuickPopover('location', '${escapeHtml(l.id)}', event)" title="Location">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        </button>
+
+        <!-- 5. SEO Report Icon -->
+        <button type="button" class="row-mini-icon-btn" onclick="openBusinessSeoModal('${escapeHtml(l.id)}')" title="SEO Report">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        </button>
+
+        <!-- 6. Phone / Call Icon -->
+        <button type="button" class="row-mini-icon-btn" onclick="showRowQuickPopover('phone', '${escapeHtml(l.id)}', event)" title="Phone">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        </button>
+
+        <!-- 7. Mail Icon -->
+        <button type="button" class="row-mini-icon-btn" onclick="showRowQuickPopover('mail', '${escapeHtml(l.id)}', event)" title="Email">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+        </button>
+
+        <!-- 8. Website Icon -->
+        ${webBtnHtml}
+
+        <!-- 9. Skills Icon -->
+        <button type="button" class="row-mini-icon-btn" onclick="openLeadSkillsModal('${escapeHtml(l.id)}', event)" title="Skills">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.315 8.685a.98.98 0 0 1 .837-.276c.47.07.802.48.968.925a2.501 2.501 0 1 0 3.214-3.214c-.446-.166-.855-.497-.925-.968a.979.979 0 0 1 .276-.837l1.61-1.61a2.404 2.404 0 0 1 3.409 0l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z"/></svg>
+        </button>
+
+        <!-- 10. Small Tick Box -> Shows "OK" -> Builds Website -->
+        <input
+          type="checkbox"
+          id="row-cb-${escapeHtml(l.id)}"
+          class="row-build-tickbox"
+          onchange="onRowBuildCheckboxToggle('${escapeHtml(l.id)}', this)"
+          title="Tick to Build Website"
+        />
+      </div>
+    `;
+  }).join('');
+}
+
+function renderLibrary() {
+  const listEl = document.getElementById('library-list');
+  if (!listEl || !appState) return;
+
+  const filterVal = (document.getElementById('library-filter-select') || {}).value || 'ALL';
+  const query = ((document.getElementById('library-search-input') || {}).value || '').trim().toLowerCase();
+
+  let developed = (appState.allLeads || []).filter(l => l.websiteDeveloped);
+  if (filterVal === 'READY') developed = developed.filter(l => !l.approvedOk);
+  if (filterVal === 'EMAILED') developed = developed.filter(l => l.approvedOk);
+  if (query) {
+    developed = developed.filter(l =>
+      (l.businessName || '').toLowerCase().includes(query) ||
+      (l.city || '').toLowerCase().includes(query)
+    );
+  }
+
+  if (developed.length === 0) {
+    listEl.innerHTML = `<p class="empty-muted">No websites in library yet.</p>`;
+    return;
+  }
+
+  const active = getActiveLead();
+  listEl.innerHTML = developed.map(l => `
+    <button type="button" class="lib-item ${active && active.id === l.id ? 'active' : ''}" onclick="selectFromLibrary('${l.id}')">
+      <div class="lib-item-sub">${escapeHtml(l.shortSubdomain)}.vimsenterprise.com</div>
+      <div class="lib-item-title">${escapeHtml(l.businessName)}</div>
+      <div class="lib-item-meta">
+        <span>${l.approvedOk ? '✓ Emailed' : '● Ready'}</span>
+        <span>${escapeHtml(l.regionLabel)}</span>
+      </div>
+    </button>
+  `).join('');
+}
+
+function renderPipelineAndInspector() {
+  const lead = getActiveLead();
+  const pipeBody = document.getElementById('pipeline-steps-body');
+  const pipeTarget = document.getElementById('pipeline-target-name');
+  const progWrap = document.getElementById('pipeline-progress-wrap');
+  const progFill = document.getElementById('pipeline-progress-fill');
+  const readyBanner = document.getElementById('ready-to-send-banner');
+
+  if (!lead) {
+    pipeTarget.textContent = 'Standby';
+    progWrap.classList.add('hidden');
+    readyBanner.classList.add('hidden');
+    pipeBody.innerHTML = `<p class="empty-muted">Select a business to build.</p>`;
+    renderInspectorContent();
+    return;
+  }
+
+  // Case A: Audited Done, waiting for user to click "OK — Generate Website"
+  if (lead.auditedDone && !lead.websiteDeveloped) {
+    const audit = lead.liveAuditData || {};
+    pipeTarget.textContent = lead.shortSubdomain;
+    progWrap.classList.remove('hidden');
+    progFill.style.width = '18%';
+    readyBanner.classList.add('hidden');
+    pipeBody.innerHTML = `
+      <div class="pipe-step done">
+        <div class="pipe-dot">✓</div>
+        <div class="pipe-info">
+          <div class="pipe-top-line">
+            <span class="pipe-title">Website audited</span>
+            <span class="pipe-time">${escapeHtml(audit.auditedAt || 'done')}</span>
+          </div>
+          <div class="pipe-detail">${escapeHtml(lead.oldWebsiteUrl || lead.businessName)}</div>
+        </div>
+      </div>
+      <div class="pipe-step active">
+        <div class="pipe-dot">2</div>
+        <div class="pipe-info">
+          <div class="pipe-top-line">
+            <span class="pipe-title">Ready to generate</span>
+            <span class="pipe-time">ready</span>
+          </div>
+          <div class="pipe-detail">Click Generate Website</div>
+        </div>
+      </div>
+    `;
+    renderInspectorContent();
+    return;
+  }
+
+  // Case B: Developing / Built 9-step pipeline
+  const steps = lead.pipelineSteps || [];
+  const currentStep = liveBuildStageMap[lead.id] || 10; // 1..9 building, 10 = done
+  const isComplete = currentStep >= 10;
+  const pct = isComplete ? 100 : Math.round(((currentStep - 1) / Math.max(1, steps.length)) * 100);
+
+  pipeTarget.textContent = lead.shortSubdomain;
+  progWrap.classList.remove('hidden');
+  progFill.style.width = `${pct}%`;
+
+  pipeBody.innerHTML = steps.map((st, idx) => {
+    const num = idx + 1;
+    const state = currentStep > num ? 'done' : (currentStep === num ? 'active' : 'pending');
+    const swatchHtml = (st.swatches && st.swatches.length)
+      ? `<div class="pipe-swatches">${st.swatches.map(c => `<span class="pipe-swatch" style="background:${escapeHtml(c)};"></span>`).join('')}</div>`
+      : '';
+    return `
+      <div class="pipe-step ${state}">
+        <div class="pipe-dot">${state === 'done' ? '✓' : (state === 'active' ? '▶' : num)}</div>
+        <div class="pipe-info">
+          <div class="pipe-top-line">
+            <span class="pipe-title">${escapeHtml(st.title)}</span>
+            <span class="pipe-time">${state === 'done' ? escapeHtml(st.duration || 'done') : (state === 'active' ? 'live...' : '')}</span>
+          </div>
+          <div class="pipe-detail">${escapeHtml(st.detail)}</div>
+          ${swatchHtml}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // Show READY TO SEND banner ONLY after all 9 build steps finish!
+  if (isComplete) {
+    readyBanner.classList.remove('hidden');
+    const descEl = document.getElementById('ready-banner-desc');
+    const approveBtn = document.getElementById('btn-approve-send-main');
+    const rebuildSendBtn = document.getElementById('btn-rebuild-send-another');
+    if (lead.approvedOk) {
+      descEl.innerHTML = `Sent to <strong>${escapeHtml(lead.email)}</strong> (${escapeHtml(lead.emailSentAt || '')})`;
+      approveBtn.textContent = '✉ Resend Email';
+      if (rebuildSendBtn) rebuildSendBtn.classList.remove('hidden');
+    } else {
+      descEl.innerHTML = `<strong>${escapeHtml(lead.businessName)}</strong> · Design #${(lead.themeVariant || 0) + 1} · ${escapeHtml(lead.email)}`;
+      approveBtn.textContent = '✓ Approve & Send Email';
+      if (rebuildSendBtn) rebuildSendBtn.classList.add('hidden');
+    }
+  } else {
+    readyBanner.classList.add('hidden');
+  }
+
+  renderInspectorContent();
+}
+
+function renderInspectorContent() {
+  const panel = document.getElementById('inspector-panel');
+  if (!panel) return;
+
+  // Email Outcome tab works even if no website is selected
+  if (activeInspectorTab === 'outcome') {
+    lastRenderedIframeKey = '';
+    const allTracked = (appState && appState.allLeads) || [];
+    const trackedRows = allTracked.filter(l => l.websiteDeveloped || l.emailStatus !== 'not_sent');
+    const sentRows = trackedRows.filter(l => l.emailStatus !== 'not_sent');
+    const viewedRows = sentRows.filter(l => l.emailStatus === 'viewed' || l.emailStatus === 'replied');
+    const notViewedRows = sentRows.filter(l => l.emailStatus !== 'viewed' && l.emailStatus !== 'replied');
+
+    panel.innerHTML = `
+      <div class="outcome-metrics" style="grid-template-columns:repeat(4,minmax(0,1fr));">
+        <div class="outcome-metric-box">
+          <span class="mini-label">WEBSITES BUILT</span>
+          <strong>${trackedRows.length}</strong>
+        </div>
+        <div class="outcome-metric-box">
+          <span class="mini-label">EMAILS SENT</span>
+          <strong>${sentRows.length}</strong>
+        </div>
+        <div class="outcome-metric-box">
+          <span class="mini-label">👁️ VIEWED</span>
+          <strong style="color:#10b981;">${viewedRows.length}</strong>
+        </div>
+        <div class="outcome-metric-box">
+          <span class="mini-label">⏳ NOT VIEWED</span>
+          <strong style="color:#f59e0b;">${notViewedRows.length}</strong>
+        </div>
+      </div>
+      <table class="studio-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Business &amp; Website</th>
+            <th>Skills</th>
+            <th>Email</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${
+            trackedRows.length === 0
+              ? `<tr><td colspan="6" style="text-align:center;color:var(--ink-muted);padding:28px;">No websites built or emailed yet.</td></tr>`
+              : trackedRows.map((l, idx) => {
+                  const skProf = l.skillOverrides || (appState && appState.activeSkillProfile) || {};
+                  const feCount = (skProf.frontendCodes || []).length || 9;
+                  const beCount = (skProf.backendCodes || []).length || 5;
+                  const secCount = (skProf.securityCodes || []).length || 10;
+                  let statusBadge = `<span style="color:#a78bfa;font-weight:700;font-size:0.74rem;">📦 Ready (BillionMail Pending)</span>`;
+                  if (l.emailStatus === 'replied') {
+                    statusBadge = `<span style="color:#10b981;font-weight:700;font-size:0.74rem;">💬 Replied</span>`;
+                  } else if (l.emailStatus === 'viewed') {
+                    statusBadge = `<span style="color:#10b981;font-weight:700;font-size:0.74rem;">👁️ Viewed ${l.emailViewedAt ? '(' + escapeHtml(l.emailViewedAt) + ')' : ''}</span>`;
+                  } else if (l.emailStatus !== 'not_sent') {
+                    statusBadge = `<span style="color:#f59e0b;font-weight:700;font-size:0.74rem;">⏳ Not Viewed (${escapeHtml(l.emailSentAt || 'Sent')})</span>`;
+                  }
+                  return `
+                <tr>
+                  <td style="font-weight:700;color:var(--ink-muted);">${idx + 1}</td>
+                  <td>
+                    <strong>${escapeHtml(l.businessName)}</strong>
+                    <div style="color:var(--green);font-size:0.72rem;"><a href="${escapeHtml(l.localPreviewUrl || ('/hosted/' + l.slug))}" target="_blank" style="color:inherit;text-decoration:underline;">Open Website ↗</a></div>
+                  </td>
+                  <td>
+                    <button type="button" class="btn-ghost sm" style="font-size:0.7rem;padding:3px 8px;" onclick="openLeadSkillsModal('${escapeHtml(l.id)}', event)">
+                      🧩 ${feCount + beCount + secCount} Skills
+                    </button>
+                  </td>
+                  <td style="font-size:0.76rem;">${escapeHtml(l.email || '—')}</td>
+                  <td>${statusBadge}</td>
+                  <td>
+                    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                      <button type="button" class="btn-ghost sm" style="font-size:0.7rem;padding:4px 9px;" onclick="editSpecificLeadDesign('${escapeHtml(l.id)}')">
+                        ✏️ Edit
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              `;
+                }).join('')
+          }
+        </tbody>
+      </table>
+    `;
+    return;
+  }
+
+  const lead = getActiveLead();
+  if (!lead) {
+    lastRenderedIframeKey = '';
+    panel.innerHTML = `
+      <div class="inspector-empty">
+        <div class="inspector-empty-icon">▣</div>
+        <h3 class="inspector-empty-title">Select a business to preview</h3>
+      </div>
+    `;
+    return;
+  }
+
+  // If business is Audited Done (Step 1 complete) and waiting for Step 2 ("OK — Generate Website")
+  if (lead.auditedDone && !lead.websiteDeveloped && activeInspectorTab === 'website') {
+    lastRenderedIframeKey = '';
+    const audit = lead.liveAuditData || {};
+    const flaws = audit.detectedFlaws || [lead.websiteAgeAndFlaws];
+    const upgrades = audit.proposedImprovements || [];
+    const extracted = (audit.extractedHeadings || []).concat(audit.extractedNavItems || []).slice(0, 8);
+    const realPhotos = Array.isArray(audit.realPhotos) ? audit.realPhotos : [];
+
+    panel.innerHTML = `
+      <div class="audit-stage-card">
+        <div class="audit-stage-head">
+          <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+            ${audit.logoProxyUrl ? `<img src="${escapeHtml(audit.logoProxyUrl)}" style="max-height:54px;max-width:160px;background:#fff;padding:6px 10px;border-radius:8px;object-fit:contain;" alt="Logo" />` : ''}
+            <div>
+              <span class="done-tick-badge" style="margin-bottom:6px;">✓ AUDITED</span>
+              <h3 style="font-size:1.05rem;font-weight:800;color:var(--ink);">${escapeHtml(lead.businessName)}</h3>
+              <p style="font-size:0.75rem;color:var(--ink-muted);margin-top:2px;">
+                ${realPhotos.length} Photos • ${escapeHtml(lead.rating || '')} • ${escapeHtml(lead.city)}
+              </p>
+            </div>
+          </div>
+          <button type="button" class="btn-green" style="padding:10px 18px;font-size:0.82rem;" onclick="selectAndBuildBusiness('${lead.id}')">
+            🚀 Generate Website
+          </button>
+        </div>
+
+        ${(audit.beforeDesktopScreenshot || audit.beforeMobileScreenshot || audit.mobileSpeedScore) ? `
+          <div class="spec-box" style="margin-bottom:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+              <span class="mini-label">OLD SITE SCREENSHOT</span>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <span class="tag-chip" style="background:rgba(239,68,68,0.16);color:#f87171;font-weight:800;">Old Score: ${audit.mobileSpeedScore || 32}/100</span>
+                <span class="tag-chip green" style="font-weight:800;">Target: 96/100</span>
+                ${audit.brandHex ? `<span class="tag-chip" style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:50%;background:${escapeHtml(audit.brandHex)};display:inline-block;"></span>${escapeHtml(audit.brandHex)}</span>` : ''}
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">
+              ${audit.beforeDesktopScreenshot ? `<div><div class="mini-meta" style="margin-bottom:4px;">Desktop</div><img src="${escapeHtml(audit.beforeDesktopScreenshot)}" style="width:100%;max-height:190px;object-fit:cover;object-position:top;border-radius:8px;border:1px solid var(--line);" alt="Before Desktop" /></div>` : ''}
+              ${audit.beforeMobileScreenshot ? `<div><div class="mini-meta" style="margin-bottom:4px;">Mobile</div><img src="${escapeHtml(audit.beforeMobileScreenshot)}" style="width:100%;max-height:190px;object-fit:cover;object-position:top;border-radius:8px;border:1px solid var(--line);" alt="Before Mobile" /></div>` : ''}
+            </div>
+          </div>
+        ` : ''}
+
+        ${realPhotos.length > 0 ? `
+          <div class="spec-box" style="margin-bottom:10px;">
+            <span class="mini-label">PHOTOS (${realPhotos.length})</span>
+            <div class="collected-photos-grid">
+              ${realPhotos.slice(0, 10).map(ph => `<img src="${escapeHtml(ph.proxyUrl)}" class="collected-photo-thumb" alt="Business Photo" />`).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        <div class="specs-grid">
+          <div class="spec-box">
+            <span class="mini-label">ISSUES</span>
+            <ul class="audit-list">
+              ${flaws.map(f => `<li>${escapeHtml(f)}</li>`).join('')}
+            </ul>
+          </div>
+          <div class="spec-box">
+            <span class="mini-label">UPGRADES</span>
+            <ul class="audit-list">
+              ${upgrades.map(u => `<li>${escapeHtml(u)}</li>`).join('')}
+            </ul>
+          </div>
+          <div class="spec-box" style="grid-column:1 / -1;">
+            <span class="mini-label">CONTENT</span>
+            <div style="font-size:0.76rem;color:var(--ink-sec);margin-top:5px;">${escapeHtml(audit.metaDescription || lead.businessStrength)}</div>
+            ${extracted.length ? `<div class="radar-tags-row" style="margin-top:8px;">${extracted.map(t => `<span class="tag-chip green">✓ ${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const currentStep = liveBuildStageMap[lead.id] || 10;
+  const steps = lead.pipelineSteps || [];
+  const previewStage = currentStep >= 10
+    ? 8
+    : ((steps[currentStep - 1] && steps[currentStep - 1].previewStage) || 1);
+
+  if (activeInspectorTab === 'website') {
+    const activeStepTitle = currentStep < 10 && steps[currentStep - 1]
+      ? `Step ${currentStep}/${steps.length}: ${steps[currentStep - 1].title}`
+      : `✓ Ready · ${lead.businessName}`;
+
+    const iframeSrc = `${lead.previewUrl}?stage=${previewStage}&v=${lead.themeVariant || 0}&engine=3d2026`;
+    const iframeKey = `${lead.id}|${previewStage}|${lead.themeVariant || 0}`;
+    const existingIframe = document.getElementById('live-website-iframe');
+    const stepLbl = document.getElementById('preview-step-status-label');
+
+    // Flicker-free live update: keep the existing iframe mounted and only update src when stage changes!
+    if (existingIframe && existingIframe.dataset.leadId === lead.id) {
+      if (stepLbl) stepLbl.textContent = activeStepTitle;
+      if (lastRenderedIframeKey !== iframeKey) {
+        lastRenderedIframeKey = iframeKey;
+        existingIframe.src = iframeSrc;
+      }
+      return;
+    }
+
+    lastRenderedIframeKey = iframeKey;
+    panel.innerHTML = `
+      <div class="preview-topbar">
+        <span id="preview-step-status-label" class="mini-label" style="color:var(--green);">${escapeHtml(activeStepTitle)}</span>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <button type="button" class="btn-ghost sm" style="padding:5px 11px;font-size:0.73rem;border-color:rgba(56,189,248,0.55);font-weight:700;" onclick="editAndRedesignActiveWebsite()">
+            ✏️ Edit Website
+          </button>
+          <div class="util-seg-group">
+            <button type="button" id="vp-desktop-btn" class="util-seg-btn ${previewViewport === 'desktop' ? 'active' : ''}" onclick="setPreviewViewport('desktop')">Desktop</button>
+            <button type="button" id="vp-mobile-btn" class="util-seg-btn ${previewViewport === 'mobile' ? 'active' : ''}" onclick="setPreviewViewport('mobile')">Mobile</button>
+          </div>
+          <a href="${escapeHtml(lead.localPreviewUrl || lead.previewUrl)}" target="_blank" class="btn-green" style="padding:5px 12px;font-size:0.73rem;text-decoration:none;">Open Live ↗</a>
+        </div>
+      </div>
+      <div class="preview-browser-bar">
+        <span class="mini-label">PREVIEW</span>
+        <div class="preview-url-pill">http://localhost:4600/hosted/${escapeHtml(lead.slug)}</div>
+      </div>
+      <iframe
+        id="live-website-iframe"
+        data-lead-id="${escapeHtml(lead.id)}"
+        class="preview-iframe ${previewViewport === 'mobile' ? 'mobile-mode' : ''}"
+        src="${iframeSrc}"
+        title="Website Preview"
+      ></iframe>
+    `;
+    return;
+  }
+
+  if (activeInspectorTab === 'email') {
+    const pitch = lead.emailPitch || { subject: '', body: '' };
+    panel.innerHTML = `
+      <div class="field-block">
+        <label class="mini-label">TO (CLIENT EMAIL — AUTO-FILLED FROM BUSINESS)</label>
+        <input type="email" id="insp-email-to" class="field-input" value="${escapeHtml(lead.email || '')}" />
+      </div>
+      <div class="field-block">
+        <label class="mini-label">SUBJECT</label>
+        <input type="text" id="insp-email-subject" class="field-input" value="${escapeHtml(pitch.subject || '')}" />
+      </div>
+      <div class="field-block">
+        <label class="mini-label">POSITIVE PITCH EMAIL BODY (FROM vimal@vimsenterprise.com • BillionMail)</label>
+        <textarea id="insp-email-body" class="field-textarea">${escapeHtml(pitch.body || '')}</textarea>
+      </div>
+      <button type="button" class="btn-green" onclick="approveAndSendActiveEmail()">✓ Approve &amp; Send Email Now</button>
+    `;
+    return;
+  }
+
+  if (activeInspectorTab === 'hosting') {
+    const curName = lead.shortSubdomain || lead.slug || 'site';
+    const ibBase = 'https://4600-agrdmvveixydgetclyc7gzeaju.instabox.tech';
+    const liveIbUrl = `${ibBase}/hosted/${curName}`;
+    panel.innerHTML = `
+      <div class="card-eyebrow">INSTABOX LIVE HOSTING (abianbu1711@gmail.com • Machine: sri)</div>
+      <p class="card-sub" style="margin-bottom:10px;">Type any custom website name below — it automatically hosts on InstaBox (without company name) and sends that live link in the email.</p>
+      <div class="field-block">
+        <span class="mini-label">WEBSITE LINK NAME (EDITABLE)</span>
+        <input type="text" id="insp-subdomain-input" class="field-input" value="${escapeHtml(curName)}" oninput="const v=this.value.trim().toLowerCase().replace(/[^a-z0-9_-]/g,'')||'site';const u=document.getElementById('ib-live-preview-url');if(u)u.textContent='${ibBase}/hosted/'+v;" />
+      </div>
+      <div class="field-block">
+        <span class="mini-label">LIVE INSTABOX URL (SENT IN CLIENT EMAIL)</span>
+        <div id="ib-live-preview-url" class="dns-cell-val" style="word-break:break-all;color:#10b981;font-weight:700;">${escapeHtml(liveIbUrl)}</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <a href="${escapeHtml(liveIbUrl)}" target="_blank" rel="noopener" class="btn-green" style="text-decoration:none;">🌐 Open Live InstaBox Site ↗</a>
+        <button type="button" class="btn-ghost sm" onclick="approveAndSendActiveEmail()">✓ Save Name &amp; Send Email</button>
+      </div>
+    `;
+    return;
+  }
+
+  if (activeInspectorTab === 'specs') {
+    const sp = lead.designSpecs || {};
+    panel.innerHTML = `
+      <div class="card-eyebrow" style="margin-bottom:10px;">AUTO-GENERATED DESIGN SYSTEM FOR ${escapeHtml(lead.businessName)}</div>
+      <div class="specs-grid">
+        <div class="spec-box">
+          <span class="mini-label">BACKGROUND CANVAS</span>
+          <div class="spec-val">${escapeHtml(sp.background || '#F8FAFC')}</div>
+        </div>
+        <div class="spec-box">
+          <span class="mini-label">FONT FAMILY</span>
+          <div class="spec-val">${escapeHtml(sp.fontFamily || 'Plus Jakarta Sans')}</div>
+        </div>
+        <div class="spec-box">
+          <span class="mini-label">BRAND LOGO &amp; ICON</span>
+          <div class="spec-val">${escapeHtml(sp.logoShape || 'Custom Brand Crest')}</div>
+        </div>
+        <div class="spec-box">
+          <span class="mini-label">BOX &amp; CARD METHOD</span>
+          <div class="spec-val">${escapeHtml(sp.boxMethod || '14px Rounded Elevated Cards')}</div>
+        </div>
+        <div class="spec-box">
+          <span class="mini-label">PRIMARY &amp; ACCENT COLORS</span>
+          <div class="spec-val">${escapeHtml(sp.primaryColor || '')} / ${escapeHtml(sp.accentColor || '')}</div>
+        </div>
+        <div class="spec-box">
+          <span class="mini-label">HEADER / FOOTER COLOR</span>
+          <div class="spec-val">${escapeHtml(sp.headerFooterColor || '')}</div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (activeInspectorTab === 'seo') {
+    panel.innerHTML = `<p class="empty-muted">Loading Review Rating, Competitor Revenue &amp; Google SEO Audit for ${escapeHtml(lead.businessName)}...</p>`;
+    fetch('/api/seo-report/' + encodeURIComponent(lead.id) + '?_t=' + Date.now())
+      .then(r => r.json())
+      .then(d => {
+        if (!d || !d.ok || !d.report) {
+          panel.innerHTML = `<p class="empty-muted">Could not generate SEO report.</p>`;
+          return;
+        }
+        panel.innerHTML = buildSeoReportHtmlView(d.report, lead.id);
+      })
+      .catch(() => {
+        panel.innerHTML = `<p class="empty-muted">Error loading SEO report.</p>`;
+      });
+    return;
+  }
+
+  if (activeInspectorTab === 'audit') {
+    const ad = lead.liveAuditData || {};
+    panel.innerHTML = `
+      <div class="card-eyebrow" style="margin-bottom:10px;">VERIFIED BUSINESS PROOF, BEFORE SCREENSHOT &amp; PAGESPEED AUDIT</div>
+      ${(ad.beforeDesktopScreenshot || ad.beforeMobileScreenshot) ? `
+        <div class="spec-box" style="margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+            <span class="mini-label">BEFORE (OLD MOKKA SITE: ${ad.mobileSpeedScore || 32}/100)  →  AFTER (NEW 2026 SITE: 96/100)</span>
+            <span class="mini-meta">Load Time: ${escapeHtml(ad.measuredLoadSec || 'Checked')} ${ad.mobileOverflowPx > 20 ? `• Mobile Overflow: +${ad.mobileOverflowPx}px` : ''}</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">
+            ${ad.beforeDesktopScreenshot ? `<div><div class="mini-meta" style="margin-bottom:4px;">Before — Desktop Capture</div><img src="${escapeHtml(ad.beforeDesktopScreenshot)}" style="width:100%;max-height:210px;object-fit:cover;object-position:top;border-radius:8px;border:1px solid var(--line);" alt="Before Desktop" /></div>` : ''}
+            ${ad.beforeMobileScreenshot ? `<div><div class="mini-meta" style="margin-bottom:4px;">Before — Mobile Capture</div><img src="${escapeHtml(ad.beforeMobileScreenshot)}" style="width:100%;max-height:210px;object-fit:cover;object-position:top;border-radius:8px;border:1px solid var(--line);" alt="Before Mobile" /></div>` : ''}
+          </div>
+        </div>
+      ` : ''}
+      <div class="specs-grid">
+        <div class="spec-box">
+          <span class="mini-label">RATING &amp; AREA</span>
+          <div class="spec-val">${escapeHtml(lead.rating || '')} • ${escapeHtml(lead.city)}</div>
+        </div>
+        <div class="spec-box">
+          <span class="mini-label">PROOF LINKS</span>
+          <div class="radar-tags-row" style="margin-top:5px;">
+            ${lead.mapsUrl ? `<a href="${escapeHtml(lead.mapsUrl)}" target="_blank" class="proof-link-chip">📍 Maps ↗</a>` : ''}
+            ${lead.hasWebsite ? `<a href="${escapeHtml(lead.oldWebsiteUrl)}" target="_blank" class="proof-link-chip">🌐 Old Site ↗</a>` : `<span class="tag-chip">No Website</span>`}
+            <a href="${escapeHtml(lead.youtubeUrl || '#')}" target="_blank" class="proof-link-chip">▶ YouTube ↗</a>
+            <a href="${escapeHtml(lead.linkedinUrl || '#')}" target="_blank" class="proof-link-chip">in LinkedIn ↗</a>
+          </div>
+        </div>
+        <div class="spec-box" style="grid-column:1 / -1;">
+          <span class="mini-label">OLD WEBSITE TECHNICAL FLAWS (${escapeHtml(lead.oldWebsiteUrl)})</span>
+          <div class="spec-val">${escapeHtml((ad.detectedFlaws && ad.detectedFlaws.join(' • ')) || lead.websiteAgeAndFlaws)}</div>
+        </div>
+        <div class="spec-box">
+          <span class="mini-label">VERIFIED EMAIL</span>
+          <div class="spec-val">${escapeHtml(lead.email)}</div>
+        </div>
+        <div class="spec-box">
+          <span class="mini-label">VERIFIED PHONE</span>
+          <div class="spec-val">${escapeHtml(lead.phone)}</div>
+        </div>
+      </div>
+    `;
+  }
+}
+
+// ============================================================================
+// VOICE INPUT (TYPES INTO DIRECT URL BOX — NO AUTO-SEND)
+// ============================================================================
+function initVoiceRecognition() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) return;
+  recognition = new SpeechRecognition();
+  recognition.lang = 'ta-IN';
+  recognition.interimResults = true;
+
+  recognition.onstart = () => {
+    isRecordingVoice = true;
+    const btn = document.getElementById('voice-mic-btn');
+    if (btn) btn.classList.add('recording');
+  };
+
+  recognition.onresult = (event) => {
+    let spoken = '';
+    for (let i = 0; i < event.results.length; ++i) {
+      spoken += event.results[i][0].transcript;
+    }
+    const inputEl = document.getElementById('direct-url-input');
+    if (inputEl) inputEl.value = spoken.trim();
+  };
+
+  recognition.onerror = () => stopVoice();
+  recognition.onend = () => stopVoice();
+}
+
+function toggleVoiceInput(e) {
+  if (e) e.stopPropagation();
+  if (!recognition) return;
+  if (isRecordingVoice) recognition.stop();
+  else {
+    try { recognition.start(); } catch (err) {}
+  }
+}
+
+function stopVoice() {
+  isRecordingVoice = false;
+  const btn = document.getElementById('voice-mic-btn');
+  if (btn) btn.classList.remove('recording');
+}
+
+function showTopLoader(visible) {
+  const el = document.getElementById('top-loader-bar');
+  if (el) el.classList.toggle('hidden', !visible);
+}
+
+let toastTimer = null;
+function showToast(text) {
+  const el = document.getElementById('mail-toast');
+  const txt = document.getElementById('mail-toast-text');
+  if (!el || !txt) return;
+  txt.textContent = text;
+  el.classList.remove('hidden');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 5000);
+}
+
+// ============================================================================
+// OPTION 1 ENGINE CONTROLS (SETTINGS MODAL, LIVE GOOGLE MAPS, AUTO VERCEL DNS)
+// ============================================================================
+async function openEngineSettingsModal() {
+  const modal = document.getElementById('engine-settings-modal');
+  if (modal) modal.classList.remove('hidden');
+  try {
+    const res = await fetch('/api/engine/status');
+    const data = await res.json();
+    if (data.ok && data.engine) renderEngineStatusBadges(data.engine);
+  } catch (e) {}
+}
+
+function closeEngineSettingsModal() {
+  const modal = document.getElementById('engine-settings-modal');
+  if (modal) modal.classList.add('hidden');
+}
+
+function renderEngineStatusBadges(eng) {
+  const wrap = document.getElementById('engine-status-badges');
+  if (!wrap) return;
+  const items = [
+    { label: 'SQLite Database', on: !!eng.sqliteConnected, val: eng.sqliteConnected ? '✓ Active' : 'Off' },
+    { label: 'Live Site Auditor', on: !!eng.crawlerActive, val: '✓ Active' },
+    { label: 'Gmail SMTP', on: !!eng.smtpReady, val: '✓ Ready' },
+    { label: 'Google Places API', on: !!eng.hasGooglePlacesKey, val: eng.hasGooglePlacesKey ? '✓ Key Saved' : 'Optional' },
+    { label: 'Live AI Builder', on: !!(eng.hasGeminiKey || eng.hasOpenaiKey || eng.hasClaudeKey), val: (eng.hasGeminiKey || eng.hasOpenaiKey || eng.hasClaudeKey) ? '✓ Live AI' : 'Built-in 2026' },
+    { label: 'Vercel Auto-DNS', on: !!eng.hasVercelToken, val: eng.hasVercelToken ? '✓ Token Saved' : 'Manual/Ready' }
+  ];
+  wrap.innerHTML = items.map(it => `
+    <div class="engine-status-chip ${it.on ? 'on' : ''}">
+      <span style="color:var(--ink-sec);font-weight:600;">${escapeHtml(it.label)}</span>
+      <strong style="color:${it.on ? 'var(--green)' : 'var(--ink-muted)'};">${escapeHtml(it.val)}</strong>
+    </div>
+  `).join('');
+}
+
+async function saveEngineSettings() {
+  const payload = {};
+  const map = [
+    ['cfg-serper-key', 'serperApiKey'],
+    ['cfg-google-places', 'googlePlacesKey'],
+    ['cfg-gemini-key', 'geminiApiKey'],
+    ['cfg-openai-key', 'openaiApiKey'],
+    ['cfg-claude-key', 'claudeApiKey'],
+    ['cfg-vercel-token', 'vercelToken']
+  ];
+  for (const [elId, key] of map) {
+    const el = document.getElementById(elId);
+    if (el && el.value.trim()) {
+      payload[key] = el.value.trim();
+      el.value = '';
+    }
+  }
+  showTopLoader(true);
+  try {
+    const res = await fetch('/api/engine/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (data.ok) {
+      renderEngineStatusBadges(data.engine);
+      showToast('✓ Option 1 Engine settings saved securely in SQLite DB!');
+      await fetchState();
+    }
+  } catch (e) {
+    console.error(e);
+  } finally {
+    showTopLoader(false);
+  }
+}
+
+async function resetEngineCounts() {
+  showTopLoader(true);
+  try {
+    await fetch('/api/engine/reset', { method: 'POST' });
+    activeLeadId = null;
+    liveBuildStageMap = {};
+    lastRenderedIframeKey = '';
+    await fetchState();
+    closeEngineSettingsModal();
+    showToast('↺ Engine counts reset to 0 cleanly.');
+  } catch (e) {
+    console.error(e);
+  } finally {
+    showTopLoader(false);
+  }
+}
+
+async function discoverLiveGoogleMaps() {
+  const region = selectedRadarRegion || (appState && appState.activeAnalyzedRegion) || 'TN';
+  const citySearch = ((document.getElementById('district-search-input') || {}).value || '').trim();
+  const btnMore = document.getElementById('btn-discover-more');
+  if (btnMore) {
+    btnMore.disabled = true;
+    btnMore.textContent = '🌐 Scanning Live Directory (Checking Duplicates)...';
+  }
+  showTopLoader(true);
+  try {
+    const res = await fetch('/api/engine/discover-live', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ region, query: citySearch })
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      showToast(`Live scan notice: ${data.error || 'Please try again in a moment'}`);
+      return;
+    }
+    await fetchState();
+    if (data.addedCount > 0) {
+      showToast(`✓ Added ${data.addedCount} new real businesses from ${data.searchedCity} (0 duplicates)!`);
+    } else {
+      showToast(`All businesses in ${data.searchedCity} already added — click again for next city!`);
+    }
+  } catch (e) {
+    console.error(e);
+  } finally {
+    if (btnMore) {
+      btnMore.disabled = false;
+      btnMore.textContent = '🌐 + Find More Real Businesses (Zero Repeats)';
+    }
+    showTopLoader(false);
+  }
+}
+
+async function deployVercelDnsNow(leadId) {
+  const subEl = document.getElementById('insp-subdomain-input');
+  const shortSubdomain = subEl ? subEl.value.trim() : '';
+  showTopLoader(true);
+  try {
+    const res = await fetch('/api/engine/deploy-dns', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: leadId, shortSubdomain })
+    });
+    const data = await res.json();
+    if (data.dns && data.dns.skipped) {
+      showToast('Paste your Vercel API Token in ⚙ Engine Settings for 1-click Auto-DNS creation.');
+      openEngineSettingsModal();
+    } else if (data.ok) {
+      showToast(`✓ ${data.dns.message}`);
+    } else {
+      showToast(`DNS notice: ${(data.dns && data.dns.message) || 'Check Vercel token'}`);
+    }
+    await fetchState();
+  } catch (e) {
+    console.error(e);
+  } finally {
+    showTopLoader(false);
+  }
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+
+// ============================================================================
+// 3-AGENT + CHIEF JUDGE MODAL ("⚖️ Why Selected") & COMPETITOR SEO MODAL ("📊 SEO Report")
+// ============================================================================
+function ensureJudgeSeoModalElement() {
+  let m = document.getElementById('judge-seo-overlay-modal');
+  if (m) return m;
+  m = document.createElement('div');
+  m.id = 'judge-seo-overlay-modal';
+  m.className = 'studio-modal-backdrop hidden';
+  m.onclick = (e) => { if (e.target === m) closeJudgeSeoModal(); };
+  m.innerHTML = `
+    <div class="studio-modal-card" style="max-width:920px;width:96%;max-height:88vh;overflow-y:auto;">
+      <div class="studio-modal-head" style="position:sticky;top:0;background:inherit;z-index:5;padding-bottom:10px;border-bottom:1px solid rgba(148,163,184,0.2);">
+        <div>
+          <div id="jmodal-eyebrow" class="card-eyebrow" style="margin:0;">3-AGENT + JUDGE VERIFICATION</div>
+          <h3 id="jmodal-title" style="font-size:1.05rem;font-weight:800;margin-top:2px;">Business Report</h3>
+        </div>
+        <button type="button" class="btn-ghost sm" onclick="closeJudgeSeoModal()">✕ Close</button>
+      </div>
+      <div id="jmodal-body" style="padding-top:12px;"></div>
+    </div>
+  `;
+  document.body.appendChild(m);
+  return m;
+}
+
+function closeJudgeSeoModal() {
+  const m = document.getElementById('judge-seo-overlay-modal');
+  if (m) m.classList.add('hidden');
+}
+
+async function openWhySelectedModal(leadId) {
+  const m = ensureJudgeSeoModalElement();
+  document.getElementById('jmodal-eyebrow').textContent = '3-AGENT + CHIEF JUDGE SELECTION AUDIT';
+  document.getElementById('jmodal-title').textContent = 'Loading 3-Agent & Judge Analysis...';
+  document.getElementById('jmodal-body').innerHTML = `<p class="empty-muted">Running Agent 1 (Why Selected) + Agent 2 (Why Others Excluded) + Agent 3 (Chief Judge)...</p>`;
+  m.classList.remove('hidden');
+
+  try {
+    const res = await fetch('/api/why-selected/' + encodeURIComponent(leadId) + '?_t=' + Date.now());
+    const d = await res.json();
+    if (!d || !d.ok || !d.verdict) {
+      document.getElementById('jmodal-body').innerHTML = `<p class="empty-muted">Could not load Judge report.</p>`;
+      return;
+    }
+    const v = d.verdict;
+    const sb = (v.agent3JudgeFinalVerdict && v.agent3JudgeFinalVerdict.scoreBreakdown) || {};
+    document.getElementById('jmodal-title').textContent = `${d.businessName} — ${v.verdictBadge}`;
+
+    document.getElementById('jmodal-body').innerHTML = `
+      <div class="spec-box" style="margin-bottom:12px;border-color:rgba(25,181,42,0.5);">
+        <div class="mini-label" style="color:#19b52a;">⚖️ AGENT 3 · CHIEF JUDGE FINAL VERDICT (${v.judgeScore}/100)</div>
+        <div style="font-size:0.83rem;font-weight:600;margin-top:5px;line-height:1.55;">
+          ${escapeHtml(v.agent3JudgeFinalVerdict ? v.agent3JudgeFinalVerdict.rulingSummary : '')}
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:0.73rem;">
+          <span class="tag-chip">Reputation: <strong>${sb.reputationOutOf30 || 25}/30</strong></span>
+          <span class="tag-chip">Digital Gap Urgency: <strong>${sb.digitalPainOutOf35 || 30}/35</strong></span>
+          <span class="tag-chip">Category ROI: <strong>${sb.industryRoiOutOf20 || 19}/20</strong></span>
+          <span class="tag-chip">Verified Contact: <strong>${sb.contactVerifiedOutOf15 || 15}/15</strong></span>
+        </div>
+      </div>
+
+      <div class="specs-grid" style="margin-bottom:12px;">
+        <div class="spec-box">
+          <div class="mini-label" style="color:#38bdf8;margin-bottom:8px;">🤖 AGENT 1 · WHY THIS BUSINESS WAS SELECTED</div>
+          <ul style="margin:0;padding-left:16px;display:flex;flex-direction:column;gap:7px;font-size:0.78rem;line-height:1.5;">
+            ${(v.agent1SelectionReasons || []).map(r => `<li>${escapeHtml(r)}</li>`).join('')}
+          </ul>
+        </div>
+
+        <div class="spec-box">
+          <div class="mini-label" style="color:#fb7185;margin-bottom:8px;">🛡️ AGENT 2 · WHY OTHER WEBSITES WERE NOT SELECTED</div>
+          <ul style="margin:0;padding-left:16px;display:flex;flex-direction:column;gap:7px;font-size:0.78rem;line-height:1.5;">
+            ${(v.agent2WhyOthersExcluded || []).map(r => `<li>${escapeHtml(r)}</li>`).join('')}
+          </ul>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
+        <button type="button" class="btn-ghost sm" onclick="openBusinessSeoModal('${escapeHtml(leadId)}')">📊 Open SEO &amp; Competitor Revenue Report →</button>
+        <button type="button" class="btn-green" onclick="closeJudgeSeoModal();auditBusinessStep('${escapeHtml(leadId)}')">Develop Website Now</button>
+      </div>
+    `;
+  } catch (e) {
+    document.getElementById('jmodal-body').innerHTML = `<p class="empty-muted">Network error loading Judge report.</p>`;
+  }
+}
+
+function buildSeoReportHtmlView(rep, leadId) {
+  const starOnly = rep.starOnly || ((String(rep.rating || '').match(/([345]\.\d)/) || [])[1] ? `${(String(rep.rating || '').match(/([345]\.\d)/) || [])[1]} ★` : '4.4 ★');
+  const revSub = rep.reviewsSub || ((String(rep.rating || '').match(/\(([^)]+)\)/) || [])[1] || 'Verified Reviews');
+  const searchBig = rep.searchNum || String(rep.monthlySearches || '5,000+').split(' ')[0];
+
+  return `
+    <!-- Clean Header Row -->
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span style="font-size:1.05rem;font-weight:800;color:var(--ink);">${escapeHtml(rep.businessName)}</span>
+        <span class="tag-chip">📍 ${escapeHtml(rep.city)}</span>
+      </div>
+      <a href="/api/seo-report/${encodeURIComponent(leadId)}/pdf" target="_blank" class="btn-green" style="text-decoration:none;font-size:0.76rem;padding:7px 14px;">
+        ⬇ PDF Report ↗
+      </a>
+    </div>
+
+    <!-- Row 1: 4 Crisp Equal KPI Boxes (Zero Wrapping, Zero Paragraphs) -->
+    <div style="display:grid;grid-template-columns:repeat(4,minmax(125px,1fr));gap:10px;margin-bottom:14px;">
+      <div class="spec-box" style="text-align:center;padding:13px 10px;border-color:rgba(250,204,21,0.4);">
+        <div class="mini-label" style="color:#facc15;">RATING</div>
+        <div style="font-size:1.45rem;font-weight:900;color:#facc15;margin:5px 0 3px;">${escapeHtml(starOnly)}</div>
+        <div class="mini-meta">${escapeHtml(revSub)}</div>
+      </div>
+
+      <div class="spec-box" style="text-align:center;padding:13px 10px;border-color:rgba(56,189,248,0.4);">
+        <div class="mini-label" style="color:#38bdf8;">GOOGLE SEARCH</div>
+        <div style="font-size:1.45rem;font-weight:900;color:#38bdf8;margin:5px 0 3px;">${escapeHtml(searchBig)}</div>
+        <div class="mini-meta">Per Month</div>
+      </div>
+
+      <div class="spec-box" style="text-align:center;padding:13px 10px;border-color:rgba(244,63,94,0.45);">
+        <div class="mini-label" style="color:#fb7185;">TODAY</div>
+        <div style="font-size:1.45rem;font-weight:900;color:#fb7185;margin:5px 0 6px;">${rep.beforeScore}<span style="font-size:0.85rem;opacity:0.7;">/100</span></div>
+        <div style="height:5px;border-radius:99px;background:rgba(244,63,94,0.18);overflow:hidden;">
+          <div style="height:100%;width:${Math.max(4, rep.beforeScore)}%;background:#fb7185;"></div>
+        </div>
+      </div>
+
+      <div class="spec-box" style="text-align:center;padding:13px 10px;border-color:rgba(34,197,94,0.5);">
+        <div class="mini-label" style="color:#22c55e;">NEW WEBSITE</div>
+        <div style="font-size:1.45rem;font-weight:900;color:#22c55e;margin:5px 0 6px;">${rep.afterScore}<span style="font-size:0.85rem;opacity:0.7;">/100</span></div>
+        <div style="height:5px;border-radius:99px;background:rgba(34,197,94,0.18);overflow:hidden;">
+          <div style="height:100%;width:${rep.afterScore}%;background:#22c55e;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 2: 3 Clean Side-by-Side Revenue Cards (Competitor vs Today vs New Site) -->
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(160px,1fr));gap:10px;margin-bottom:14px;">
+      ${(rep.competitors || []).map(c => {
+        const accent = c.isBefore ? '#fb7185' : (c.isAfter ? '#22c55e' : '#38bdf8');
+        const bdr = c.isBefore ? 'rgba(244,63,94,0.42)' : (c.isAfter ? 'rgba(34,197,94,0.5)' : 'rgba(56,189,248,0.35)');
+        return `
+          <div class="spec-box" style="padding:13px 14px;border-color:${bdr};display:flex;flex-direction:column;justify-content:space-between;gap:6px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <span class="mini-label" style="color:${accent};margin:0;">${escapeHtml(c.who)}</span>
+              <span style="font-size:0.72rem;font-weight:800;padding:2px 7px;border-radius:6px;background:rgba(148,163,184,0.14);">${escapeHtml(c.score)}</span>
+            </div>
+            <div style="font-size:1.05rem;font-weight:900;color:${accent};">${escapeHtml(c.monthlyResult)}</div>
+            <div class="mini-meta">${escapeHtml(c.websiteStatus)}</div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+
+    <!-- Row 3: Neat 6-Feature Visual Table (Short Labels + Badges Only) -->
+    <div class="spec-box" style="padding:12px 14px;">
+      <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;padding-bottom:8px;margin-bottom:6px;border-bottom:1px solid var(--border);font-size:0.69rem;font-weight:800;color:var(--ink-muted);letter-spacing:0.04em;">
+        <div>SEO CHECK</div>
+        <div>TODAY</div>
+        <div>NEW WEBSITE</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        ${(rep.simpleChecks || []).map(c => `
+          <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px;padding:7px 8px;border-radius:8px;background:var(--card);font-size:0.78rem;align-items:center;">
+            <div style="font-weight:700;">${escapeHtml(c.item)}</div>
+            <div>
+              <span style="display:inline-block;padding:2px 8px;border-radius:6px;font-size:0.72rem;font-weight:700;background:${c.beforeOk ? 'rgba(34,197,94,0.14)' : 'rgba(244,63,94,0.14)'};color:${c.beforeOk ? '#22c55e' : '#fb7185'};">
+                ${c.beforeOk ? '✓' : '✗'} ${escapeHtml(c.beforeText)}
+              </span>
+            </div>
+            <div>
+              <span style="display:inline-block;padding:2px 8px;border-radius:6px;font-size:0.72rem;font-weight:800;background:rgba(34,197,94,0.15);color:#22c55e;">
+                ✓ ${escapeHtml(c.afterText)}
+              </span>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+async function openBusinessSeoModal(leadId) {
+  const m = ensureJudgeSeoModalElement();
+  document.getElementById('jmodal-eyebrow').textContent = 'SEO SCORECARD';
+  document.getElementById('jmodal-title').textContent = 'Loading SEO Report...';
+  document.getElementById('jmodal-body').innerHTML = `<p class="empty-muted">Loading...</p>`;
+  m.classList.remove('hidden');
+
+  try {
+    const res = await fetch('/api/seo-report/' + encodeURIComponent(leadId) + '?_t=' + Date.now());
+    const d = await res.json();
+    if (!d || !d.ok || !d.report) {
+      document.getElementById('jmodal-body').innerHTML = `<p class="empty-muted">Could not load SEO report.</p>`;
+      return;
+    }
+    document.getElementById('jmodal-title').textContent = `${d.report.businessName} — SEO & Competitor Revenue Report`;
+    document.getElementById('jmodal-body').innerHTML = buildSeoReportHtmlView(d.report, leadId);
+  } catch (e) {
+    document.getElementById('jmodal-body').innerHTML = `<p class="empty-muted">Error loading SEO report.</p>`;
+  }
+}
+
+
+// ============================================================================
+// INSTANT EDIT / REDESIGN WEBSITE (FONT + THEME + LAYOUT) & BUILD ANOTHER TO EMAIL
+// ============================================================================
+async function editAndRedesignActiveWebsite() {
+  const lead = getActiveLead();
+  if (!lead) {
+    showToast('Select or develop a website first to edit its design.');
+    return;
+  }
+  await editSpecificLeadDesign(lead.id);
+}
+
+async function editSpecificLeadDesign(leadId) {
+  if (!leadId) return;
+  activeLeadId = leadId;
+  activeInspectorTab = 'website';
+  lastRenderedIframeKey = '';
+  liveBuildStageMap[leadId] = 10;
+
+  showTopLoader(true);
+  try {
+    const res = await fetch('/api/develop-one', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: leadId, regenerateTheme: true })
+    });
+    const data = await res.json();
+    if (data && data.ok) {
+      lastRenderedIframeKey = '';
+      await fetchState();
+      const edNum = data.redesignEdition || ((data.lead && data.lead.themeVariant) || 1) + 1;
+      const fontInfo = (data.designSpecs && data.designSpecs.fontFamily) || 'New Typography & Palette';
+      showToast(`✓ Website Redesigned (Design #${edNum}) — Changed Font (${fontInfo}), Theme Color & Page Layout!`);
+      scrollToSection('sec-pipeline-inspector', 'nav-inspector');
+    }
+  } catch (err) {
+    console.error(err);
+  } finally {
+    showTopLoader(false);
+  }
+}
+
+async function rebuildAnotherWebsiteAndSendActive() {
+  const lead = getActiveLead();
+  if (!lead) return;
+  const toEl = document.getElementById('insp-email-to');
+  const customTo = toEl && toEl.value ? toEl.value.trim() : lead.email;
+  await rebuildAnotherWebsiteAndSendById(lead.id, customTo);
+}
+
+async function rebuildAnotherWebsiteAndSendById(leadId, customRecipientEmail = '') {
+  if (!leadId) return;
+  showTopLoader(true);
+  showToast('🔄 Building a brand-new Website Design & sending to client email...');
+  try {
+    const res = await fetch('/api/rebuild-and-send-another', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: leadId,
+        recipientEmail: customRecipientEmail
+      })
+    });
+    const data = await res.json();
+    if (data && data.ok) {
+      activeLeadId = leadId;
+      liveBuildStageMap[leadId] = 10;
+      lastRenderedIframeKey = '';
+      await fetchState();
+      showToast(data.notification || `✉️ Built New Website Design #${data.designEdition} & Sent!`);
+    }
+  } catch (err) {
+    console.error(err);
+  } finally {
+    showTopLoader(false);
+  }
+}

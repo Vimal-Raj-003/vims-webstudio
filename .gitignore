@@ -1,0 +1,16 @@
+node_modules/
+.env
+.codex*
+.claude*
+.cursor*
+.vscode/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+*.log
+asset_cache/
+qa_screenshots/
+screenshots/
+generated_websites/*
+!generated_websites/.gitkeep

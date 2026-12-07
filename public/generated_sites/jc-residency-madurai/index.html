@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JC Residency Pvt. Ltd. (Jayaraj Group) — Madurai / Kodaikanal | Official 2026 Flagship Experience</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #09111e;
+      --bg-surface: #0f1c2e;
+      --bg-card: #15253d;
+      --accent: #f59e0b;
+      --accent-soft: rgba(245,158,11,0.15);
+      --text-light: #fffdf9;
+      --text-muted: rgba(255, 253, 249, 0.72);
+      --border-gold: rgba(212, 175, 55, 0.28);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-light);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+    /* Top 2026 Transformation Banner */
+    .demo-ribbon {
+      background: linear-gradient(90deg, #0f172a, #1e293b, #0f172a);
+      border-bottom: 1px solid var(--border-gold);
+      padding: 8px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #e2e8f0;
+    }
+    .demo-ribbon strong { color: var(--accent); }
+    /* Glass Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(10, 10, 14, 0.82);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      padding: 16px 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-crest {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .brand-sub {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.2em;
+      color: var(--accent);
+      display: block;
+    }
+    nav { display: flex; gap: 28px; align-items: center; }
+    nav a {
+      color: rgba(255,255,255,0.85);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      transition: color 0.2s;
+    }
+    nav a:hover { color: var(--accent); }
+    .btn-gold {
+      background: var(--accent);
+      color: #09090b;
+      padding: 11px 22px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 13px;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .btn-gold:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px rgba(212, 175, 55, 0.35);
+    }
+    /* Full-Screen 2026 Hero */
+    .hero {
+      position: relative;
+      min-height: 86vh;
+      display: flex;
+      align-items: flex-end;
+      padding: 64px 56px;
+      background: url('https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1600&q=85') center/cover no-repeat;
+    }
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(0,0,0,0.22) 0%, rgba(0,0,0,0.45) 55%, rgba(8,8,12,0.92) 100%);
+    }
+    .hero-content {
+      position: relative;
+      z-index: 2;
+      max-width: 760px;
+    }
+    .hero-eyebrow {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.25em;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .hero h1 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(42px, 5.5vw, 68px);
+      line-height: 1.06;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 14px;
+      text-shadow: 0 8px 30px rgba(0,0,0,0.7);
+    }
+    .hero p {
+      font-size: 16px;
+      color: rgba(255,255,255,0.88);
+      max-width: 600px;
+      margin-bottom: 24px;
+    }
+    .hero-actions {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .btn-outline {
+      background: rgba(255,255,255,0.1);
+      backdrop-filter: blur(10px);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.3);
+      padding: 11px 22px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 13px;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    /* Stats Strip */
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: var(--bg-surface);
+      border-top: 1px solid rgba(255,255,255,0.08);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      padding: 28px 56px;
+      gap: 24px;
+    }
+    .stat-item h3 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 34px;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .stat-item p {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+    /* Section Layout */
+    .section {
+      padding: 72px 56px;
+    }
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      margin-bottom: 40px;
+    }
+    .section-header h2 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 42px;
+      font-weight: 700;
+    }
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 28px;
+    }
+    .card {
+      background: var(--bg-card);
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 20px;
+      overflow: hidden;
+      transition: transform 0.3s, border-color 0.3s;
+    }
+    .card:hover {
+      transform: translateY(-6px);
+      border-color: var(--accent);
+    }
+    .card-img {
+      height: 280px;
+      width: 100%;
+      object-fit: cover;
+    }
+    .card-body {
+      padding: 24px;
+    }
+    .card-tag {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .card-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 24px;
+      margin: 6px 0 8px;
+    }
+    .card-price {
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 16px;
+    }
+    /* Contact & Flagship Footer */
+    .flagship-box {
+      background: linear-gradient(135deg, var(--bg-surface), var(--bg-card));
+      border: 1px solid var(--border-gold);
+      border-radius: 24px;
+      padding: 48px;
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 36px;
+      align-items: center;
+    }
+    /* 24/7 AI Voice Agent Floating Widget */
+    .voice-widget {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 999;
+      background: linear-gradient(135deg, #0f172a, #1e1b4b);
+      border: 1.5px solid var(--accent);
+      border-radius: 20px;
+      padding: 16px 20px;
+      width: 330px;
+      box-shadow: 0 20px 45px rgba(0,0,0,0.65);
+    }
+    .voice-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .voice-orb {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--accent), #b45309);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      animation: pulseOrb 2s infinite;
+    }
+    @keyframes pulseOrb {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(212, 175, 55, 0.5); }
+      50% { box-shadow: 0 0 0 12px rgba(212, 175, 55, 0); }
+    }
+    @media (max-width: 900px) {
+      .cards-grid, .stats-bar, .flagship-box { grid-template-columns: 1fr; }
+      header, .hero, .section, .stats-bar { padding-left: 20px; padding-right: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="demo-ribbon">
+    <div>✨ <strong>2026 AI-Upgraded Digital Flagship</strong> prepared for <strong>JC Residency Pvt. Ltd. (Jayaraj Group) (Madurai / Kodaikanal)</strong></div>
+    <div>SSL Secured (HTTPS) • Mobile-First 2026 UI • 24/7 AI Voice Agent Active</div>
+  </div>
+
+  <header>
+    <div class="brand-title">
+      <span class="brand-crest">J</span>
+      <div>
+        JC Residency Pvt. Ltd.
+        <span class="brand-sub">EST. 2008 • MADURAI / KODAIKANAL</span>
+      </div>
+    </div>
+    <nav>
+      <a href="#featured">Luxury Suites</a>
+      <a href="#experience">Fine Dining & Banquets</a>
+      <a href="#concierge">VIP Concierge</a>
+      <a class="btn-gold" href="https://wa.me/919842167116" target="_blank">WhatsApp Direct ↗</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <div class="hero-content">
+      <div class="hero-eyebrow">Hotel & Luxury Resort • Since 2008</div>
+      <h1>Zero-Commission Direct Luxury Stay in Madurai / Kodaikanal</h1>
+      <p>Book directly with JC Residency Pvt. Ltd. (Jayaraj Group) for guaranteed best suite tariffs, complimentary breakfast, and instant AI Voice Concierge check-in.</p>
+      <div class="hero-actions">
+        <a href="#featured" class="btn-gold">Book Suite Direct (Save 20%) →</a>
+        <a href="tel:+91 98421 67116" class="btn-outline">📞 Call +91 98421 67116</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="stats-bar">
+    <div class="stat-item">
+      <h3>Since 2008</h3>
+      <p>18+ Years of Heritage</p>
+    </div>
+    <div class="stat-item">
+      <h3>Madurai / Kodaikanal</h3>
+      <p>Flagship Destination</p>
+    </div>
+    <div class="stat-item">
+      <h3>100% Verified</h3>
+      <p>Best Direct Tariff Guarantee</p>
+    </div>
+    <div class="stat-item">
+      <h3>24/7 Live</h3>
+      <p>AI Voice & WhatsApp Desk</p>
+    </div>
+  </div>
+
+  <section id="featured" class="section">
+    <div class="section-header">
+      <div>
+        <div class="hero-eyebrow">2026 Signature Showcase</div>
+        <h2>Signature Rooms & Royal Banquets</h2>
+      </div>
+      <a href="https://wa.me/919842167116" target="_blank" class="btn-outline">Request Full Catalog / Tariff →</a>
+    </div>
+
+    <div class="cards-grid">
+      
+        <div class="card">
+          <img class="card-img" src="https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=900&q=80" alt="Royal Heritage Executive Suite" />
+          <div class="card-body">
+            <div class="card-tag">PRESIDENTIAL SUITE</div>
+            <h3 class="card-title">Royal Heritage Executive Suite</h3>
+            <div class="card-price">₹5,400 / Night</div>
+            <button class="btn-gold" style="width:100%;justify-content:center;" onclick="alert('VIP Booking / Enquiry initiated for Royal Heritage Executive Suite at JC Residency Pvt. Ltd. (Jayaraj Group)!')">
+              Reserve Suite Direct
+            </button>
+          </div>
+        </div>
+      
+        <div class="card">
+          <img class="card-img" src="https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=900&q=80" alt="Premier Temple-View Family Room" />
+          <div class="card-body">
+            <div class="card-tag">FAMILY DELUXE</div>
+            <h3 class="card-title">Premier Temple-View Family Room</h3>
+            <div class="card-price">₹3,800 / Night</div>
+            <button class="btn-gold" style="width:100%;justify-content:center;" onclick="alert('VIP Booking / Enquiry initiated for Premier Temple-View Family Room at JC Residency Pvt. Ltd. (Jayaraj Group)!')">
+              Reserve Suite Direct
+            </button>
+          </div>
+        </div>
+      
+        <div class="card">
+          <img class="card-img" src="https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=900&q=80" alt="Royal Wedding & Conference Hall" />
+          <div class="card-body">
+            <div class="card-tag">GRAND BANQUETS</div>
+            <h3 class="card-title">Royal Wedding & Conference Hall</h3>
+            <div class="card-price">Custom VIP Package</div>
+            <button class="btn-gold" style="width:100%;justify-content:center;" onclick="alert('VIP Booking / Enquiry initiated for Royal Wedding & Conference Hall at JC Residency Pvt. Ltd. (Jayaraj Group)!')">
+              Reserve Suite Direct
+            </button>
+          </div>
+        </div>
+      
+    </div>
+  </section>
+
+  <section id="concierge" class="section">
+    <div class="flagship-box">
+      <div>
+        <div class="hero-eyebrow">Direct Flagship Concierge</div>
+        <h2 style="font-family:'Cormorant Garamond',serif;font-size:38px;margin-bottom:12px;">JC Residency Pvt. Ltd. (Jayaraj Group)</h2>
+        <p style="color:var(--text-muted);margin-bottom:18px;">
+          Managed by <strong>Mr. Jayaraj Chelladurai (Chairman), C. Jayapaul (MD), Jaswanth John</strong><br/>
+          📍 <strong>Address:</strong> No. 14, Lady Doak College Road, Chinna Chokkikulam, Madurai - 625002<br/>
+          📞 <strong>Direct Phone:</strong> +91 98421 67116 &nbsp;|&nbsp; 💬 <strong>WhatsApp:</strong> +91 98421 67116<br/>
+          ✉️ <strong>Official Email:</strong> info@jcresidency.com
+        </p>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+          <a class="btn-gold" href="https://wa.me/919842167116" target="_blank">Book VIP Appointment</a>
+          <a class="btn-outline" href="mailto:info@jcresidency.com">Email Management</a>
+        </div>
+      </div>
+      <div style="background:rgba(0,0,0,0.35);padding:28px;border-radius:18px;border:1px solid rgba(255,255,255,0.1);">
+        <h3 style="font-family:'Cormorant Garamond',serif;font-size:24px;margin-bottom:12px;color:var(--accent);">Instant Callback / Booking</h3>
+        <input type="text" placeholder="Your Full Name" style="width:100%;padding:11px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.06);color:#fff;margin-bottom:10px;" />
+        <input type="tel" placeholder="Mobile / WhatsApp Number" style="width:100%;padding:11px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.06);color:#fff;margin-bottom:12px;" />
+        <button class="btn-gold" style="width:100%;justify-content:center;" onclick="alert('Thank you! Your request has been routed to JC Residency Pvt. Ltd. (Jayaraj Group) VIP Desk.')">Confirm Instant Callback</button>
+      </div>
+    </div>
+  </section>
+
+  
+  <div class="voice-widget" id="aiVoiceWidget">
+    <div class="voice-header">
+      <div class="voice-orb">🎙️</div>
+      <div>
+        <div style="font-size:13px;font-weight:700;color:#fff;">24/7 AI Voice Concierge</div>
+        <div style="font-size:11px;color:var(--accent);">Tamil • English • Hindi • Live</div>
+      </div>
+    </div>
+    <p id="voiceTranscript" style="font-size:12px;color:rgba(255,255,255,0.82);margin-bottom:12px;">
+      "Vanakkam! Welcome to JC Residency Pvt. Ltd. (Jayaraj Group). How can I assist your booking or enquiry today?"
+    </p>
+    <div style="display:flex;gap:8px;">
+      <button class="btn-gold" style="flex:1;justify-content:center;padding:8px 12px;font-size:12px;" onclick="speakDemoVoice()">
+        🔊 Test AI Voice Agent
+      </button>
+    </div>
+  </div>
+  <script>
+    function speakDemoVoice() {
+      const msg = "Welcome to JC Residency Pvt. Ltd. Jayaraj Group, Madurai / Kodaikanal. I am your 24 by 7 AI Voice Concierge. I can book your appointment, check live availability, and connect you on WhatsApp immediately.";
+      document.getElementById('voiceTranscript').textContent = '"' + msg + '"';
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(msg);
+        u.rate = 0.98;
+        window.speechSynthesis.speak(u);
+      }
+    }
+  </script>
+  
+</body>
+</html>
