@@ -1563,6 +1563,7 @@ function renderRadar() {
 
   const headerHtml = `
     <div class="flat-line-header">
+      <span>#</span>
       <span>Name</span>
       <span>Phone</span>
       <span>Email</span>
@@ -1573,7 +1574,7 @@ function renderRadar() {
     </div>
   `;
 
-  const rowsHtml = leads.map((l) => {
+  const rowsHtml = leads.map((l, idx) => {
     const fullName = String(l.businessName || 'Business').trim();
     const shortStar = formatShortStarRating(l.rating);
     const hasWeb = !!l.hasWebsite && /^https?:\/\//i.test(l.oldWebsiteUrl || '');
@@ -1602,6 +1603,7 @@ function renderRadar() {
 
     return `
       <div class="flat-line-row">
+        <span class="flat-cell-num">${idx + 1}</span>
         <button
           type="button"
           class="flat-cell-name"

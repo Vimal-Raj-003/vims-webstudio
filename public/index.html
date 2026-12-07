@@ -397,13 +397,21 @@
     .flat-line-header,
     .flat-line-row {
       display: grid;
-      grid-template-columns: minmax(190px, 1.6fr) minmax(120px, 1fr) minmax(175px, 1.45fr) minmax(105px, 0.85fr) minmax(140px, 1.15fr) 68px 34px;
+      grid-template-columns: 32px minmax(185px, 1.6fr) minmax(120px, 1fr) minmax(175px, 1.45fr) minmax(105px, 0.85fr) minmax(140px, 1.15fr) 68px 34px;
       align-items: center;
       gap: 14px;
       padding: 11px 12px;
       border: none;
       border-radius: 0;
       background: transparent;
+    }
+
+    .flat-cell-num {
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+      user-select: none;
     }
 
     .flat-line-header {
@@ -1243,6 +1251,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261207_seoexec1"></script>
+  <script src="app.js?v=20261207_num1"></script>
 </body>
 </html>
