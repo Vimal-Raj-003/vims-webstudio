@@ -821,8 +821,8 @@ function extractRealWebsiteHeadline(lead, audit, fallbackHeadline) {
   const titleRaw = String(audit?.pageTitle || '').trim();
   const bizLower = String(lead?.businessName || '').toLowerCase().trim();
   if (titleRaw && titleRaw.length >= 10 && titleRaw.length <= 85 && !/403|404|error|just a moment|cloudflare|home\s*[-|]/i.test(titleRaw)) {
-    // E.g. "Thundercloud Subs - Austin Sub Sandwich Shop" -> "Thundercloud Subs — Austin Sub Sandwich Shop"
-    const cleaned = titleRaw.replace(/\s*[-|–—]\s*/g, ' — ').trim();
+    const segments = titleRaw.split(/\s*[-|–—]\s*/).map(x => x.replace(/\.+$/, '').trim()).filter(Boolean);
+    const cleaned = segments.slice(0, 2).join(' — ').trim();
     if (cleaned.toLowerCase() !== bizLower && cleaned.split(' ').length >= 3) {
       return cleaned;
     }
