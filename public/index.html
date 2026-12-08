@@ -1206,32 +1206,57 @@
               <div class="ready-actions" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <button
                   type="button"
-                  id="btn-send-owner-email"
+                  id="btn-senior-audit-report"
                   class="btn-ghost sm"
-                  style="height:34px;padding:0 11px;border-color:var(--green-border);color:var(--ink);font-weight:700;white-space:nowrap;"
-                  onclick="sendWebsiteToOwnerEmail()"
-                  title="Send directly to the business owner's online email"
+                  style="height:34px;padding:0 11px;border-color:rgba(16,185,129,0.45);color:#10b981;font-weight:800;white-space:nowrap;"
+                  onclick="openSeniorAgentAuditModal()"
+                  title="View 10-Yr Senior Architect Agent 102-Skill Review & Auto-Fix Report"
                 >
-                  🏢 Send to Owner
+                  👨‍💻 Senior Agent ✓
                 </button>
-                <div style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
-                  <input
-                    type="email"
-                    id="ready-quick-email-input"
-                    class="field-input"
-                    placeholder="Type any email ID to send..."
-                    onkeydown="if(event.key==='Enter'){event.preventDefault();sendWebsiteToTypedEmail();}"
-                    style="margin:0;height:34px;min-width:205px;max-width:240px;padding:0 10px;font-size:0.78rem;"
-                  />
-                  <button type="button" id="btn-approve-send-main" class="btn-green" style="height:34px;padding:0 14px;white-space:nowrap;flex-shrink:0;" onclick="sendWebsiteToTypedEmail()">
-                    ✉ Send
+
+                <button
+                  type="button"
+                  id="btn-user-ok-gate"
+                  class="btn-green"
+                  style="height:34px;padding:0 14px;white-space:nowrap;font-weight:800;"
+                  onclick="confirmUserWebsiteOkGate()"
+                  title="Confirm this website looks good to unlock Email Sending"
+                >
+                  ✓ OK — Looks Good
+                </button>
+
+                <div id="email-send-controls-wrap" class="hidden" style="display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                  <button
+                    type="button"
+                    id="btn-send-owner-email"
+                    class="btn-ghost sm"
+                    style="height:34px;padding:0 11px;border-color:var(--green-border);color:var(--ink);font-weight:700;white-space:nowrap;"
+                    onclick="sendWebsiteToOwnerEmail()"
+                    title="Send directly to the business owner's online email"
+                  >
+                    🏢 Send to Owner
                   </button>
+                  <div style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
+                    <input
+                      type="email"
+                      id="ready-quick-email-input"
+                      class="field-input"
+                      placeholder="Type any email ID to send..."
+                      onkeydown="if(event.key==='Enter'){event.preventDefault();sendWebsiteToTypedEmail();}"
+                      style="margin:0;height:34px;min-width:195px;max-width:230px;padding:0 10px;font-size:0.78rem;"
+                    />
+                    <button type="button" id="btn-approve-send-main" class="btn-green" style="height:34px;padding:0 14px;white-space:nowrap;flex-shrink:0;" onclick="sendWebsiteToTypedEmail()">
+                      ✉ Send
+                    </button>
+                  </div>
                 </div>
+
                 <button type="button" id="btn-rebuild-send-another" class="btn-ghost sm hidden" style="border-color:var(--green-border);color:var(--green);font-weight:800;" onclick="rebuildAnotherWebsiteAndSendActive()">
                   🔄 Build Another &amp; Send
                 </button>
-                <button type="button" class="btn-ghost sm" onclick="editAndRedesignActiveWebsite()">
-                  ✏️ Edit
+                <button type="button" class="btn-ghost sm" title="Switch to an alternative full layout pattern" onclick="editAndRedesignActiveWebsite()">
+                  🔄 Switch Pattern
                 </button>
               </div>
             </div>
@@ -1316,6 +1341,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261208_seniorcraft1"></script>
+  <script src="app.js?v=20261208_senioragent2"></script>
 </body>
 </html>

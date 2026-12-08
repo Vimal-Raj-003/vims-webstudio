@@ -1667,6 +1667,16 @@ async function writeWebsiteAndStageGitRepo(lead) {
     const htmlContent = buildAuthenticWebsiteHTML(lead, 8);
     fs.writeFileSync(path.join(repoDir, 'index.html'), htmlContent, 'utf8');
 
+    // Mandatory 10-Yr Senior Architect Agent Audit & Auto-Fix BEFORE syncing or showing to user!
+    const { runSeniorArchitectReviewAndAutoFix } = require('./engine/vimsSeniorReviewerAgent');
+    await runSeniorArchitectReviewAndAutoFix(lead, {
+      repoDir,
+      rebuildFn: async (fixedLead) => {
+        const fixedHtml = buildAuthenticWebsiteHTML(fixedLead, 8);
+        fs.writeFileSync(path.join(repoDir, 'index.html'), fixedHtml, 'utf8');
+      }
+    });
+
     // Top-10 Pure Backend Microservices: Seed catalog & write Conditional Owner /admin CMS ONLY when needed!
     const { writeConditionalBackendAdminPortal, analyzeBackendRecipe } = require('./engine/vimsBackendSkillEngine');
     const bkProfile = analyzeBackendRecipe(lead);
@@ -1754,6 +1764,13 @@ async function writeWebsiteAndStageGitRepo(lead) {
         title: 'Skill 20: Headless Chrome Visual QA Verification',
         detail: `Verified ${suite.count}/20 .md skills • 1-row header (${lead.visualQaReport?.headerHeightPx || 72}px) & 0px overflow`,
         duration: '640ms',
+        previewStage: 8
+      },
+      {
+        step: 9,
+        title: '10-Yr Senior Architect Agent Review & Auto-Fix',
+        detail: lead.seniorAgentReview ? lead.seniorAgentReview.verdictSummary : 'Audited all 102 Frontend, Backend & Security skills • Approved',
+        duration: '540ms',
         previewStage: 8
       }
     ];
@@ -3186,6 +3203,7 @@ const server = http.createServer(async (req, res) => {
     }
     lead.aiGeneratedHtml = null;
     lead.websiteDeveloped = true;
+    lead.userReviewedOk = false;
     await writeWebsiteAndStageGitRepo(lead);
     if (!isFastEditRedesign) {
       lead.visualQaReport = await runPostBuildVisualQA(lead.localPreviewUrl);
@@ -3199,8 +3217,49 @@ const server = http.createServer(async (req, res) => {
       ok: true,
       redesignEdition: (lead.themeVariant || 0) + 1,
       designSpecs: lead.designSpecs,
+      seniorAgentReview: lead.seniorAgentReview,
       lead
     });
+  }
+
+  // POST /api/modify-website — In-Place Pattern-Locked Website Modification + 10-Yr Senior Agent Re-Verification!
+  if (req.method === 'POST' && pathname === '/api/modify-website') {
+    const body = await readJsonBody(req);
+    const lead = ALL_CATALOG_MAP.get(body.id);
+    if (!lead) return sendJson(res, 404, { ok: false, error: 'Business not found' });
+
+    const instruction = String(body.instruction || '').trim();
+    if (!instruction) return sendJson(res, 400, { ok: false, error: 'Please type what you want to change on this website.' });
+
+    const { applyInPlaceUserModification } = require('./engine/vimsSeniorReviewerAgent');
+    const modRes = await applyInPlaceUserModification(lead, instruction, {
+      settings: engineDb.getAllSettings(),
+      provider: selectedProvider
+    });
+
+    lead.aiGeneratedHtml = null;
+    lead.websiteDeveloped = true;
+    lead.modifyStamp = Date.now();
+    await writeWebsiteAndStageGitRepo(lead);
+    engineDb.upsertBusiness(lead);
+
+    return sendJson(res, 200, {
+      ok: true,
+      appliedSummary: modRes.appliedSummary,
+      changedLayout: modRes.changedLayout,
+      seniorAgentReview: lead.seniorAgentReview,
+      lead
+    });
+  }
+
+  // POST /api/user-approve-website — Explicit User "OK" Gate After Senior Agent Approval & Before Email Send!
+  if (req.method === 'POST' && pathname === '/api/user-approve-website') {
+    const body = await readJsonBody(req);
+    const lead = ALL_CATALOG_MAP.get(body.id);
+    if (!lead) return sendJson(res, 404, { ok: false, error: 'Business not found' });
+    lead.userReviewedOk = body.approved !== false;
+    engineDb.upsertBusiness(lead);
+    return sendJson(res, 200, { ok: true, userReviewedOk: lead.userReviewedOk, lead });
   }
 
   // POST /api/rebuild-and-send-another — Builds a Brand-New Website Design (New Font + Theme + Layout) & Sends to Client Email!

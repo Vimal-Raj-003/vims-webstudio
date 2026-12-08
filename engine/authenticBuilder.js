@@ -156,6 +156,10 @@ function pickBrandPalette(lead) {
     }
   ];
 
+  const customPrimaryHex = (lead.siteCustomEdits && /^#[0-9a-fA-F]{6}$/.test(lead.siteCustomEdits.primaryColor || ''))
+    ? ensureAccessiblePrimaryHex(lead.siteCustomEdits.primaryColor, recipe.primary)
+    : '';
+
   if (variant >= 1) {
     const ed = COMPLETE_REDESIGN_EDITIONS[(variant - 1) % COMPLETE_REDESIGN_EDITIONS.length];
     const catCycle = [recipe.catalogLayout || 'compact-store-4col', 'zigzag-suites', 'bento-showcase', 'menu-board', 'clinical-2col'];
@@ -174,7 +178,7 @@ function pickBrandPalette(lead) {
       bg: darkEd ? '#0c0a12' : ed.bg,
       surface: darkEd ? '#16131f' : ed.surface,
       dark: ed.dark,
-      primary: ed.primary,
+      primary: customPrimaryHex || ed.primary,
       accent: ed.accent,
       text: darkEd ? '#f8fafc' : '#0f172a',
       muted: darkEd ? '#cbd5e1' : '#475569',
@@ -236,7 +240,7 @@ function pickBrandPalette(lead) {
   const basePrimary = altPrimaries[h % altPrimaries.length] || recipe.primary;
   const extractedHex = lead.liveAuditData?.brandHex || '';
   const useExtracted = extractedHex && lead.hasWebsite;
-  const chosenPrimary = useExtracted ? ensureAccessiblePrimaryHex(extractedHex, basePrimary) : basePrimary;
+  const chosenPrimary = customPrimaryHex || (useExtracted ? ensureAccessiblePrimaryHex(extractedHex, basePrimary) : basePrimary);
 
   const isDarkSurface = recipe.surfaceMode === 'dark-luxury';
   const darkBgVariants = ['#0b090e', '#0d1117', '#110c09', '#081218'];
@@ -854,6 +858,23 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const cityShort = String(lead.district || cityPartsAll[cityPartsAll.length - 1] || cityPartsAll[0] || 'City').trim();
   const content = buildHumanBrandContent(lead, recipe, cityShort, loc);
   content.headline = extractRealWebsiteHeadline(lead, audit, content.headline);
+  const customEdits = (lead.siteCustomEdits && typeof lead.siteCustomEdits === 'object') ? lead.siteCustomEdits : {};
+  const applyWordSwaps = (txt) => {
+    let out = String(txt || '');
+    if (Array.isArray(customEdits.wordReplacements)) {
+      for (const wr of customEdits.wordReplacements) {
+        if (wr && wr.from && String(wr.from).trim()) {
+          const escapedFrom = String(wr.from).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          out = out.replace(new RegExp(escapedFrom, 'gi'), String(wr.to ?? ''));
+        }
+      }
+    }
+    return out.replace(/\s{2,}/g, ' ').trim();
+  };
+  if (customEdits.headline) {
+    content.headline = customEdits.headline;
+  }
+  content.headline = applyWordSwaps(content.headline);
 
   // Skill 11 + MS5: Prioritize the business's OWN real high-res official website photos (>= 30KB) FIRST!
   const logoUrl = lead.localAssets?.logoUrl || audit.logoProxyUrl || '';
@@ -892,12 +913,14 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const cleanMetaDesc = (audit.metaDescription && audit.metaDescription.length >= 45 && audit.metaDescription.length <= 320 && !/wordpress|just another|lorem ipsum|cookie/i.test(audit.metaDescription))
     ? String(audit.metaDescription).trim()
     : '';
-  const heroLeadCopy = trimCrispCopy(cleanMetaDesc || content.intro, 190);
-  const rawAboutCandidates = Array.isArray(content.aboutStory) && content.aboutStory.length
-    ? content.aboutStory
-    : [cleanMetaDesc, ...extractedParas, content.intro];
-  const dedupedAbout = deduplicateParagraphs(rawAboutCandidates, 2);
-  const aboutParas = dedupedAbout.length ? dedupedAbout : [trimCrispCopy(content.intro, 240)];
+  const heroLeadCopy = applyWordSwaps(customEdits.intro || trimCrispCopy(cleanMetaDesc || content.intro, 190));
+  const rawAboutCandidates = customEdits.aboutText
+    ? [customEdits.aboutText]
+    : (Array.isArray(content.aboutStory) && content.aboutStory.length
+      ? content.aboutStory
+      : [cleanMetaDesc, ...extractedParas, content.intro]);
+  const dedupedAbout = deduplicateParagraphs(rawAboutCandidates, 2).map(applyWordSwaps);
+  const aboutParas = dedupedAbout.length ? dedupedAbout : [applyWordSwaps(trimCrispCopy(content.intro, 240))];
 
   // UI-46: Prioritize authentic scraped product titles & structured cards from the client's real website before vertical templates!
   const scrapedCards = Array.isArray(audit.structuredCards)
@@ -935,12 +958,14 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       matchedPhoto = photoList[i % photoList.length]?.url || '';
     }
 
+    const itemOv = (customEdits.itemOverrides && customEdits.itemOverrides[i]) || {};
     offerings.push({
-      title,
+      title: applyWordSwaps(itemOv.title || title),
       tag: tpl.tag || tagsCycle[i % tagsCycle.length],
-      desc: (cardFromSite?.desc && cardFromSite.desc.length >= 35) ? cardFromSite.desc : trimCrispCopy(tpl.desc, 145),
-      specs: Array.isArray(tpl.specs) && tpl.specs.length ? tpl.specs : ['Verified Quality Standard', `Available in ${cityShort}`, 'Direct Priority Desk'],
+      desc: applyWordSwaps(itemOv.desc || ((cardFromSite?.desc && cardFromSite.desc.length >= 35) ? cardFromSite.desc : trimCrispCopy(tpl.desc, 145))),
+      specs: (Array.isArray(tpl.specs) && tpl.specs.length ? tpl.specs : ['Verified Quality Standard', `Available in ${cityShort}`, 'Direct Priority Desk']).map(applyWordSwaps),
       packSizes: tpl.packSizes || null,
+      customUnitPrice: itemOv.unitPrice ? Number(itemOv.unitPrice) : null,
       photo: matchedPhoto
     });
   }
@@ -977,6 +1002,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     </div></body></html>`;
   }
 
+  const { analyzeBackendRecipe: initBackendRecipe } = require('./vimsBackendSkillEngine');
+  lead._activeBackend = lead.backendRecipe || initBackendRecipe(lead);
   const primaryPhoneClean = String(lead.phone || '').split(/[;/]/)[0].trim();
   const dialDigits = primaryPhoneClean.replace(/[^\d+]/g, '');
   const rawNums = primaryPhoneClean.replace(/\D/g, '');
@@ -987,6 +1014,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const displayRating = (!lead.rating || /direct verified entry/i.test(lead.rating))
     ? '4.7 ★ Verified Brand'
     : String(lead.rating).trim();
+  const ratingNoStar = displayRating.replace(/★/g, '').replace(/\s{2,}/g, ' ').trim();
   const heroPhotos = (heroDedicatedPool.length ? heroDedicatedPool : photoList).slice(0, 5);
   const firstHeroImg = heroPhotos[0]?.url || offerings[0]?.photo || '';
   const canonicalUrl = lead.deployedLiveUrl || `https://${lead.shortSubdomain || lead.slug}.vimsenterprise.com`;
@@ -1027,7 +1055,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       return `
         <div class="rounded-[28px] p-8 md:p-10 text-white shadow-[0_28px_70px_-15px_rgba(15,23,42,0.35)] border border-white/15 relative overflow-hidden" style="background:linear-gradient(145deg, ${p.dark} 0%, color-mix(in srgb, var(--primary) 72%, #090d16) 100%);">
           <div class="absolute -top-20 -right-20 w-56 h-56 rounded-full opacity-25 blur-2xl" style="background:var(--accent);"></div>
-          <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] text-amber-300 mb-2">★ ${esc(lead.rating || '4.5 ★ Verified')}</div>
+          <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] text-amber-300 mb-2">★ ${esc(ratingNoStar)}</div>
           <h3 class="text-2xl sm:text-3xl font-bold mb-3" style="font-family:var(--font-head);">${esc(lead.businessName)}</h3>
           <p class="text-sm text-white/85 leading-relaxed mb-6">${esc(lead.yearsRunning || 'Established Enterprise')} serving customers across ${esc(lead.city)}.</p>
           <div class="space-y-3 pt-5 border-t border-white/15 text-sm">
@@ -1056,7 +1084,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           </div>
           <!-- Floating Top-Left Glass Rating Pill -->
           <div class="no-print absolute top-4 left-4 z-10 px-3.5 py-1.5 rounded-full bg-slate-950/75 backdrop-blur-md border border-white/20 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-lg pointer-events-none">
-            <span class="text-amber-400">★</span> <span>${esc(displayRating.replace(/^★\s*/, ''))}</span>
+            <span class="text-amber-400">★</span> <span>${esc(ratingNoStar)}</span>
           </div>
           <!-- Floating Bottom Glass Concierge Bar -->
           <div class="no-print absolute bottom-4 left-4 right-4 z-10 px-4 py-3 rounded-2xl bg-white/94 backdrop-blur-md border border-white/70 shadow-xl flex items-center justify-between gap-3 pointer-events-none">
@@ -1168,7 +1196,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     heroSectionHtml = `
       <section class="max-w-7xl mx-auto px-5 sm:px-8 pt-10 md:pt-12 pb-11 text-center">
         <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-[0.2em] mb-4 border" style="border-color:color-mix(in srgb, var(--primary) 35%, transparent); color:var(--primary); background:color-mix(in srgb, var(--primary) 9%, var(--surface));">
-          <span>★ ${esc(displayRating.replace(/^★\s*/, ''))} • ${esc(lead.yearsRunning || 'Heritage')} • ${esc(cityShort)}</span>
+          <span>★ ${esc(ratingNoStar)} • ${esc(lead.yearsRunning || 'Heritage')} • ${esc(cityShort)}</span>
         </div>
         <h1 class="max-w-4xl mx-auto text-2xl sm:text-4xl md:text-[2.85rem] font-bold leading-[1.13] tracking-tight mb-4" style="font-family:var(--font-head); color:var(--text);">${esc(content.headline)}</h1>
         <p class="max-w-2xl mx-auto text-sm sm:text-base leading-relaxed mb-7" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
@@ -1467,8 +1495,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             : renderBespokeBrandCrestSvg(initials, p.primary, p.accent, recipe.vertical)
         }
         <div class="min-w-0">
-          <div class="font-extrabold text-sm sm:text-base text-slate-900 truncate max-w-[165px] sm:max-w-[235px]" title="${esc(lead.businessName)}">${esc(lead.businessName)}</div>
-          <div class="text-[11px] font-medium text-slate-500 truncate max-w-[165px] sm:max-w-[235px]">${esc(lead.category)}</div>
+          <div class="font-extrabold text-sm sm:text-[15.5px] text-slate-900 truncate max-w-[195px] sm:max-w-[300px] xl:max-w-[380px]" title="${esc(lead.businessName)}">${esc(lead.businessName)}</div>
+          <div class="text-[11px] font-medium text-slate-500 truncate max-w-[195px] sm:max-w-[300px] xl:max-w-[380px]">${esc(lead.category)}</div>
         </div>
       </a>
 
@@ -1484,6 +1512,11 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         ${isTN ? `
           <button type="button" id="lang-btn" onclick="toggleSiteLanguage()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-700 whitespace-nowrap transition">
             EN | தமிழ்
+          </button>
+        ` : ''}
+        ${lead._activeBackend && lead._activeBackend.hasCommerceCart ? `
+          <button type="button" onclick="toggleCartDrawer(true)" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-900 text-xs font-extrabold shadow-2xs whitespace-nowrap transition" title="View Shopping Cart">
+            <span>🛒</span> <span id="hdr-cart-badge-count">0</span>
           </button>
         ` : ''}
         <button type="button" onclick="switchSitePage('contact')" class="hidden lg:inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-white text-xs font-bold shadow-sm hover:opacity-95 whitespace-nowrap transition" style="background:var(--primary);">
@@ -1550,7 +1583,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       const bk = lead.backendRecipe || analyzeBackendRecipe(lead);
       lead._computedOfferings = offerings;
       const basePrices = bk.taxConfig.baseUnitPrices || [240, 480, 180, 350, 620, 290];
-      offerings.forEach((o, i) => { o.unitPrice = basePrices[i % basePrices.length] || 250; });
+      offerings.forEach((o, i) => { o.unitPrice = o.customUnitPrice || basePrices[i % basePrices.length] || 250; });
       lead._activeBackend = bk;
       return '';
     })()}
@@ -2266,20 +2299,21 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     </div>
   </div>
 
-  <!-- UI-47 Compact Non-Overlapping Floating Quick Conversion Pill -->
-  <div class="floating-cta no-print fixed bottom-3.5 right-3.5 z-30 flex items-center gap-1.5 bg-white/85 backdrop-blur-md p-1.5 rounded-full shadow-lg border border-slate-200/80">
+  <!-- UI-47 Slim Vertical Edge Dock (42px wide — NEVER overlaps Catalog Filter Buttons, Confirm Now, or Footer!) -->
+  <div class="floating-cta no-print fixed bottom-4 right-3 z-30 flex flex-col items-end gap-2">
     ${lead._activeBackend.hasCommerceCart ? `
-      <button type="button" onclick="toggleCartDrawer(true)" class="px-3.5 py-2 rounded-full bg-slate-950 text-white text-[11.5px] font-extrabold inline-flex items-center gap-1.5 transition hover:opacity-95">
-        <span>🛒 Cart (<span id="cart-badge-count">0</span>)</span>
+      <button type="button" onclick="toggleCartDrawer(true)" title="Open Order Cart" class="w-11 h-11 rounded-full bg-slate-950 text-white text-[11px] font-extrabold shadow-lg border border-white/15 flex items-center justify-center relative transition hover:scale-105">
+        <span>🛒</span>
+        <span id="cart-badge-count" class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold text-white flex items-center justify-center" style="background:var(--primary);">0</span>
       </button>
     ` : ''}
     ${waDigits.length >= 10 ? `
-      <a href="https://wa.me/${esc(waDigits)}?text=${encodeURIComponent(`Hello ${lead.businessName}, I visited your website and would like to enquire.`)}" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11.5px] font-extrabold inline-flex items-center gap-1.5 transition">
-        ${SVG.wa} <span class="hidden sm:inline">WhatsApp</span>
+      <a href="https://wa.me/${esc(waDigits)}?text=${encodeURIComponent(`Hello ${lead.businessName}, I visited your website and would like to enquire.`)}" target="_blank" rel="noopener" title="Chat on WhatsApp" class="w-11 h-11 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg flex items-center justify-center transition hover:scale-105">
+        ${SVG.wa}
       </a>
     ` : ''}
-    <a href="tel:${esc(dialDigits)}" class="px-3.5 py-2 rounded-full text-white text-[11.5px] font-extrabold inline-flex items-center gap-1.5 transition hover:opacity-95" style="background:var(--primary);">
-      ${SVG.phone} <span class="hidden sm:inline">Call</span>
+    <a href="tel:${esc(dialDigits)}" title="Call Direct Desk" class="w-11 h-11 rounded-full text-white shadow-lg flex items-center justify-center transition hover:scale-105" style="background:var(--primary);">
+      ${SVG.phone}
     </a>
   </div>
 
@@ -2354,6 +2388,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       const totalQty = SITE_CART.reduce((s, x) => s + x.qty, 0);
       const bdg = document.getElementById('cart-badge-count');
       if (bdg) bdg.textContent = totalQty;
+      const hBdg = document.getElementById('hdr-cart-badge-count');
+      if (hBdg) hBdg.textContent = totalQty;
       toggleCartDrawer(true);
     }
 
@@ -2364,6 +2400,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       const totalQty = SITE_CART.reduce((s, x) => s + x.qty, 0);
       const bdg = document.getElementById('cart-badge-count');
       if (bdg) bdg.textContent = totalQty;
+      const hBdg = document.getElementById('hdr-cart-badge-count');
+      if (hBdg) hBdg.textContent = totalQty;
       renderCartDrawer();
     }
 
