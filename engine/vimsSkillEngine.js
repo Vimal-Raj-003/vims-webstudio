@@ -806,6 +806,9 @@ function matchVerticalFromText(txt = '') {
 function classifyBusinessVertical(lead = {}) {
   // Senior Agent verified override always wins
   if (lead.verticalOverride && VERTICAL_FRONTEND_RECIPES[lead.verticalOverride]) return lead.verticalOverride;
+  // Pass 0: The business NAME itself is the most reliable signal (e.g. "Golden Crust Artisan Bakery", "Thanga Maligai Jewellers")
+  const fromNameOnly = matchVerticalFromText(String(lead.businessName || '').toLowerCase());
+  if (fromNameOnly) return fromNameOnly;
   const ad = lead.liveAuditData || {};
   const primaryRealWebsiteText = [
     lead.businessName || '',

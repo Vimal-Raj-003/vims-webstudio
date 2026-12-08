@@ -120,6 +120,7 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn } =
     { re: /\b(jewel|jewels|jeweller|jewellers|jewellery|jewelry|thanga|thangam)\b|நகை|தங்க/i, vertical: 'jewellery', label: 'Gold, Diamond & Bridal Jewellery Showroom' },
     { re: /\b(pattu|kanchipuram|handloom|silks)\b|பட்டு/i, vertical: 'silk_sarees_handloom', label: 'Pure Kanchipuram Silk Sarees & Bridal Handlooms' },
     { re: /\b(sweets|mithai|halwa)\b|ஸ்வீட்/i, vertical: 'indian_sweets_mithai', label: 'Traditional Indian Sweets, Pure Ghee Mithai & Gifting' },
+    { re: /\b(bakery|bakers|bakehouse|patisserie|cake\s*shop)\b/i, vertical: 'bakery', label: 'Artisan Bakery, Fresh Cakes, Puffs & Confectionery', skipName: /\b(sweets|mithai|halwa)\b/i },
     { re: /\b(dental|dentist|optical|opticals|eye\s*care)\b/i, vertical: 'dental_optical', label: 'Dental Care & Eye Clinic' },
     { re: /\b(hospital|hospitals|clinic|multispeciality|multi-speciality|diagnostics|scans)\b/i, vertical: 'healthcare', label: 'Hospital, Specialist Clinic & Diagnostics', except: ['dental_optical', 'pet_veterinary'] },
     { re: /\b(hotel|resort|residency|lodge|inn)\b/i, vertical: 'hospitality', label: 'Hotel, Rooms & Banquet Hospitality', except: ['restaurant', 'indian_sweets_mithai', 'bakery', 'deli_sub_cafe'], skipName: /\b(bhavan|bhavanam|mess|biryani|saravana|vilas\s*sweets)\b/i },
@@ -134,9 +135,7 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn } =
   if (nameRule && currentVertical && currentVertical !== nameRule.vertical) {
     issuesDetected.push(`Business name "${lead.businessName}" indicates ${nameRule.vertical}, but website used the "${currentVertical}" industry template.`);
     lead.verticalOverride = nameRule.vertical;
-    if (!lead.category || /grocery|supermarket|bakery|restaurant|universal|established/i.test(lead.category)) {
-      lead.category = nameRule.label;
-    }
+    lead.category = nameRule.label;
     lead.frontendRecipe = null;
     lead.backendRecipe = null;
     lead.aiBlueprint = null;
