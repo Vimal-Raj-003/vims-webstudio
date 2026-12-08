@@ -70,7 +70,10 @@ function normalizeDomainKey(urlStr) {
 
 function normalizePhoneKey(phoneStr) {
   const digits = String(phoneStr || '').split('/')[0].replace(/\D/g, '');
-  return digits.length >= 10 ? digits.slice(-10) : '';
+  const last10 = digits.length >= 10 ? digits.slice(-10) : '';
+  // Ignore shared placeholder numbers so different businesses are NEVER merged into one
+  if (!last10 || /^(9840000000|2145550100|4300000|0000000000)$/.test(last10) || /0000000$/.test(last10) || /5550100$/.test(last10)) return '';
+  return last10;
 }
 
 function buildFingerprints(lead) {

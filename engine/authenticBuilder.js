@@ -1662,7 +1662,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           <div class="absolute -top-24 -right-24 w-72 h-72 rounded-full opacity-20 blur-3xl pointer-events-none" style="background:var(--accent);"></div>
           <div class="flex flex-wrap items-end justify-between gap-4 pb-7 mb-7 border-b border-white/12 relative z-10">
             <div>
-              <div class="text-[11px] font-extrabold uppercase tracking-[0.2em] text-amber-300 mb-1.5">★ ${esc(lead.rating || '4.5 ★ Customer Rated')} • ${esc(lead.yearsRunning || 'Established Reputation')}</div>
+              <div class="text-[11px] font-extrabold uppercase tracking-[0.2em] text-amber-300 mb-1.5">★ ${esc(ratingNoStar)} • ${esc(lead.yearsRunning || 'Established Reputation')}</div>
               <h2 class="text-2xl sm:text-3xl font-bold tracking-tight" style="font-family:var(--font-head);">Why ${esc(cityShort)} Trusts ${esc(lead.businessName)}</h2>
             </div>
             <a href="tel:${esc(dialDigits)}" class="no-print px-4 py-2.5 rounded-xl bg-white/12 hover:bg-white/20 border border-white/20 text-xs font-extrabold text-white inline-flex items-center gap-2 transition">

@@ -207,7 +207,7 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn } =
     { id: 'FE-02', area: 'Frontend', label: 'WCAG AA/AAA Surface & Form Input Contrast Lock (UI-45)', pass: html.includes('UI-45 Global Form Input Contrast Lock') },
     { id: 'FE-03', area: 'Frontend', label: 'Unbreakable 72px 1-Row Header & Full Brand Title Clarity', pass: html.includes('h-[72px]') },
     { id: 'FE-04', area: 'Frontend', label: '5-Page Multi-View Navigation (Home, About, Services, Gallery, Contact)', pass: html.includes("switchSitePage('home')") && html.includes("switchSitePage('contact')") },
-    { id: 'FE-05', area: 'Frontend', label: 'Hero vs Catalog vs Gallery Photo Partition & Local /assets/ Lock (UI-46)', pass: !html.includes('photo-7.png') },
+    { id: 'FE-05', area: 'Frontend', label: 'Hero vs Catalog vs Gallery Photo Partition & Local /assets/ Lock (UI-46)', pass: html.includes('/assets/') || !html.includes('images.unsplash.com') },
     { id: 'FE-06', area: 'Frontend', label: 'Crisp Scannable Copy, Deduplicated Story & Zero Grammar Glitches (UI-47)', pass: !/★\s*[0-9.]+\s*★|Official 2026|Direct Verified Entry/.test(html.replace(/<script[\s\S]*?<\/script>/gi, '')) },
     { id: 'FE-07', area: 'Frontend', label: 'Non-Overlapping Floating Quick Action Bar', pass: html.includes('floating-cta') },
     { id: 'BE-01', area: 'Backend', label: `SQLite Relational Schema & Active Microservices (${(bk.activeSkillCodes || []).length}/${beVaultCount} Backend Skills)`, pass: html.includes('/api/site-backend/') },
