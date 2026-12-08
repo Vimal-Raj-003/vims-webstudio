@@ -3381,6 +3381,15 @@ const server = http.createServer(async (req, res) => {
           error: `Skipped duplicate: ${lead.businessName} (${targetRecipientEmail}) was already emailed.`
         });
       }
+      // Auto Mode strict gate: Senior Agent must have passed EVERY checkpoint (100/100) before any email leaves the system
+      const srAuto = lead.seniorAgentReview;
+      if (!srAuto || !srAuto.approvedBySeniorAgent || Number(srAuto.qualityScore) < 100) {
+        return sendJson(res, 200, {
+          ok: false,
+          skippedNotApproved: true,
+          error: `Held back: ${lead.businessName} did not get full Senior Agent approval (${srAuto ? srAuto.qualityScore : 0}/100). Not emailed.`
+        });
+      }
     }
     lead.lastSentEmail = targetRecipientEmail;
     lead.sentRecipients = Array.isArray(lead.sentRecipients) ? lead.sentRecipients : [];

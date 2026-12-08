@@ -1256,9 +1256,9 @@ async function approveAndSendActiveEmail(explicitEmail = '', isAutoSend = false)
       showToast(data.error || '✓ Daily Automation cap (50 emails/day) completed!');
       return;
     }
-    if (data.skippedDuplicate) {
+    if (data.skippedDuplicate || data.skippedNotApproved) {
       autoSkippedIds.add(lead.id);
-      showToast(data.error || 'Skipped duplicate business.');
+      showToast(data.error || 'Skipped this business.');
     } else if (data.ok) {
       if (isAutoSend) autoSessionBuiltCount++;
       autoSkippedIds.add(lead.id);
@@ -2225,9 +2225,10 @@ function renderPipelineAndInspector() {
       seniorBtn.textContent = `👨‍💻 Senior Agent ✓ (${score}/100${fixNote})`;
     }
 
-    const isUserApproved = Boolean(lead.userReviewedOk || lead.approvedOk);
+    const isAgentApproved = !sr || (sr.approvedBySeniorAgent && Number(sr.qualityScore) >= 100);
+    const isUserApproved = Boolean(lead.userReviewedOk || lead.approvedOk) && isAgentApproved;
     if (userOkBtn) {
-      userOkBtn.classList.toggle('hidden', isUserApproved);
+      userOkBtn.classList.toggle('hidden', isUserApproved || !isAgentApproved);
     }
     if (sendWrap) {
       sendWrap.classList.toggle('hidden', !isUserApproved);
@@ -2252,6 +2253,10 @@ function renderPipelineAndInspector() {
       descEl.innerHTML = `<strong>${escapeHtml(lead.businessName)}</strong> · Sent to <strong>${escapeHtml(lastEm)}</strong>`;
       approveBtn.textContent = '✉ Send';
       if (rebuildSendBtn) rebuildSendBtn.classList.remove('hidden');
+    } else if (!isAgentApproved) {
+      descEl.innerHTML = `<strong>${escapeHtml(lead.businessName)}</strong> · <span style="color:#f59e0b;font-weight:700;">⚠ Senior Agent found issues (${sr.qualityScore}/100)</span> — open Senior Agent report or Modify below`;
+      approveBtn.textContent = '✉ Send';
+      if (rebuildSendBtn) rebuildSendBtn.classList.add('hidden');
     } else if (isUserApproved) {
       descEl.innerHTML = `<strong>${escapeHtml(lead.businessName)}</strong> · <span style="color:#10b981;font-weight:700;">✓ Approved by Senior Agent &amp; You</span> — Ready to Email`;
       approveBtn.textContent = '✉ Send';
