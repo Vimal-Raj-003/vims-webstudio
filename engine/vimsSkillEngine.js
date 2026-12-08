@@ -775,6 +775,7 @@ function matchVerticalFromText(txt = '') {
   if (/\b(sub\s*shop|sub\s*sandwich|sandwiches|sandwich|subs|deli|hoagie|panini|bagel\s*shop|burger|burgers|pizzeria|pizza|taco|tacos)\b/i.test(txt)) return 'deli_sub_cafe';
   if (/\b(flower|flowers|florist|bouquet|garland|blossom|orchid|pooja\s*flower)\b|பூக்கடை|மலர்/i.test(txt)) return 'florist';
   if (/\b(perfume|perfumes|oud|attar|attars|fragrance|fragrances|bakhoor|cosmetic|cosmetics)\b/i.test(txt)) return 'perfume_cosmetics';
+  if (/\b(jewel|jewels|jeweller|jewellers|jewellery|jewelry|thanga|thangam|diamond|diamonds|silver\s*palace|bullion|916|hallmark|gems)\b|நகை|தங்க/i.test(txt)) return 'jewellery';
   if (/\b(grocery|groceries|supermarket|hypermarket|provision|departmental|maligai|kirana|pulses|payaru|payiru|dal|rice\s*mart|organic\s*mart|organic\s*store|minimart|baqala)\b|மளிகை/i.test(txt)) return 'grocery';
   if (/\b(seafood|sea\s*food|fish\s*market|meat\s*shop|butcher|poultry|cashew\s*export|cashew\s*factory|kailis|ditters|al\s*adil|flour\s*mill|rice\s*mill|agro|cold\s*storage)\b/i.test(txt)) return 'seafood_agro_food';
   if (/\b(boutique|churidar|salwar|kurti|saree|sarees|silk|readymade|readymades|apparel|fashion|menswear|lehenga|tailor|abaya|kaftan|garment|textile|textiles)\b|சுடிதார்|பொட்டிக்/i.test(txt)) return 'boutique';
@@ -803,6 +804,8 @@ function matchVerticalFromText(txt = '') {
 
 // Classify ANY business by checking REAL CRAWLED WEBSITE DATA + BUSINESS NAME FIRST!
 function classifyBusinessVertical(lead = {}) {
+  // Senior Agent verified override always wins
+  if (lead.verticalOverride && VERTICAL_FRONTEND_RECIPES[lead.verticalOverride]) return lead.verticalOverride;
   const ad = lead.liveAuditData || {};
   const primaryRealWebsiteText = [
     lead.businessName || '',

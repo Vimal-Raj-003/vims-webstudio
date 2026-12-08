@@ -114,6 +114,37 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn } =
   const bizText = `${lead.businessName || ''} ${lead.category || ''}`.toLowerCase();
 
   // CHECK 1: Industry-to-Content Mismatch Guard (2026 Domain Authenticity)
+  // Business NAME is the strongest signal: if the name clearly says the industry, the website MUST use that industry recipe.
+  const nameOnly = String(lead.businessName || '').toLowerCase();
+  const NAME_INDUSTRY_RULES = [
+    { re: /\b(jewel|jewels|jeweller|jewellers|jewellery|jewelry|thanga|thangam)\b|நகை|தங்க/i, vertical: 'jewellery', label: 'Gold, Diamond & Bridal Jewellery Showroom' },
+    { re: /\b(pattu|kanchipuram|handloom|silks)\b|பட்டு/i, vertical: 'silk_sarees_handloom', label: 'Pure Kanchipuram Silk Sarees & Bridal Handlooms' },
+    { re: /\b(sweets|mithai|halwa)\b|ஸ்வீட்/i, vertical: 'indian_sweets_mithai', label: 'Traditional Indian Sweets, Pure Ghee Mithai & Gifting' },
+    { re: /\b(dental|dentist|optical|opticals|eye\s*care)\b/i, vertical: 'dental_optical', label: 'Dental Care & Eye Clinic' },
+    { re: /\b(hospital|hospitals|clinic|multispeciality|multi-speciality|diagnostics|scans)\b/i, vertical: 'healthcare', label: 'Hospital, Specialist Clinic & Diagnostics', except: ['dental_optical', 'pet_veterinary'] },
+    { re: /\b(hotel|resort|residency|lodge|inn)\b/i, vertical: 'hospitality', label: 'Hotel, Rooms & Banquet Hospitality', except: ['restaurant', 'indian_sweets_mithai', 'bakery', 'deli_sub_cafe'], skipName: /\b(bhavan|bhavanam|mess|biryani|saravana|vilas\s*sweets)\b/i },
+    { re: /\b(supermarket|grocery|provision\s*store)\b/i, vertical: 'grocery', label: 'Grocery Supermarket & Daily Provisions' }
+  ];
+  const currentVertical = (lead.frontendRecipe && lead.frontendRecipe.vertical) || (selectFrontendMicroserviceRecipe(lead) || {}).vertical;
+  const nameRule = NAME_INDUSTRY_RULES.find((r) =>
+    r.re.test(nameOnly) &&
+    !(r.except && r.except.includes(currentVertical)) &&
+    !(r.skipName && r.skipName.test(nameOnly))
+  );
+  if (nameRule && currentVertical && currentVertical !== nameRule.vertical) {
+    issuesDetected.push(`Business name "${lead.businessName}" indicates ${nameRule.vertical}, but website used the "${currentVertical}" industry template.`);
+    lead.verticalOverride = nameRule.vertical;
+    if (!lead.category || /grocery|supermarket|bakery|restaurant|universal|established/i.test(lead.category)) {
+      lead.category = nameRule.label;
+    }
+    lead.frontendRecipe = null;
+    lead.backendRecipe = null;
+    lead.aiBlueprint = null;
+    fixesApplied.push(`Locked industry to ${nameRule.vertical} (matching the business name) and rebuilt all headings, products, images and colours for it.`);
+    needsRebuild = true;
+  }
+
+  // CHECK 1b: Specific known content collisions
   const isSilkPattuBiz = /\b(pattu|kanchipuram|kanjeevaram|handloom|silks|korvai)\b|பட்டு|சில்க்ஸ்/i.test(bizText);
   if (isSilkPattuBiz && /Designer Salwar Kameez|Men’s Tailored Cotton|Evening Gowns/i.test(html)) {
     issuesDetected.push('Silk/Pattu showroom contained generic Western boutique items (Churidars / Men’s Shirts / Evening Gowns).');
