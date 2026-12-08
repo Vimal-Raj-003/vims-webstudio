@@ -2075,13 +2075,19 @@ function hydrateBusinessesFromSqlite() {
       engineDb.lockEmailedBusiness(lead, lead.lastSentEmail || lead.ownerEmail || lead.email || '', false);
     }
     uniqueSeq++;
-    // Automatically collect real logo & real photos for any already-developed sites (lightweight on startup)!
+    // Rebuild already-developed sites one-by-one on startup (sequential queue = no CPU/memory spike) so Library always shows the latest engine output!
     if (lead.websiteDeveloped) {
-      collectFullBrandData(lead, { hostingerIp: HOSTINGER_VPS_IP, baseDomain: VERCEL_BASE_DOMAIN, useHeadless: false })
+      startupRebuildQueue = startupRebuildQueue
+        .then(() => collectFullBrandData(lead, { hostingerIp: HOSTINGER_VPS_IP, baseDomain: VERCEL_BASE_DOMAIN, useHeadless: false }))
         .then(() => writeWebsiteAndStageGitRepo(lead))
         .then(() => engineDb.upsertBusiness(lead))
         .catch(() => {});
     }
+  }
+  // Keep new IDs strictly above every stored numeric ID suffix so new builds NEVER overwrite an existing Library website!
+  for (const storedId of ALL_CATALOG_MAP.keys()) {
+    const numM = String(storedId).match(/-(\d+)$/);
+    if (numM && Number(numM[1]) >= uniqueSeq) uniqueSeq = Number(numM[1]) + 1;
   }
   // Seed verified directory entries across Tamil Nadu, US, Dubai & Australia!
   seedRealVerifiedCompanies('TN');
@@ -2090,6 +2096,7 @@ function hydrateBusinessesFromSqlite() {
   seedRealVerifiedCompanies('AU');
 }
 
+let startupRebuildQueue = Promise.resolve();
 hydrateBusinessesFromSqlite();
 
 // ============================================================================

@@ -211,7 +211,7 @@ function upsertBusiness(lead) {
 }
 
 function loadAllBusinesses() {
-  const rows = db.prepare('SELECT data_json FROM businesses ORDER BY rowid ASC').all();
+  const rows = db.prepare('SELECT data_json FROM businesses ORDER BY website_developed DESC, approved_ok DESC, rowid ASC').all();
   const out = [];
   const seenLocal = new Set();
   for (const r of rows) {
