@@ -1790,6 +1790,7 @@ function ensureNoWebsiteHighTrafficLeadsSeeded() {
   const { VERIFIED_HIGH_DEMAND_NO_WEBSITE_DIRECTORY } = require('./engine/vimsJudgeAndSeoEngine');
   for (const raw of (VERIFIED_HIGH_DEMAND_NO_WEBSITE_DIRECTORY || [])) {
     const reg = raw.region || 'TN';
+    if (engineDb.hasAnyFingerprint(raw)) continue;
     const dedupeKey = `${reg}:${String(raw.businessName || '').toLowerCase()}`;
     if (SEEN_KEYS.has(dedupeKey)) continue;
     const seq = uniqueSeq++;
@@ -1867,7 +1868,20 @@ function getDisplayedLeads() {
   } = require('./engine/vimsJudgeAndSeoEngine');
 
   const reg = activeAnalyzedRegion || 'TN';
-  let list = (REGION_LISTS[reg] || []).filter(item => !item.websiteDeveloped && !isFalsePositiveCaughtByAgent2(item).blocked);
+  const seenDisplayBrands = new Set();
+  const seenDisplayDomains = new Set();
+  let list = (REGION_LISTS[reg] || []).filter(item => {
+    if (!item || item.websiteDeveloped || item.approvedOk || (item.emailStatus && item.emailStatus !== 'not_sent')) return false;
+    if (engineDb.isBusinessAlreadyEmailed(item)) return false;
+    if (isFalsePositiveCaughtByAgent2(item).blocked) return false;
+    const bKey = engineDb.normalizeBrandKey(item.businessName);
+    const dKey = engineDb.normalizeDomainKey(item.oldWebsiteUrl);
+    if (bKey && seenDisplayBrands.has(bKey)) return false;
+    if (dKey && seenDisplayDomains.has(dKey)) return false;
+    if (bKey) seenDisplayBrands.add(bKey);
+    if (dKey) seenDisplayDomains.add(dKey);
+    return true;
+  });
 
   // 1. State / District / Area filter
   if (activeStateFilter && activeStateFilter !== 'ALL') {
@@ -2039,6 +2053,9 @@ function hydrateBusinessesFromSqlite() {
     ALL_CATALOG_MAP.set(lead.id, lead);
     if (REGION_LISTS[lead.region]) {
       REGION_LISTS[lead.region].push(lead);
+    }
+    if (lead.approvedOk || (lead.emailStatus && lead.emailStatus !== 'not_sent')) {
+      engineDb.lockEmailedBusiness(lead, lead.lastSentEmail || lead.ownerEmail || lead.email || '', false);
     }
     uniqueSeq++;
     // Automatically collect real logo & real photos for any already-developed sites (lightweight on startup)!
@@ -2897,6 +2914,8 @@ const server = http.createServer(async (req, res) => {
         businessesCoveredToday: allTracked.length,
         approvedAndEmailed: emailedLeads.length,
         emailsSent: emailedLeads.length,
+        autoSentToday: engineDb.getAutoSentCountToday(),
+        autoDailyCap: 50,
         clientsViewed: viewedLeads.length,
         clientsReplied: repliedLeads.length
       },
@@ -3267,12 +3286,29 @@ const server = http.createServer(async (req, res) => {
     if (typeof body.shortSubdomain === 'string' && body.shortSubdomain.trim()) {
       lead.shortSubdomain = body.shortSubdomain.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
     }
+    const isAutoMode = !!body.isAutoMode;
     const targetRecipientEmail =
       (typeof body.recipientEmail === 'string' && body.recipientEmail.trim())
         ? body.recipientEmail.trim()
         : (lead.ownerEmail || lead.email || '').trim();
     if (!targetRecipientEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetRecipientEmail)) {
       return sendJson(res, 400, { ok: false, error: 'Please enter a valid email address (e.g. name@domain.com).' });
+    }
+    if (isAutoMode) {
+      if (engineDb.getAutoSentCountToday() >= 50) {
+        return sendJson(res, 200, {
+          ok: false,
+          dailyCapReached: true,
+          error: 'Daily safe Automation cap (50 emails/day) completed to protect BillionMail sender reputation.'
+        });
+      }
+      if (engineDb.isBusinessAlreadyEmailed(lead, targetRecipientEmail)) {
+        return sendJson(res, 200, {
+          ok: false,
+          skippedDuplicate: true,
+          error: `Skipped duplicate: ${lead.businessName} (${targetRecipientEmail}) was already emailed.`
+        });
+      }
     }
     lead.lastSentEmail = targetRecipientEmail;
     lead.sentRecipients = Array.isArray(lead.sentRecipients) ? lead.sentRecipients : [];
@@ -3330,6 +3366,9 @@ const server = http.createServer(async (req, res) => {
     lead.emailSentAt = nowStr;
     lead.realSmtpDelivered = !!smtpResult.ok;
     lead.smtpSenderUsed = PRIMARY_COMPANY_EMAIL;
+    if (smtpResult.ok) {
+      engineDb.lockEmailedBusiness(lead, targetRecipientEmail, isAutoMode);
+    }
     engineDb.upsertBusiness(lead);
     engineDb.logTrackingEvent(lead.id, 'email_sent', {
       to: targetRecipientEmail,

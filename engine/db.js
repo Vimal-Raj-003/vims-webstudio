@@ -37,6 +37,15 @@ db.exec(`
     meta_json TEXT,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE TABLE IF NOT EXISTS sent_business_locks (
+    lock_key TEXT PRIMARY KEY,
+    lead_id TEXT NOT NULL,
+    recipient_email TEXT NOT NULL,
+    is_auto INTEGER DEFAULT 0,
+    sent_day TEXT DEFAULT (date('now', 'localtime')),
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
 `);
 
 function normalizeBrandKey(name) {
@@ -79,10 +88,60 @@ function buildFingerprints(lead) {
   if (ph) {
     fps.push(`phone:${ph}`);
   }
+  const em = String(lead.ownerEmail || lead.email || '').trim().toLowerCase();
+  if (em && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em) && !/^(info|contact)@site\d+\.com$/i.test(em)) {
+    fps.push(`email:${em}`);
+  }
   if (lead.placeId) {
     fps.push(`place:${lead.placeId}`);
   }
   return fps;
+}
+
+function buildSendLockKeys(lead = {}, recipientEmail = '') {
+  const keys = [];
+  if (lead.id) keys.push(`id:${lead.id}`);
+  for (const fp of buildFingerprints(lead)) {
+    keys.push(fp);
+  }
+  const cleanRecip = String(recipientEmail || lead.ownerEmail || lead.email || '').trim().toLowerCase();
+  if (cleanRecip && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanRecip)) {
+    keys.push(`recip:${cleanRecip}`);
+  }
+  return Array.from(new Set(keys));
+}
+
+function isBusinessAlreadyEmailed(lead = {}, recipientEmail = '') {
+  if (!lead) return false;
+  if (lead.approvedOk || (lead.emailStatus && lead.emailStatus !== 'not_sent')) return true;
+  const keys = buildSendLockKeys(lead, recipientEmail);
+  const stmt = db.prepare('SELECT 1 FROM sent_business_locks WHERE lock_key = ? LIMIT 1');
+  for (const k of keys) {
+    if (stmt.get(k)) return true;
+  }
+  return false;
+}
+
+function lockEmailedBusiness(lead = {}, recipientEmail = '', isAuto = false) {
+  if (!lead || !lead.id) return;
+  const cleanRecip = String(recipientEmail || lead.ownerEmail || lead.email || '').trim().toLowerCase();
+  const keys = buildSendLockKeys(lead, cleanRecip);
+  const stmt = db.prepare(`
+    INSERT OR IGNORE INTO sent_business_locks (lock_key, lead_id, recipient_email, is_auto, sent_day)
+    VALUES (?, ?, ?, ?, date('now', 'localtime'))
+  `);
+  for (const k of keys) {
+    stmt.run(k, lead.id, cleanRecip, isAuto ? 1 : 0);
+  }
+}
+
+function getAutoSentCountToday() {
+  const row = db.prepare(`
+    SELECT COUNT(DISTINCT lead_id) AS cnt
+    FROM sent_business_locks
+    WHERE sent_day = date('now', 'localtime') AND is_auto = 1
+  `).get();
+  return row ? (Number(row.cnt) || 0) : 0;
 }
 
 function hasAnyFingerprint(lead) {
@@ -188,6 +247,7 @@ function resetDevelopedAndEmails() {
     } catch (e) {}
   }
   db.exec('DELETE FROM tracking_events');
+  db.exec('DELETE FROM sent_business_locks');
 }
 
 function logTrackingEvent(leadId, eventType, meta = {}) {
@@ -285,6 +345,9 @@ module.exports = {
   buildFingerprints,
   hasAnyFingerprint,
   registerFingerprints,
+  isBusinessAlreadyEmailed,
+  lockEmailedBusiness,
+  getAutoSentCountToday,
   getSetting,
   setSetting,
   getAllSettings,

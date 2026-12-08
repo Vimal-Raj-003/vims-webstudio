@@ -555,6 +555,24 @@ function setDirectRegion(reg) {
 
 let autoSessionBuiltCount = 0;
 const AUTO_DAILY_SAFE_CAP = 50;
+const autoSkippedIds = new Set();
+
+function isValidAutoOwnerEmail(em = '') {
+  const s = String(em || '').trim();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+}
+
+function pickNextEligibleAutoLead(list = []) {
+  const eligible = (list || []).filter(l =>
+    l &&
+    !l.websiteDeveloped &&
+    !l.approvedOk &&
+    (!l.emailStatus || l.emailStatus === 'not_sent') &&
+    !autoSkippedIds.has(l.id) &&
+    (isValidAutoOwnerEmail(l.ownerEmail || l.email) || (l.hasWebsite && /^https?:\/\//i.test(l.oldWebsiteUrl || '')))
+  );
+  return eligible.find(l => !l.hasWebsite) || eligible[0] || null;
+}
 
 function toggleAutoModeSwitch() {
   const nextMode = workflowMode === 'auto' ? 'human' : 'auto';
@@ -595,9 +613,12 @@ async function setWorkflowMode(mode) {
 async function runNextAutoBusiness() {
   if (workflowMode !== 'auto') return;
 
-  if (autoSessionBuiltCount >= AUTO_DAILY_SAFE_CAP) {
+  const serverAutoToday = (appState && appState.counts && Number(appState.counts.autoSentToday)) || 0;
+  const dailyCap = (appState && appState.counts && Number(appState.counts.autoDailyCap)) || AUTO_DAILY_SAFE_CAP;
+
+  if (serverAutoToday >= dailyCap || autoSessionBuiltCount >= dailyCap) {
     setWorkflowMode('human');
-    showToast(`✓ Daily Auto batch of ${AUTO_DAILY_SAFE_CAP} websites completed!`);
+    showToast(`✓ Daily Auto safe cap of ${dailyCap} unique websites & emails completed!`);
     return;
   }
 
@@ -605,25 +626,30 @@ async function runNextAutoBusiness() {
     await analyzeRegionRadar(selectedRadarRegion || 'TN');
   }
 
-  const leads = (appState && appState.leads) || [];
-  // Prioritize No-Website first, then Old-Website that has not been developed yet!
-  let nextLead =
-    leads.find(l => !l.websiteDeveloped && !l.hasWebsite) ||
-    leads.find(l => !l.websiteDeveloped);
+  let nextLead = pickNextEligibleAutoLead((appState && appState.leads) || []);
 
   if (!nextLead) {
     await loadMoreRadar();
-    const refreshed = (appState && appState.leads) || [];
-    nextLead =
-      refreshed.find(l => !l.websiteDeveloped && !l.hasWebsite) ||
-      refreshed.find(l => !l.websiteDeveloped);
+    nextLead = pickNextEligibleAutoLead((appState && appState.leads) || []);
+  }
+
+  if (!nextLead) {
+    try {
+      await fetch('/api/engine/discover-live', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ region: selectedRadarRegion || 'TN', query: '' })
+      });
+      await fetchState();
+      nextLead = pickNextEligibleAutoLead((appState && appState.leads) || []);
+    } catch (e) {}
   }
 
   if (nextLead) {
     await auditBusinessStep(nextLead.id, true);
   } else {
     setWorkflowMode('human');
-    showToast('✓ All businesses in the current filter have websites built!');
+    showToast('✓ All available unique businesses in this filter have been built & emailed (0 repeats)!');
   }
 }
 
@@ -1103,11 +1129,12 @@ function stepPipelineForward(leadId, stepIdx) {
     setTimerStatus('READY');
     renderSidebarPulse();
     if (workflowMode === 'auto') {
-      autoSessionBuiltCount++;
-      // Automatically send via BillionMail (vimal@vimsenterprise.com), which then advances to runNextAutoBusiness()!
+      // Strictly send ONLY to this specific business owner's email (never read manual typed input box & never repeat!)
       setTimeout(() => {
         if (workflowMode === 'auto') {
-          approveAndSendActiveEmail();
+          const autoLead = findLeadAny(leadId) || getActiveLead();
+          const autoOwnerEm = ((autoLead && (autoLead.ownerEmail || autoLead.email)) || '').trim();
+          approveAndSendActiveEmail(autoOwnerEm, true);
         }
       }, 900);
     }
@@ -1172,7 +1199,7 @@ function setInspectorTab(tabName) {
   renderInspectorContent();
 }
 
-async function approveAndSendActiveEmail(explicitEmail = '') {
+async function approveAndSendActiveEmail(explicitEmail = '', isAutoSend = false) {
   if (!activeLeadId) return;
   const lead = getActiveLead();
   if (!lead) return;
@@ -1184,14 +1211,22 @@ async function approveAndSendActiveEmail(explicitEmail = '') {
   const subEl = document.getElementById('insp-subdomain-input');
 
   const ownerEm = (lead.ownerEmail || lead.email || '').trim();
-  const recipientEmail = (
-    explicitEmail.trim() ||
-    (quickToEl && quickToEl.value.trim()) ||
-    (toEl && toEl.value.trim()) ||
-    ownerEm
-  );
+  const recipientEmail = isAutoSend
+    ? (explicitEmail.trim() || ownerEm)
+    : (
+        explicitEmail.trim() ||
+        (quickToEl && quickToEl.value.trim()) ||
+        (toEl && toEl.value.trim()) ||
+        ownerEm
+      );
 
   if (!recipientEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail)) {
+    if (isAutoSend && workflowMode === 'auto') {
+      autoSkippedIds.add(lead.id);
+      showToast(`Skipped ${lead.businessName} (no valid owner email found) — moving to next business...`);
+      setTimeout(() => runNextAutoBusiness(), 900);
+      return;
+    }
     showToast('Please enter a valid email address (e.g. name@gmail.com).');
     if (quickToEl) quickToEl.focus();
     return;
@@ -1211,14 +1246,26 @@ async function approveAndSendActiveEmail(explicitEmail = '') {
         recipientEmail,
         customEmailSubject,
         customEmailBody,
-        shortSubdomain
+        shortSubdomain,
+        isAutoMode: !!isAutoSend
       })
     });
     const data = await res.json();
-    if (data.ok) {
+    if (data.dailyCapReached) {
+      setWorkflowMode('human');
+      showToast(data.error || '✓ Daily Automation cap (50 emails/day) completed!');
+      return;
+    }
+    if (data.skippedDuplicate) {
+      autoSkippedIds.add(lead.id);
+      showToast(data.error || 'Skipped duplicate business.');
+    } else if (data.ok) {
+      if (isAutoSend) autoSessionBuiltCount++;
+      autoSkippedIds.add(lead.id);
       showToast(data.notification);
       await fetchState();
     } else if (data.error) {
+      if (isAutoSend) autoSkippedIds.add(lead.id);
       showToast(data.error);
     }
     if (workflowMode === 'auto') {
@@ -1226,6 +1273,7 @@ async function approveAndSendActiveEmail(explicitEmail = '') {
     }
   } catch (err) {
     console.error(err);
+    if (isAutoSend) autoSkippedIds.add(lead.id);
     if (workflowMode === 'auto') {
       setTimeout(() => runNextAutoBusiness(), 2000);
     }
