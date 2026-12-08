@@ -281,11 +281,11 @@ function analyzeBackendRecipe(lead = {}) {
   // 2. Detect Commerce / Online Ordering Capability (BS-05)
   // Includes retail verticals PLUS hybrid cases like "Hospital + Online Pharmacy/Medicines" or "Restaurant + Online Takeaway"!
   const retailVerticals = new Set([
-    'grocery', 'boutique', 'indian_sweets_mithai', 'bakery', 'jewellery', 'florist', 'deli_sub_cafe', 'restaurant',
+    'grocery', 'silk_sarees_handloom', 'boutique', 'indian_sweets_mithai', 'bakery', 'jewellery', 'florist', 'deli_sub_cafe', 'restaurant',
     'perfume_cosmetics', 'electronics_appliances', 'furniture_decor', 'seafood_agro_food'
   ]);
   const mentionsEcommerceOrPharmacy =
-    /pharmacy|medicine|medicines|medical\s*store|chemist|drug\s*store|order\s*online|e-?commerce|buy\s*online|cart\b|shopping|supermarket|grocery|maligai|payaru|saree|churidar|boutique|bakery|cake|sweet|mithai|mysurpa|halwa|laddu|savories|perfume|oud\b|appliance|seafood|furniture|optical\s*store|pet\s*supplies/.test(fullText);
+    /pharmacy|medicine|medicines|medical\s*store|chemist|drug\s*store|order\s*online|e-?commerce|buy\s*online|cart\b|shopping|supermarket|grocery|maligai|payaru|saree|pattu|kanchipuram|handloom|silks|churidar|boutique|bakery|cake|sweet|mithai|mysurpa|halwa|laddu|savories|perfume|oud\b|appliance|seafood|furniture|optical\s*store|pet\s*supplies/.test(fullText);
 
   let hasCommerceCart = !isSimpleInfoOffice && (retailVerticals.has(vertical) || mentionsEcommerceOrPharmacy);
 

@@ -106,6 +106,10 @@ const VERTICAL_FRONTEND_RECIPES = {
     fontBody: "'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
     bg: '#faf8f4', surface: '#ffffff', dark: '#0f172a', primary: '#1e3a8a', accent: '#b45309', text: '#0f172a', muted: '#475569',
     navServiceWord: 'Rooms & Dining', schemaType: 'Hotel',
+    heroFallbackUrls: [
+      'https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=1200&q=82',
+      'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=82'
+    ],
     selectedSkills: ['Tailwind CSS (v3/v4)', 'HTML5 + CSS3 + ES6+ Vanilla JS', 'ui-ux-pro-max Hospitality Palette', 'Glassmorphism Sticky Header', 'Shadcn UI Suite Cards', 'Origin UI Availability Bar', 'Lenis Smooth Scroll', 'GSAP & ScrollTrigger', 'Swiper.js + GLightbox HD Zoom'],
     itemSpecs: [
       { title: 'Executive & Deluxe AC Rooms', tag: 'Signature', query: 'luxury hotel bedroom interior', fallbackUrl: 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=960&q=80' },
@@ -138,6 +142,34 @@ const VERTICAL_FRONTEND_RECIPES = {
       { title: 'Stage, Reception & Car Floral Decor', tag: 'Custom', query: 'wedding stage floral decoration', fallbackUrl: 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=960&q=80' },
       { title: 'Birthday & Anniversary Hampers', tag: 'Popular', query: 'pastel bouquet flowers gift basket', fallbackUrl: 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=960&q=80' },
       { title: 'Daily Fresh Loose Blooms & Floral Baskets', tag: 'Custom', query: 'fresh flowers basket florist market', fallbackUrl: 'https://images.unsplash.com/photo-1468327768560-75b778cbb551?auto=format&fit=crop&w=960&q=80' }
+    ]
+  },
+
+  silk_sarees_handloom: {
+    vertical: 'silk_sarees_handloom',
+    contentFamily: 'silk_sarees_handloom',
+    verticalLabel: 'Pure Kanchipuram Silk Sarees, Bridal Pattu & Heritage Handlooms',
+    layoutStyle: 'editorial-luxury',
+    cardVariant: 'spotlight-lookbook',
+    motionProfile: 'cinematic-lenis-gsap',
+    enableLenis: true, enableGsapReveal: true, enableSpotlight: true, enableMarquee: true, enablePackPills: false, enableLiveSearch: true, enable3dCanvas: false,
+    fontHead: "'Cormorant Garamond', 'Playfair Display', Georgia, serif",
+    fontBody: "'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
+    bg: '#fdfaf4', surface: '#ffffff', dark: '#240811', primary: '#881337', accent: '#b45309', text: '#1c1114', muted: '#5f494f',
+    navServiceWord: 'Silk Collections', schemaType: 'ClothingStore',
+    marqueeItems: ['100% Pure Mulberry Handloom Silk', 'Authentic Kanchipuram Korvai & Zari Weaves', 'Silk Mark Certified Purity', 'Bridal Muhurtham Trousseau Lounge', 'Live WhatsApp Video Saree Selection'],
+    heroFallbackUrls: [
+      'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=1200&q=82',
+      'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?auto=format&fit=crop&w=1200&q=82'
+    ],
+    selectedSkills: ['Tailwind CSS (v3/v4)', 'Cormorant Garamond Heritage Silk Typography', 'UI-45 Temple Maroon & Zari Gold Ivory Palette', 'Aceternity UI Zari-Spotlight Cards', 'Magic UI Handloom Heritage Marquee', 'Mantine Weave Search', 'GSAP ScrollTrigger', 'GLightbox Zari Macro Zoom'],
+    itemSpecs: [
+      { title: 'Bridal Kanchipuram Pure Zari Muhurtham Pattu', tag: 'Signature', query: 'kanchipuram silk saree indian bridal red gold', fallbackUrl: 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Traditional Korvai & Temple-Border Handloom Silks', tag: 'Signature', query: 'indian silk saree gold zari border traditional', fallbackUrl: 'https://images.unsplash.com/photo-1617627143750-d86bc21e42bb?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Lightweight Pastel Soft Silk & Festive Pattu', tag: 'Popular', query: 'pastel indian silk saree festive drape', fallbackUrl: 'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Grand Tissue Silk, Brocade & Reception Weaves', tag: 'Signature', query: 'indian bridal saree gold brocade luxury', fallbackUrl: 'https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Pure Handloom Silk-Cotton, Pavadai & Veshti Sets', tag: 'Popular', query: 'handloom textile weaving silk loom india', fallbackUrl: 'https://images.unsplash.com/photo-1606722590583-6951b5ea92ad?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Wedding Family Bulk Selection & Video Shopping', tag: 'Custom', query: 'indian ethnic silk showroom festival', fallbackUrl: 'https://images.unsplash.com/photo-1567401893414-76b7b1e5a7a5?auto=format&fit=crop&w=960&q=80' }
     ]
   },
 
@@ -200,6 +232,10 @@ const VERTICAL_FRONTEND_RECIPES = {
     fontBody: "'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
     bg: '#fffbf5', surface: '#ffffff', dark: '#270e10', primary: '#9f1239', accent: '#d97706', text: '#1c120e', muted: '#5f4940',
     navServiceWord: 'Sweets & Gifting', schemaType: 'Store',
+    heroFallbackUrls: [
+      'https://images.unsplash.com/photo-1605197584547-c93aa1cd8d0c?auto=format&fit=crop&w=1200&q=82',
+      'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=1200&q=82'
+    ],
     marqueeItems: ['Pure Cow Ghee Signature Mithai', 'Fresh Daily Batch Preparation', 'Traditional Mysurpa, Halwa & Laddus', 'Crisp Handcrafted Karas & Savories', 'Wedding, Corporate & Festive Gift Boxes'],
     selectedSkills: ['Tailwind CSS (v3/v4)', 'Playfair + Plus Jakarta Heritage Typography', 'UI-45 Saffron & Royal Maroon Ivory Palette', 'UI-46 Authentic Mithai & Zero Stock Lock', 'DaisyUI Weight Pills (250g / 500g / 1kg)', 'Magic UI Festive Mithai Marquee', 'Mantine Instant Sweet Search', 'Swiper.js + GLightbox'],
     itemSpecs: [
@@ -739,7 +775,8 @@ function matchVerticalFromText(txt = '') {
   if (/\b(perfume|perfumes|oud|attar|attars|fragrance|fragrances|bakhoor|cosmetic|cosmetics)\b/i.test(txt)) return 'perfume_cosmetics';
   if (/\b(grocery|groceries|supermarket|hypermarket|provision|departmental|maligai|kirana|pulses|payaru|payiru|dal|rice\s*mart|organic\s*mart|organic\s*store|minimart|baqala)\b|மளிகை/i.test(txt)) return 'grocery';
   if (/\b(seafood|sea\s*food|fish\s*market|meat\s*shop|butcher|poultry|cashew|kailis|ditters|al\s*adil|flour\s*mill|rice\s*mill|agro|cold\s*storage)\b/i.test(txt)) return 'seafood_agro_food';
-  if (/\b(boutique|churidar|salwar|kurti|saree|sarees|silk|silks|pattu|kanchipuram|readymade|readymades|apparel|fashion|menswear|lehenga|tailor|abaya|kaftan|garment|textile|textiles)\b|சுடிதார்|சேலை|பொட்டிக்/i.test(txt)) return 'boutique';
+  if (/\b(pattu|kanchipuram|kanjeevaram|handloom|korvai|silk\s*saree|silk\s*sarees|silks|wedding\s*silk|sarees?\s*emporium|pattu\s*center|pattu\s*centre|thari|zari\s*saree)\b|பட்டு|கைத்தறி|சில்க்ஸ்|சேலை/i.test(txt)) return 'silk_sarees_handloom';
+  if (/\b(boutique|churidar|salwar|kurti|saree|sarees|silk|readymade|readymades|apparel|fashion|menswear|lehenga|tailor|abaya|kaftan|garment|textile|textiles)\b|சுடிதார்|பொட்டிக்/i.test(txt)) return 'boutique';
   if (/\b(jewel|jewels|jeweller|jewellers|jewellery|jewelry|gold|diamond|diamonds|silver\s*palace|bullion|thangam|916|hallmark|gems)\b|நகை/i.test(txt)) return 'jewellery';
   if (/\b(dental|dentist|orthodont|orthodontics|optical|opticals|eyewear|spectacle|optometr|vision\s*center|eye\s*clinic|eye\s*care|hearing)\b/i.test(txt)) return 'dental_optical';
   if (/\b(vet|veterinary|veterinarian|pet\s*shop|pet\s*care|pet\s*grooming|kennel|dog\s*grooming|animal\s*clinic)\b/i.test(txt)) return 'pet_veterinary';
@@ -940,7 +977,7 @@ function rotateFrontendSkillsAndArchetype(recipe = {}, lead = {}) {
 
   // 5. Assign Distinct Visual Archetype, Brand-Harmonized Surface Mode (UI-45 Lock!), Hero Style & Catalog Layout!
   const culinarySet = new Set(['indian_sweets_mithai', 'deli_sub_cafe', 'restaurant', 'bakery', 'seafood_agro_food']);
-  const luxurySet = new Set(['jewellery', 'perfume_cosmetics', 'boutique', 'salon']);
+  const luxurySet = new Set(['silk_sarees_handloom', 'jewellery', 'perfume_cosmetics', 'boutique', 'salon']);
   const staysSpacesSet = new Set(['hospitality', 'travel_tourism', 'real_estate_interior', 'furniture_decor']);
   const clinicalTrustSet = new Set(['healthcare', 'dental_optical', 'pet_veterinary', 'education', 'legal_finance']);
   const storeSet = new Set(['grocery', 'electronics_appliances', 'florist']);
@@ -1388,8 +1425,24 @@ async function persistLocalSiteAssets(lead, repoDir) {
   }
 
   const itemSlotPhotos = [];
+  const heroSlotPhotos = [];
   // UI-46 Zero Stock-Pollution Lock: Only backfill curated vertical photos if the client's own site yielded < 4 authentic photos!
   if (localPhotos.length < 4) {
+    const heroUrls = Array.isArray(recipe.heroFallbackUrls) ? recipe.heroFallbackUrls : [];
+    await Promise.all(
+      heroUrls.slice(0, 2).map(async (hUrl, hIdx) => {
+        const heroFile = path.join(assetsDir, `hero-${hIdx + 1}.jpg`);
+        if (fs.existsSync(heroFile) && fs.statSync(heroFile).size >= 9500) {
+          heroSlotPhotos[hIdx] = { url: `/hosted/${lead.slug}/assets/hero-${hIdx + 1}.jpg`, alt: `${lead.businessName} Showcase`, source: 'hero-curated' };
+          return;
+        }
+        const dl = await proxyBusinessAsset(hUrl, 'https://unsplash.com/').catch(() => null);
+        if (dl && dl.buffer && dl.buffer.length >= 9500) {
+          fs.writeFileSync(heroFile, dl.buffer);
+          heroSlotPhotos[hIdx] = { url: `/hosted/${lead.slug}/assets/hero-${hIdx + 1}.jpg`, alt: `${lead.businessName} Showcase`, source: 'hero-curated' };
+        }
+      })
+    );
     const specs = recipe.itemSpecs || [];
     const preferDynamicSearchFirst = recipe.vertical === 'universal_custom';
     await Promise.all(
@@ -1442,6 +1495,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
   lead.localAssets = {
     logoUrl: localLogoUrl || audit.logoProxyUrl || '',
     photos: localPhotos,
+    heroSlotPhotos: heroSlotPhotos.filter(Boolean),
     itemSlotPhotos
   };
   return lead.localAssets;

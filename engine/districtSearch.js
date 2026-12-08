@@ -188,9 +188,9 @@ const FAMOUS_VERIFIED_DIRECTORY = [
     city: 'RS Puram, Coimbatore',
     rating: '4.4 ★ (18k+ reviews)', category: 'Famous Heritage Sweets & Gifting',
     yearsRunning: 'Since 1948 (78 yrs)', hasWebsite: true,
-    oldWebsiteUrl: 'https://www.srikrishnasweets.net',
+    oldWebsiteUrl: 'https://www.srikrishnasweets.com',
     websiteAgeAndFlaws: 'Legacy storefront design • Needs fast 2026 corporate & festive gifting UX',
-    email: 'sks@srikrishnasweets.net', phone: '+91 422 2545520', shortSubdomain: 'srikrishnasweets'
+    email: 'customercare@srikrishnasweets.com', phone: '+91 422 2572323', shortSubdomain: 'srikrishnasweets'
   },
   {
     region: 'TN', district: 'Coimbatore',

@@ -914,10 +914,10 @@ const REAL_VERIFIED_TN_COMPANIES = [
     hasWebsite: true,
     statusCategory: 'OLD_WEBSITE',
     statusBadge: 'Dated Storefront',
-    oldWebsiteUrl: 'https://www.srikrishnasweets.net',
+    oldWebsiteUrl: 'https://www.srikrishnasweets.com',
     websiteAgeAndFlaws: 'Legacy web layout • Needs 2026 fast mobile corporate & festive gifting UX',
-    email: 'sks@srikrishnasweets.net',
-    phone: '+91 422 2545520',
+    email: 'customercare@srikrishnasweets.com',
+    phone: '+91 422 2572323',
     shortSubdomain: 'srikrishnasweets'
   }
 ];
@@ -2346,10 +2346,15 @@ const server = http.createServer(async (req, res) => {
   // Option 1: POST /api/engine/settings — Persist API keys safely into SQLite
   if (req.method === 'POST' && pathname === '/api/engine/settings') {
     const body = await readJsonBody(req);
-    const allowed = ['googlePlacesKey', 'serperApiKey', 'geminiApiKey', 'openaiApiKey', 'claudeApiKey', 'vercelToken', 'billionMailApiKey'];
+    const allowed = ['googlePlacesKey', 'serperApiKey', 'geminiApiKey', 'openaiApiKey', 'claudeApiKey', 'vercelToken', 'billionMailApiKey', 'autoDailyCap'];
     for (const k of allowed) {
-      if (typeof body[k] === 'string') {
-        engineDb.setSetting(k, body[k].trim());
+      if (typeof body[k] === 'string' && body[k].trim()) {
+        if (k === 'autoDailyCap') {
+          const capNum = Math.max(10, Math.min(500, parseInt(body[k].trim(), 10) || 50));
+          engineDb.setSetting('autoDailyCap', String(capNum));
+        } else {
+          engineDb.setSetting(k, body[k].trim());
+        }
       }
     }
     return sendJson(res, 200, { ok: true, engine: getEngineStatusSummary() });
@@ -2915,7 +2920,7 @@ const server = http.createServer(async (req, res) => {
         approvedAndEmailed: emailedLeads.length,
         emailsSent: emailedLeads.length,
         autoSentToday: engineDb.getAutoSentCountToday(),
-        autoDailyCap: 50,
+        autoDailyCap: Math.max(10, Math.min(500, parseInt(engineDb.getSetting('autoDailyCap', '50'), 10) || 50)),
         clientsViewed: viewedLeads.length,
         clientsReplied: repliedLeads.length
       },
@@ -3295,11 +3300,12 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 400, { ok: false, error: 'Please enter a valid email address (e.g. name@domain.com).' });
     }
     if (isAutoMode) {
-      if (engineDb.getAutoSentCountToday() >= 50) {
+      const configuredDailyCap = Math.max(10, Math.min(500, parseInt(engineDb.getSetting('autoDailyCap', '50'), 10) || 50));
+      if (engineDb.getAutoSentCountToday() >= configuredDailyCap) {
         return sendJson(res, 200, {
           ok: false,
           dailyCapReached: true,
-          error: 'Daily safe Automation cap (50 emails/day) completed to protect BillionMail sender reputation.'
+          error: `Daily safe Automation cap (${configuredDailyCap} emails/day) completed to protect BillionMail sender reputation.`
         });
       }
       if (engineDb.isBusinessAlreadyEmailed(lead, targetRecipientEmail)) {

@@ -197,6 +197,7 @@ function pickBrandPalette(lead) {
   const withinVerticalAlternates = {
     hospitality: ['#1e3a8a', '#7c2d12', '#0f4c5c', '#5b21b6', '#065f46'],
     florist: ['#be185d', '#9d174d', '#a21caf', '#0f766e', '#b45309'],
+    silk_sarees_handloom: ['#881337', '#9f1239', '#7f1d1d', '#9a3412', '#6b21a8'],
     boutique: ['#881337', '#7f1d1d', '#6b21a8', '#9a3412', '#0f4c5c'],
     grocery: ['#15803d', '#047857', '#166534', '#0f766e', '#1d4ed8'],
     indian_sweets_mithai: ['#9f1239', '#b45309', '#9a3412', '#881337', '#7c2d12'],
@@ -322,6 +323,30 @@ function buildHumanBrandContent(lead, recipe, cityShort, loc) {
         ['Complete floral stage arches, mandapam backdrops, entrance torans, and wedding car decoration.', ['On-Site Florist Team', 'Custom Colour Palette', 'Fresh Morning Installation']],
         ['Curated celebration hampers pairing fresh flower bouquets with chocolates, dry fruits, or greeting notes.', ['Custom Ribbon & Message', 'Morning / Midnight Slot', 'Photo Shared Before Dispatch']],
         ['Daily fresh jasmine strings, marigold, lotus, and loose pooja flowers for homes and temples.', ['Early Morning Fresh Stock', 'Clean Sorted Petals', 'Regular Subscription Option']]
+      ]
+    },
+
+    silk_sarees_handloom: {
+      headline: `Authentic Handloom Kanchipuram Pattu, Bridal Korvai Silks & Zari Weaves in ${cityShort}`,
+      intro: `${biz} brings master-loom pure mulberry Kanchipuram silk sarees, bridal muhurtham pattu, temple-border korvai weaves, lightweight pastel soft silks, and family wedding collections in ${cityShort}.`,
+      pillars: [
+        { icon: SVG.award, title: '100% Pure Mulberry Silk', desc: 'Handwoven on traditional looms with tested pure zari and rich double-warp lustre.' },
+        { icon: SVG.shield, title: 'Authentic Korvai Craft', desc: `Heirloom contrast borders, temple motifs, and bridal weaves curated in ${cityShort}.` },
+        { icon: SVG.clock, title: 'Bridal Trousseau Lounge', desc: 'Dedicated seating and patient drape previews for brides and wedding families.' },
+        { icon: SVG.users, title: 'Live Video Saree Selection', desc: '1-on-1 WhatsApp HD video saree walkthroughs with insured doorstep delivery.' }
+      ],
+      process: [
+        { step: '01', title: 'Explore Weaves or Book Video Slot', desc: 'Browse bridal muhurtham pattu, korvai borders, or soft silks online or in-showroom.' },
+        { step: '02', title: 'Zari Purity & Drape Preview', desc: 'Inspect natural silk sheen, pallu intricacy, and matching unstitched blouse weave.' },
+        { step: '03', title: 'Heirloom Folding & Insured Dispatch', desc: 'Packed in breathable muslin & signature gift boxes for weddings and occasions.' }
+      ],
+      offeringsDesc: [
+        ['Grand handwoven bridal Kanchipuram muhurtham pattu sarees featuring rich pure zari pallus and heirloom motifs.', ['Pure Mulberry 3-Ply Silk', 'Rich Zari Pallu & Blouse', 'Bridal Muhurtham Edition']],
+        ['Classic interlocking Korvai and Rudraksham/Temple border silk sarees crafted by generational master weavers.', ['Authentic Hand-Interlocked Korvai', 'Vibrant Contrast Borders', 'Heirloom Longevity']],
+        ['Featherlight pastel and jewel-toned soft silk sarees offering effortless all-day drape for festivities.', ['Lightweight Fluid Drape', 'Contemporary Pastel & Deep Hues', 'Festive & Reception Ready']],
+        ['Opulent golden tissue silk, silver-zari brocade, and grand reception pattu sarees with radiant shimmer.', ['Luminous Tissue Zari Weave', 'Custom Tassel Finishing', 'VIP Bridal Collection']],
+        ['Traditional pure silk-cotton sarees, auspicious pattu pavadai sets, and wedding silk veshti-angavastram.', ['100% Handloom Breathable Weave', 'Auspicious Ceremony Sets', 'All Family Age Groups']],
+        ['Coordinated wedding family bulk saree selection and private WhatsApp video shopping across India & abroad.', ['Family Wedding Bulk Tariff', 'Live HD Drape Walkthrough', 'Insured Worldwide Courier']]
       ]
     },
 
@@ -615,10 +640,11 @@ function buildHumanBrandContent(lead, recipe, cityShort, loc) {
   };
 
   const familyKey = verticalCopy[recipe.vertical] ? recipe.vertical : (verticalCopy[recipe.contentFamily] ? recipe.contentFamily : '');
+  const cleanCatTitle = String(lead.category || recipe.verticalLabel || 'Specialists').replace(/\s*&\s*$/, '').trim();
   const chosen = familyKey ? verticalCopy[familyKey] : {
     ...verticalCopy.industrial,
-    headline: `Trusted ${lead.category || recipe.verticalLabel} in ${cityShort}`,
-    intro: `${biz} delivers ${String(lead.category || recipe.verticalLabel).toLowerCase()} across ${cityShort} (${legacy}), backed by genuine craftsmanship, clear upfront pricing, and attentive personal service.`
+    headline: `${cleanCatTitle} — Trusted Quality & Direct Service in ${cityShort}`,
+    intro: `${biz} delivers ${cleanCatTitle.toLowerCase()} across ${cityShort} (${legacy}), backed by genuine craftsmanship, clear upfront pricing, and attentive personal service.`
   };
   const hasDirectVerticalCopy = Boolean(familyKey);
   const builtOfferings = recipe.itemSpecs.map((spec, idx) => {
@@ -727,17 +753,40 @@ function isRealHighResLocalPhoto(ph, slug) {
 function cleanScrapedProductLabel(raw, bizName = '') {
   const s = String(raw || '')
     .replace(/[_-]+/g, ' ')
-    .replace(/\.(jpg|jpeg|png|webp|gif)$/i, '')
+    .replace(/\.(jpg|jpeg|png|webp|gif|avif)$/i, '')
     .replace(/\s+/g, ' ')
     .trim();
-  if (s.length < 4 || s.length > 52) return '';
-  if (/\d{4,}|[@+]|https?:|slider|banner|home|logo|icon|image|photo|img|untitled|placeholder|live rendered|gallery|about|contact/i.test(s)) {
+  if (s.length < 5 || s.length > 50) return '';
+  // Reject filename artifacts like "(1)", "[2]", dimensions "800x600", trailing single-letter SKU tags "Sweets A", "Krunch X", or generic words
+  if (/[()[\]]|\b\d+x\d+\b|\d{3,}|[@+]|https?:|\b[a-zA-Z]$/i.test(s) && /\([0-9]+\)|\s[A-Z0-9]$/i.test(s)) {
+    return '';
+  }
+  if (/\([0-9]+\)|\[[0-9]+\]|\d{3,}|[@+]|https?:|slider|banner|home|logo|icon|image|photo|img|pic|dsc|whatsapp|untitled|placeholder|live rendered|gallery|about|contact|aura glow/i.test(s)) {
     return '';
   }
   if (bizName && s.toLowerCase() === String(bizName).toLowerCase().trim()) return '';
   const words = s.split(' ');
-  if (words.length > 7) return '';
-  return s.replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
+  if (words.length < 2 || words.length > 7) return '';
+  // Smart title-case that preserves apostrophes cleanly ("Men’s" stays "Men’s", NEVER "Men’S")
+  return s.replace(/(^|[\s/-])([a-z])/g, (_, sep, ch) => sep + ch.toUpperCase());
+}
+
+function renderBespokeBrandCrestSvg(initials, primaryHex, accentHex, vertical = '') {
+  const isHeritage = ['silk_sarees_handloom', 'jewellery', 'indian_sweets_mithai', 'boutique', 'florist', 'perfume_cosmetics'].includes(vertical);
+  const isClinical = ['healthcare', 'dental_optical', 'pet_veterinary'].includes(vertical);
+  return `
+    <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 shadow-sm relative overflow-hidden" style="background:linear-gradient(135deg, ${primaryHex} 0%, color-mix(in srgb, ${primaryHex} 74%, #090d16) 100%);" aria-hidden="true">
+      <svg viewBox="0 0 48 48" class="w-10 h-10">
+        <rect x="3.5" y="3.5" width="41" height="41" rx="${isHeritage ? '12' : '10'}" fill="none" stroke="${accentHex}" stroke-opacity="0.65" stroke-width="1.2"/>
+        ${isHeritage
+          ? `<circle cx="24" cy="24" r="17.5" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="0.9" stroke-dasharray="2 2"/>`
+          : isClinical
+            ? `<path d="M24 7v4M24 37v4M7 24h4M37 24h4" stroke="#ffffff" stroke-opacity="0.32" stroke-width="1.4" stroke-linecap="round"/>`
+            : `<rect x="7" y="7" width="34" height="34" rx="8" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="0.9"/>`
+        }
+        <text x="24" y="25.5" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="Georgia, 'Playfair Display', serif" font-weight="700" font-size="15.5" letter-spacing="0.8">${esc(initials)}</text>
+      </svg>
+    </div>`;
 }
 
 function trimCrispCopy(txt, maxLen = 195) {
@@ -811,23 +860,31 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const rawPhotoList = (lead.localAssets?.photos && lead.localAssets.photos.length)
     ? lead.localAssets.photos
     : (Array.isArray(audit.realPhotos) ? audit.realPhotos.map((ph) => ({ url: ph.proxyUrl, alt: ph.alt || '' })) : []);
-  const itemSlotPhotos = Array.isArray(lead.localAssets?.itemSlotPhotos) ? lead.localAssets.itemSlotPhotos : [];
+  const itemSlotPhotos = Array.isArray(lead.localAssets?.itemSlotPhotos) ? lead.localAssets.itemSlotPhotos.filter(Boolean) : [];
+  const heroSlotPhotos = Array.isArray(lead.localAssets?.heroSlotPhotos) ? lead.localAssets.heroSlotPhotos.filter(Boolean) : [];
   const cleanScrapedPhotos = rawPhotoList.filter((ph) => isRealHighResLocalPhoto(ph, lead.slug || lead.id));
   const specFallbackPhotos = (recipe.itemSpecs || [])
     .filter((sp) => sp && sp.fallbackUrl)
     .map((sp) => ({ url: sp.fallbackUrl, alt: sp.title || '' }));
 
-  // UI-46 Zero Stock-Pollution Lock: When >= 4 real verified client photos exist, NEVER pollute Hero or Gallery with Unsplash stock photos!
+  // UI-46 + Senior Developer Anti-Repetition Rule:
+  // Partition Hero vs Offerings Cards vs Visual Gallery so the visitor does NOT see the exact same 3 photos repeated 3 times!
   const hasAuthenticClientPhotoSet = cleanScrapedPhotos.length >= 4;
-  const heroCleanSource = hasAuthenticClientPhotoSet
-    ? cleanScrapedPhotos
-    : (cleanScrapedPhotos.length >= 2
-      ? cleanScrapedPhotos
-      : (itemSlotPhotos.length >= 3 ? itemSlotPhotos : specFallbackPhotos));
-  const photoList = (hasAuthenticClientPhotoSet
-    ? [...cleanScrapedPhotos]
-    : [...heroCleanSource, ...cleanScrapedPhotos, ...(itemSlotPhotos.length ? itemSlotPhotos : specFallbackPhotos)]
-  ).filter((x, idx, arr) => x && x.url && arr.findIndex(y => y.url === x.url) === idx);
+  const heroDedicatedPool = hasAuthenticClientPhotoSet
+    ? cleanScrapedPhotos.slice(0, Math.min(4, cleanScrapedPhotos.length))
+    : (heroSlotPhotos.length
+      ? heroSlotPhotos
+      : (cleanScrapedPhotos.length >= 2 ? cleanScrapedPhotos : (itemSlotPhotos.length >= 4 ? [itemSlotPhotos[4] || itemSlotPhotos[0], itemSlotPhotos[5] || itemSlotPhotos[1]].filter(Boolean) : specFallbackPhotos.slice(0, 2))));
+
+  const cardPhotoOffset = cleanScrapedPhotos.length >= 8 ? 2 : (cleanScrapedPhotos.length >= 6 ? 1 : 0);
+  const galleryRawList = hasAuthenticClientPhotoSet
+    ? (cleanScrapedPhotos.length >= 7
+      ? [...cleanScrapedPhotos.slice(4), ...cleanScrapedPhotos.slice(0, 4)]
+      : [...cleanScrapedPhotos])
+    : [...heroSlotPhotos, ...(itemSlotPhotos.length ? itemSlotPhotos : specFallbackPhotos)];
+
+  const photoList = galleryRawList
+    .filter((x, idx, arr) => x && x.url && arr.findIndex(y => y.url === x.url) === idx);
 
   const extractedParas = Array.isArray(audit.aboutParagraphs)
     ? audit.aboutParagraphs.filter((x) => x && x.length >= 55 && x.length <= 380 && !/cookie|copyright|all rights|javascript|fill the form|make a booking|room enquiry|2343151/i.test(x))
@@ -856,7 +913,10 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const offerings = [];
   for (let i = 0; i < 6; i++) {
     const tpl = content.offerings[i % content.offerings.length];
-    const photoLabel = cleanScrapedProductLabel(cleanScrapedPhotos[i]?.alt, lead.businessName);
+    const scrapedPhotoForCard = hasAuthenticClientPhotoSet
+      ? cleanScrapedPhotos[(i + cardPhotoOffset) % cleanScrapedPhotos.length]
+      : cleanScrapedPhotos[i];
+    const photoLabel = cleanScrapedProductLabel(scrapedPhotoForCard?.alt, lead.businessName);
     const cardFromSite = scrapedCards[i];
     const candidateTitle = cardFromSite?.title || photoLabel || tpl.title;
     const title = offerings.some((o) => o.title.toLowerCase() === candidateTitle.toLowerCase())
@@ -865,10 +925,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     if (offerings.some((o) => o.title.toLowerCase() === title.toLowerCase())) continue;
 
     let matchedPhoto = '';
-    if (cleanScrapedPhotos[i]?.url) {
-      matchedPhoto = cleanScrapedPhotos[i].url;
-    } else if (hasAuthenticClientPhotoSet) {
-      matchedPhoto = cleanScrapedPhotos[i % cleanScrapedPhotos.length]?.url || '';
+    if (scrapedPhotoForCard?.url) {
+      matchedPhoto = scrapedPhotoForCard.url;
     } else if (itemSlotPhotos[i]?.url) {
       matchedPhoto = itemSlotPhotos[i].url;
     } else if (recipe.itemSpecs && recipe.itemSpecs[i]?.fallbackUrl) {
@@ -926,7 +984,10 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const todayIso = new Date().toISOString().split('T')[0];
   const isTN = String(lead.region || 'TN').toUpperCase() === 'TN';
 
-  const heroPhotos = photoList.slice(0, 6);
+  const displayRating = (!lead.rating || /direct verified entry/i.test(lead.rating))
+    ? '4.7 ★ Verified Brand'
+    : String(lead.rating).trim();
+  const heroPhotos = (heroDedicatedPool.length ? heroDedicatedPool : photoList).slice(0, 5);
   const firstHeroImg = heroPhotos[0]?.url || offerings[0]?.photo || '';
   const canonicalUrl = lead.deployedLiveUrl || `https://${lead.shortSubdomain || lead.slug}.vimsenterprise.com`;
   const fullStreetAddress = String(lead.fullAddress || audit.extractedAddress || lead.city || cityShort).trim();
@@ -995,15 +1056,15 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           </div>
           <!-- Floating Top-Left Glass Rating Pill -->
           <div class="no-print absolute top-4 left-4 z-10 px-3.5 py-1.5 rounded-full bg-slate-950/75 backdrop-blur-md border border-white/20 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-lg pointer-events-none">
-            <span class="text-amber-400">★</span> <span>${esc(lead.rating || '4.6 ★ Verified')}</span>
+            <span class="text-amber-400">★</span> <span>${esc(displayRating.replace(/^★\s*/, ''))}</span>
           </div>
           <!-- Floating Bottom Glass Concierge Bar -->
-          <div class="no-print absolute bottom-4 left-4 right-4 z-10 px-4 py-3 rounded-2xl bg-white/92 backdrop-blur-md border border-white/60 shadow-xl flex items-center justify-between gap-3 pointer-events-none">
+          <div class="no-print absolute bottom-4 left-4 right-4 z-10 px-4 py-3 rounded-2xl bg-white/94 backdrop-blur-md border border-white/70 shadow-xl flex items-center justify-between gap-3 pointer-events-none">
             <div class="min-w-0">
               <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-emerald-700 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> ${esc(loc.hoursLabel)}</div>
               <div class="text-xs font-extrabold text-slate-900 truncate">${esc(lead.businessName)} • ${esc(cityShort)}</div>
             </div>
-            <span class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold text-white shrink-0" style="background:var(--primary);">Official 2026</span>
+            <span class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold text-white shrink-0" style="background:var(--primary);">Direct Desk</span>
           </div>
         </div>
       </div>`;
@@ -1034,10 +1095,10 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         </div>
       </section>`;
   } else if (p.layoutStyle === 'bento') {
-    // Boutique Lookbook / Heritage Store / Tech Studio Matched-Height Bento Grid Hero (UI-47 Zero Bottom Hole!)
-    const bImg1 = offerings[0]?.photo || firstHeroImg;
-    const bImg2 = offerings[1]?.photo || heroPhotos[1]?.url || firstHeroImg;
-    const bImg3 = offerings[2]?.photo || heroPhotos[2]?.url || firstHeroImg;
+    // Boutique Lookbook / Heritage Store / Tech Studio Matched-Height Bento Grid Hero (UI-47 Zero Bottom Hole & Distinct Hero vs Card Images!)
+    const bImg1 = heroPhotos[0]?.url || offerings[0]?.photo || firstHeroImg;
+    const bImg2 = heroPhotos[1]?.url || offerings[4]?.photo || offerings[1]?.photo || firstHeroImg;
+    const bImg3 = heroPhotos[2]?.url || offerings[5]?.photo || offerings[2]?.photo || firstHeroImg;
     heroSectionHtml = `
       <section class="relative overflow-hidden py-10 md:py-14 px-5 sm:px-8 ${recipe.enable3dCanvas ? 'text-white' : ''}" style="${recipe.enable3dCanvas ? `background:radial-gradient(circle at 20% 20%, rgba(67,56,202,0.35), transparent 48%), linear-gradient(135deg, ${p.dark} 0%, #111827 100%);` : ''}">
         ${recipe.enable3dCanvas ? `<canvas id="hero-3d-canvas" class="absolute inset-0 w-full h-full pointer-events-none opacity-65"></canvas>` : ''}
@@ -1107,7 +1168,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     heroSectionHtml = `
       <section class="max-w-7xl mx-auto px-5 sm:px-8 pt-10 md:pt-12 pb-11 text-center">
         <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-[0.2em] mb-4 border" style="border-color:color-mix(in srgb, var(--primary) 35%, transparent); color:var(--primary); background:color-mix(in srgb, var(--primary) 9%, var(--surface));">
-          <span>★ ${esc(lead.rating || '4.6 ★')} • ${esc(lead.yearsRunning || 'Heritage')} • ${esc(cityShort)}</span>
+          <span>★ ${esc(displayRating.replace(/^★\s*/, ''))} • ${esc(lead.yearsRunning || 'Heritage')} • ${esc(cityShort)}</span>
         </div>
         <h1 class="max-w-4xl mx-auto text-2xl sm:text-4xl md:text-[2.85rem] font-bold leading-[1.13] tracking-tight mb-4" style="font-family:var(--font-head); color:var(--text);">${esc(content.headline)}</h1>
         <p class="max-w-2xl mx-auto text-sm sm:text-base leading-relaxed mb-7" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
@@ -1402,8 +1463,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       <a href="#home" onclick="switchSitePage('home');return false;" class="flex items-center gap-3 min-w-0 no-underline">
         ${
           logoUrl
-            ? `<div class="px-2.5 py-1 rounded-xl bg-white border border-slate-200/75 shadow-2xs shrink-0"><img src="${esc(logoUrl)}" class="official-logo" alt="${esc(lead.businessName)}" onerror="this.parentElement.style.display='none';this.parentElement.nextElementSibling.style.display='flex';" /></div><div class="hidden w-10 h-10 rounded-xl items-center justify-center font-extrabold text-white text-xs shrink-0 shadow-sm" style="background:var(--primary);">${esc(initials)}</div>`
-            : `<div class="w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-white text-xs shrink-0 shadow-sm" style="background:var(--primary);">${esc(initials)}</div>`
+            ? `<div class="px-2.5 py-1 rounded-xl bg-white border border-slate-200/75 shadow-2xs shrink-0"><img src="${esc(logoUrl)}" class="official-logo" alt="${esc(lead.businessName)}" onerror="this.parentElement.style.display='none';this.parentElement.nextElementSibling.style.display='flex';" /></div><div class="hidden shrink-0">${renderBespokeBrandCrestSvg(initials, p.primary, p.accent, recipe.vertical)}</div>`
+            : renderBespokeBrandCrestSvg(initials, p.primary, p.accent, recipe.vertical)
         }
         <div class="min-w-0">
           <div class="font-extrabold text-sm sm:text-base text-slate-900 truncate max-w-[165px] sm:max-w-[235px]" title="${esc(lead.businessName)}">${esc(lead.businessName)}</div>
@@ -1855,7 +1916,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         <div class="inline-flex flex-wrap items-center gap-3 p-4 rounded-2xl bg-white border border-slate-200/80 text-xs font-bold text-slate-700">
           <span style="color:var(--primary);">✓ ${esc(lead.yearsRunning || 'Established')}</span>
           <span>•</span>
-          <span>${esc(lead.rating || '4.6 ★ Verified')}</span>
+          <span>${esc(displayRating)}</span>
           <span>•</span>
           <span>${esc(loc.trustBadge)}</span>
         </div>
@@ -2015,7 +2076,15 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       <div>
         <div class="text-white font-extrabold text-base mb-2">${esc(lead.businessName)}</div>
         <p class="text-white/65 leading-relaxed mb-3">${esc(lead.category)} — ${esc(fullStreetAddress)}.</p>
-        <div class="text-emerald-300 font-semibold">${esc(loc.hoursLabel)}</div>
+        <div class="text-emerald-300 font-semibold mb-2.5">${esc(loc.hoursLabel)}</div>
+        ${(lead.instagramUrl || lead.facebookUrl || (lead.youtubeUrl && !/results\?search_query/i.test(lead.youtubeUrl)) || (lead.linkedinUrl && !/search\/results/i.test(lead.linkedinUrl))) ? `
+          <div class="no-print flex flex-wrap gap-2 pt-1 text-[11px] font-semibold">
+            ${lead.instagramUrl ? `<a href="${esc(lead.instagramUrl)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-white">Instagram ↗</a>` : ''}
+            ${lead.facebookUrl ? `<a href="${esc(lead.facebookUrl)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-white">Facebook ↗</a>` : ''}
+            ${(lead.youtubeUrl && !/results\?search_query/i.test(lead.youtubeUrl)) ? `<a href="${esc(lead.youtubeUrl)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-white">YouTube ↗</a>` : ''}
+            ${(lead.linkedinUrl && !/search\/results/i.test(lead.linkedinUrl)) ? `<a href="${esc(lead.linkedinUrl)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-white">LinkedIn ↗</a>` : ''}
+          </div>
+        ` : ''}
       </div>
       <div>
         <div class="text-white font-bold uppercase tracking-wider text-[11px] mb-3">Navigation &amp; Policies</div>

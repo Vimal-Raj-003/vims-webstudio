@@ -471,7 +471,10 @@ async function collectFullBrandData(lead, { hostingerIp, baseDomain, useHeadless
   }
 
   let verifiedLogoRawUrl = '';
-  for (const candUrl of logoCandidates.slice(0, 5)) {
+  const bizLowerCheck = String(lead.businessName || '').toLowerCase();
+  for (const candUrl of logoCandidates.slice(0, 6)) {
+    // Reject mismatched cross-brand logos (e.g., "Pickle Logo.png" on a Sweets business)
+    if (/pickle/i.test(decodeURIComponent(candUrl)) && !/pickle/i.test(bizLowerCheck)) continue;
     const asset = await proxyBusinessAsset(candUrl, baseUrl);
     if (asset && asset.buffer.length >= 250) {
       verifiedLogoRawUrl = candUrl;
@@ -543,6 +546,12 @@ async function collectFullBrandData(lead, { hostingerIp, baseDomain, useHeadless
     combinedHtml.match(/<meta[^>]*name=["']description["'][^>]*content=["']([^"']+)["']/i) ||
     combinedHtml.match(/<meta[^>]*content=["']([^"']+)["'][^>]*name=["']description["']/i);
 
+  const ogSiteM = combinedHtml.match(/<meta[^>]*property=["']og:site_name["'][^>]*content=["']([^"']{3,60})["']/i);
+  const ogSiteName = ogSiteM ? cleanText(ogSiteM[1]) : '';
+  if (ogSiteName && lead.businessName && !/\s/.test(lead.businessName.trim()) && ogSiteName.toLowerCase().includes(lead.businessName.trim().toLowerCase())) {
+    lead.businessName = ogSiteName;
+  }
+
   const pageTitle = headlessData?.title || (titleMatch ? cleanText(titleMatch[1]).slice(0, 100) : lead.businessName);
   const metaDescription = metaDescMatch
     ? cleanText(metaDescMatch[1]).slice(0, 260)
@@ -574,16 +583,39 @@ async function collectFullBrandData(lead, { hostingerIp, baseDomain, useHeadless
     lead.ownerEmail = lead.email;
   }
 
-  // UI-46: Extract Full Official Street Address + PIN/ZIP and Direct tel: Phone from the client's real website!
+  // UI-46: Extract Full Official Street Address + PIN/ZIP, City Locality, Social Links & Real Phone from the client's real website!
   const extractedAddress = extractFullAddressFromHtml(combinedHtml);
   if (extractedAddress) {
     lead.fullAddress = extractedAddress;
+    if (/^(united\s*states|tamil\s*nadu,\s*india|australia|dubai,\s*uae)$/i.test(String(lead.city || '').trim())) {
+      lead.city = extractedAddress;
+    }
+  } else if (/^(united\s*states|tamil\s*nadu,\s*india|australia)$/i.test(String(lead.city || '').trim())) {
+    const cityFromTitle = String(pageTitle + ' ' + metaDescription).match(/\b(Austin|Dallas|Houston|Chicago|Miami|Atlanta|Phoenix|Denver|Seattle|Boston|Chennai|Coimbatore|Madurai|Trichy|Tiruchirappalli|Salem|Kanchipuram|Tirunelveli|Erode|Tiruppur|Vellore|Thanjavur|Sydney|Melbourne|Brisbane|Perth|Dubai|Sharjah|Abu\s*Dhabi)\b/i);
+    if (cityFromTitle) {
+      const cName = cityFromTitle[1];
+      lead.city = lead.region === 'US' && /austin|dallas|houston/i.test(cName) ? `${cName}, TX` : cName;
+    }
   }
-  const telMatch = combinedHtml.match(/href\s*=\s*["']tel:([+\d\s()-]{8,22})["']/i);
-  const extractedPhone = telMatch ? cleanText(telMatch[1]) : '';
-  if (extractedPhone && (!lead.phone || /0000/.test(lead.phone))) {
+
+  const telMatch = combinedHtml.match(/href\s*=\s*["']tel:([+\d\s().-]{8,22})["']/i);
+  let extractedPhone = telMatch ? cleanText(telMatch[1]) : '';
+  if (!extractedPhone) {
+    const plainTextForPhone = cleanText(combinedHtml);
+    const bodyPhoneM = lead.region === 'US'
+      ? plainTextForPhone.match(/(?:\+1[\s.-]?)?\([2-9]\d{2}\)[\s.-]?\d{3}[\s.-]\d{4}|\b[2-9]\d{2}-\d{3}-\d{4}\b/)
+      : plainTextForPhone.match(/(?:\+91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}|\b0\d{2,4}[\s-]?\d{6,8}\b|\+971[\s-]?\d[\s-]?\d{3}[\s-]?\d{4}|\+61[\s-]?\d[\s-]?\d{4}[\s-]?\d{4}/);
+    if (bodyPhoneM) extractedPhone = bodyPhoneM[0].trim();
+  }
+  const isFakeDefaultPhone = /555-0100|98400\s*00000|300\s*0000|9000\s*0000|0000/.test(String(lead.phone || ''));
+  if (extractedPhone && (!lead.phone || isFakeDefaultPhone)) {
     lead.phone = extractedPhone;
   }
+
+  const igMatch = combinedHtml.match(/https?:\/\/(?:www\.)?instagram\.com\/[A-Za-z0-9_.-]{3,40}\/?/i);
+  const fbMatch = combinedHtml.match(/https?:\/\/(?:www\.)?facebook\.com\/(?!sharer|share|dialog)[A-Za-z0-9_.-]{3,50}\/?/i);
+  if (igMatch && igMatch[0]) lead.instagramUrl = igMatch[0];
+  if (fbMatch && fbMatch[0]) lead.facebookUrl = fbMatch[0];
 
   const ytMatch = combinedHtml.match(/https?:\/\/(?:www\.)?(?:youtube\.com\/(?:@|channel\/|c\/|user\/)[^\s"'<>]+|youtu\.be\/[^\s"'<>]+)/i);
   const liMatch = combinedHtml.match(/https?:\/\/(?:www\.)?linkedin\.com\/(?:company|in)\/[^\s"'<>]+/i);

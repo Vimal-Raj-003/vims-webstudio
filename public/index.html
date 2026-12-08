@@ -1295,6 +1295,15 @@
           <input type="password" id="cfg-billionmail-key" class="field-input" placeholder="Paste BillionMail Send API Key..." />
         </div>
         <div class="field-block" style="grid-column:1 / -1;">
+          <label class="mini-label">DAILY AUTO MODE LIMIT (WEBSITES BUILT &amp; EMAILED PER DAY)</label>
+          <select id="cfg-auto-daily-cap" class="field-input">
+            <option value="50">50 Websites &amp; Emails / Day (Recommended Safe Inbox Delivery)</option>
+            <option value="100">100 Websites &amp; Emails / Day (Warmed Domain)</option>
+            <option value="200">200 Websites &amp; Emails / Day (High Volume)</option>
+            <option value="500">500 Websites &amp; Emails / Day (Maximum Cloud Batch)</option>
+          </select>
+        </div>
+        <div class="field-block" style="grid-column:1 / -1;">
           <label class="mini-label">VERCEL TOKEN</label>
           <input type="password" id="cfg-vercel-token" class="field-input" placeholder="Optional" />
         </div>
@@ -1307,6 +1316,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261208_autolock1"></script>
+  <script src="app.js?v=20261208_seniorcraft1"></script>
 </body>
 </html>

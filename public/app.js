@@ -2535,6 +2535,10 @@ function showToast(text) {
 async function openEngineSettingsModal() {
   const modal = document.getElementById('engine-settings-modal');
   if (modal) modal.classList.remove('hidden');
+  const capSel = document.getElementById('cfg-auto-daily-cap');
+  if (capSel && appState && appState.counts && appState.counts.autoDailyCap) {
+    capSel.value = String(appState.counts.autoDailyCap);
+  }
   try {
     const res = await fetch('/api/engine/status');
     const data = await res.json();
@@ -2575,13 +2579,14 @@ async function saveEngineSettings() {
     ['cfg-openai-key', 'openaiApiKey'],
     ['cfg-claude-key', 'claudeApiKey'],
     ['cfg-billionmail-key', 'billionMailApiKey'],
+    ['cfg-auto-daily-cap', 'autoDailyCap'],
     ['cfg-vercel-token', 'vercelToken']
   ];
   for (const [elId, key] of map) {
     const el = document.getElementById(elId);
     if (el && el.value.trim()) {
       payload[key] = el.value.trim();
-      el.value = '';
+      if (el.tagName !== 'SELECT') el.value = '';
     }
   }
   showTopLoader(true);
