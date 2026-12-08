@@ -3,7 +3,7 @@ const path = require('path');
 const os = require('os');
 const https = require('https');
 const { spawn } = require('child_process');
-const { proxyBusinessAsset } = require('./brandExtractor');
+const { proxyBusinessAsset, isQualityProductOrShowcaseBuffer } = require('./brandExtractor');
 
 const BUNDLED_SKILLS_ROOT = path.join(__dirname, '..', 'vims-skills', 'vims-enterprise-web-architect');
 const ACTIVE_SKILLS_ROOT = fs.existsSync(BUNDLED_SKILLS_ROOT)
@@ -83,7 +83,10 @@ const FRONTEND_54_SKILLS_VAULT = [
   { code: 'CF-11', ms: 'MS1', name: 'Bulma / Foundation Responsive Containers', repo: 'jgthms/bulma' },
   { code: 'CF-12', ms: 'MS1', name: 'SolidJS / Remix / Lit Clean Primitives', repo: 'VoltAgent/awesome-agent-skills' },
   { code: 'UI-43', ms: 'MS6', name: 'Anti-Template Distinct Design Archetypes', repo: 'anthropics/skills (frontend-design)' },
-  { code: 'UI-44', ms: 'MS6', name: 'Direct-Response Conversion Copy & CRO', repo: 'coreyhaines31/marketingskills (copywriting + cro)' }
+  { code: 'UI-44', ms: 'MS6', name: 'Direct-Response Conversion Copy & CRO', repo: 'coreyhaines31/marketingskills (copywriting + cro)' },
+  { code: 'UI-45', ms: 'MS7', name: 'Brand-Harmonized Palette & 100% WCAG Contrast Lock', repo: 'VIMS Quality Lock MS7' },
+  { code: 'UI-46', ms: 'MS7', name: 'Authentic Client Asset, Product Name, Logo & Zero Stock-Pollution Lock', repo: 'VIMS Quality Lock MS7' },
+  { code: 'UI-47', ms: 'MS7', name: 'Crisp Medium Copy, Deduplicated Story & Equal Grid Layout Lock', repo: 'VIMS Quality Lock MS7' }
 ];
 
 // ============================================================================
@@ -182,6 +185,30 @@ const VERTICAL_FRONTEND_RECIPES = {
       { title: 'Cold-Pressed Cooking Oils & Pure Ghee', tag: 'Popular', packSizes: ['500ml', '1L', '5L'], query: 'cooking oil glass bottle', fallbackUrl: 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?auto=format&fit=crop&w=960&q=80' },
       { title: 'Cashews, Almonds, Dates & Dry Fruits', tag: 'Custom', packSizes: ['250g', '500g', '1kg'], query: 'almonds cashews dry fruits nuts', fallbackUrl: 'https://images.unsplash.com/photo-1599599810769-bcde5a160d32?auto=format&fit=crop&w=960&q=80' },
       { title: 'Fresh Produce, Organic Pantry & Essentials', tag: 'Custom', packSizes: ['500g', '1kg', 'Family Box'], query: 'fresh grocery supermarket basket', fallbackUrl: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=960&q=80' }
+    ]
+  },
+
+  indian_sweets_mithai: {
+    vertical: 'indian_sweets_mithai',
+    contentFamily: 'indian_sweets_mithai',
+    verticalLabel: 'Traditional Indian Sweets, Pure Ghee Mithai, Savories & Festive Gifting',
+    layoutStyle: 'culinary-split',
+    cardVariant: 'artisan-sensory',
+    motionProfile: 'warm-artisan-spring',
+    enableLenis: false, enableGsapReveal: true, enableSpotlight: false, enableMarquee: true, enablePackPills: true, enableLiveSearch: true, enable3dCanvas: false,
+    fontHead: "'Playfair Display', 'Fraunces', Georgia, serif",
+    fontBody: "'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
+    bg: '#fffbf5', surface: '#ffffff', dark: '#270e10', primary: '#9f1239', accent: '#d97706', text: '#1c120e', muted: '#5f4940',
+    navServiceWord: 'Sweets & Gifting', schemaType: 'Store',
+    marqueeItems: ['Pure Cow Ghee Signature Mithai', 'Fresh Daily Batch Preparation', 'Traditional Mysurpa, Halwa & Laddus', 'Crisp Handcrafted Karas & Savories', 'Wedding, Corporate & Festive Gift Boxes'],
+    selectedSkills: ['Tailwind CSS (v3/v4)', 'Playfair + Plus Jakarta Heritage Typography', 'UI-45 Saffron & Royal Maroon Ivory Palette', 'UI-46 Authentic Mithai & Zero Stock Lock', 'DaisyUI Weight Pills (250g / 500g / 1kg)', 'Magic UI Festive Mithai Marquee', 'Mantine Instant Sweet Search', 'Swiper.js + GLightbox'],
+    itemSpecs: [
+      { title: 'Signature Pure Ghee Mysurpa & Heritage Mithai', tag: 'Signature', packSizes: ['250g', '500g', '1kg Box'], query: 'indian sweets mysore pak mithai', fallbackUrl: 'https://images.unsplash.com/photo-1605197584547-c93aa1cd8d0c?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Kaju Katli, Badam & Premium Nut Confections', tag: 'Signature', packSizes: ['250g', '500g', '1kg Gift'], query: 'kaju katli cashew indian sweet box', fallbackUrl: 'https://images.unsplash.com/photo-1589119908995-c6837fa14848?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Traditional Ghee Laddus, Pedas & Halwa', tag: 'Popular', packSizes: ['250g', '500g', '1kg'], query: 'motichoor laddu indian sweets', fallbackUrl: 'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Crisp Mixtures, Butter Murukku & Savory Karas', tag: 'Popular', packSizes: ['200g', '500g', 'Family Pack'], query: 'indian namkeen mixture murukku snack', fallbackUrl: 'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Festive Assorted Mithai & Dry-Fruit Gift Boxes', tag: 'Signature', packSizes: ['500g Assorted', '1kg Royal Box'], query: 'indian festive sweet gift box dry fruits', fallbackUrl: 'https://images.unsplash.com/photo-1599599810769-bcde5a160d32?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Wedding Seer, Corporate Hampers & Bulk Orders', tag: 'Custom', packSizes: ['10+ Boxes', '50+ Hampers', 'Custom Tin'], query: 'indian wedding sweets hamper', fallbackUrl: 'https://images.unsplash.com/photo-1517433670267-08bbd4be890f?auto=format&fit=crop&w=960&q=80' }
     ]
   },
 
@@ -718,7 +745,8 @@ function matchVerticalFromText(txt = '') {
   if (/\b(vet|veterinary|veterinarian|pet\s*shop|pet\s*care|pet\s*grooming|kennel|dog\s*grooming|animal\s*clinic)\b/i.test(txt)) return 'pet_veterinary';
   if (/\b(hospital|hospitals|clinic|clinics|medical|doctor|scan|lab|diagnostics|diagnostic|ortho|orthopaedic|pharma|pharmacy|ivf|fertility|ayurveda|ayurvedic|siddha|physio)\b|ஹாஸ்பிடல்|கிளினிக்/i.test(txt)) return 'healthcare';
   if (/\b(hotel|hotels|residency|resort|resorts|inn|lodge|mahal|banquet|banquets|woodlands|motel|palace\s*stay)\b|ஹோட்டல்/i.test(txt)) return 'hospitality';
-  if (/\b(bakery|bakeries|cake|cakes|pastry|pastries|patisserie|pasticceria|puffs|croissant|sourdough|biscuit|cookie|cookies|confectionery|sweets|halwa|mithai|pies)\b|பேக்கரி|ஸ்வீட்/i.test(txt)) return 'bakery';
+  if (/\b(sweets|sweet\s*stall|sweet\s*shop|mithai|mysurpa|mysore\s*pak|halwa|laddu|ladoo|kaju\s*katli|jangiri|badusha|peda|soan\s*papdi|savories|savouries|namkeen|mixture|murukku|karas|seer\s*bhakshanam)\b|ஸ்வீட்|ஸ்வீட்ஸ்|இனிப்பு|அல்வா|மைசூர்பா/i.test(txt)) return 'indian_sweets_mithai';
+  if (/\b(bakery|bakeries|cake|cakes|pastry|pastries|patisserie|pasticceria|puffs|croissant|sourdough|biscuit|cookie|cookies|confectionery|pies)\b|பேக்கரி/i.test(txt)) return 'bakery';
   if (/\b(restaurant|restaurants|biryani|chettinad|mess|bhavan|catering|cafe|coffee|bistro|steakhouse|grill|grills|dine|dining|kitchen|shawarma|mandi)\b|உணவகம்|பிரியாணி/i.test(txt)) return 'restaurant';
   if (/\b(gym|fitness|crossfit|yoga|pilates|martial\s*arts|karate|turf|badminton|sports\s*academy|health\s*club)\b/i.test(txt)) return 'fitness_sports';
   if (/\b(salon|spa|parlour|parlor|makeup|bridal\s*studio|beauty\s*salon|barber|hair\s*studio|nail\s*studio)\b/i.test(txt)) return 'salon';
@@ -895,7 +923,10 @@ function rotateFrontendSkillsAndArchetype(recipe = {}, lead = {}) {
     'UI-36',
     'UI-42',
     'UI-43',
-    'UI-44'
+    'UI-44',
+    'UI-45',
+    'UI-46',
+    'UI-47'
   ]);
 
   if (v === 'tech' || v === 'events_signage_media' || (v === 'automotive' && seed % 2 === 0)) {
@@ -907,23 +938,31 @@ function rotateFrontendSkillsAndArchetype(recipe = {}, lead = {}) {
   const uiThemeCycle = ['shadcn', 'daisyui', 'mui', 'heroui', 'antd', 'cult', 'editorial'];
   recipe.uiFrameworkTheme = uiThemeCycle[seed % uiThemeCycle.length];
 
-  // 5. Assign Distinct Visual Archetype, Surface Mode (Light vs Dark Velvet vs Warm Ivory), Hero Style & Catalog Layout!
-  const culinarySet = new Set(['deli_sub_cafe', 'restaurant', 'bakery', 'seafood_agro_food']);
+  // 5. Assign Distinct Visual Archetype, Brand-Harmonized Surface Mode (UI-45 Lock!), Hero Style & Catalog Layout!
+  const culinarySet = new Set(['indian_sweets_mithai', 'deli_sub_cafe', 'restaurant', 'bakery', 'seafood_agro_food']);
   const luxurySet = new Set(['jewellery', 'perfume_cosmetics', 'boutique', 'salon']);
   const staysSpacesSet = new Set(['hospitality', 'travel_tourism', 'real_estate_interior', 'furniture_decor']);
   const clinicalTrustSet = new Set(['healthcare', 'dental_optical', 'pet_veterinary', 'education', 'legal_finance']);
   const storeSet = new Set(['grocery', 'electronics_appliances', 'florist']);
 
   if (culinarySet.has(v)) {
-    const heroes = ['culinary-split', 'banner', 'bento'];
-    const surfaces = ['warm', 'dark-luxury', 'cream', 'warm'];
+    const heroes = v === 'indian_sweets_mithai'
+      ? ['culinary-split', 'editorial', 'bento']
+      : ['culinary-split', 'banner', 'bento'];
+    // UI-45 Lock: Food, Indian Sweets & Bakery ALWAYS use appetizing warm ivory/cream daylight surfaces (never pitch-black dark mode!)
+    const surfaces = ['warm', 'cream', 'ivory-editorial'];
     recipe.layoutStyle = heroes[seed % heroes.length];
-    recipe.catalogLayout = 'menu-board';
+    recipe.catalogLayout = v === 'indian_sweets_mithai'
+      ? ((seed % 2 === 0) ? 'compact-store-4col' : 'menu-board')
+      : 'menu-board';
     recipe.surfaceMode = surfaces[(seed >>> 3) % surfaces.length];
     recipe.enableMarquee = true;
   } else if (luxurySet.has(v)) {
     const heroes = ['editorial-luxury', 'bento', 'banner'];
-    const surfaces = ['dark-luxury', 'ivory-editorial', 'dark-luxury'];
+    // UI-45 Lock: Silks/Boutique & Salons stay crisp warm ivory by default; dark velvet allowed only for Oud/Perfume or redesign variants
+    const surfaces = (v === 'perfume_cosmetics' && seed % 2 === 1)
+      ? ['dark-luxury']
+      : ['ivory-editorial', 'warm', 'crisp-light'];
     recipe.layoutStyle = heroes[seed % heroes.length];
     recipe.catalogLayout = 'bento-showcase';
     recipe.surfaceMode = surfaces[(seed >>> 3) % surfaces.length];
@@ -931,7 +970,7 @@ function rotateFrontendSkillsAndArchetype(recipe = {}, lead = {}) {
     recipe.enableMarquee = true;
   } else if (staysSpacesSet.has(v)) {
     const heroes = ['banner', 'editorial-luxury', 'bento'];
-    const surfaces = ['ivory-editorial', 'dark-luxury', 'warm'];
+    const surfaces = ['ivory-editorial', 'warm', 'crisp-light'];
     recipe.layoutStyle = heroes[seed % heroes.length];
     recipe.catalogLayout = 'zigzag-suites';
     recipe.surfaceMode = surfaces[(seed >>> 3) % surfaces.length];
@@ -944,15 +983,15 @@ function rotateFrontendSkillsAndArchetype(recipe = {}, lead = {}) {
     const heroes = ['ecommerce', 'bento', 'culinary-split'];
     recipe.layoutStyle = heroes[seed % heroes.length];
     recipe.catalogLayout = 'compact-store-4col';
-    recipe.surfaceMode = (seed % 3 === 2 && v === 'electronics_appliances') ? 'dark-luxury' : 'crisp-light';
+    recipe.surfaceMode = 'crisp-light';
   } else {
     // Industrial, Trades, Automotive, Fitness, Tech, Universal
     const heroes = ['industrial-metrics', 'bento', 'banner'];
     const catalogs = ['clinical-2col', 'zigzag-suites', 'bento-showcase'];
-    const surfaces = ['crisp-light', 'dark-luxury', 'ivory-editorial'];
+    const surfaces = ['crisp-light', 'ivory-editorial'];
     recipe.layoutStyle = v === 'tech' ? 'bento' : heroes[seed % heroes.length];
     recipe.catalogLayout = catalogs[(seed >>> 2) % catalogs.length];
-    recipe.surfaceMode = v === 'tech' ? 'dark-luxury' : surfaces[(seed >>> 3) % surfaces.length];
+    recipe.surfaceMode = (v === 'tech' || v === 'events_signage_media') ? 'dark-luxury' : surfaces[(seed >>> 3) % surfaces.length];
   }
 
   const trustStyles = ['stat-ribbon', 'process-strip', 'editorial-pillars'];
@@ -1323,26 +1362,34 @@ async function persistLocalSiteAssets(lead, repoDir) {
 
   const localPhotos = [];
   const realPhotos = Array.isArray(audit.realPhotos) ? audit.realPhotos : [];
+  // Clean stale /assets/photo-* files on fresh rebuild so rejected sliced fragments never linger on disk!
+  try {
+    for (const existingF of fs.readdirSync(assetsDir)) {
+      if (/^photo-\d+\./i.test(existingF)) {
+        fs.unlinkSync(path.join(assetsDir, existingF));
+      }
+    }
+  } catch (e) {}
+
   for (let i = 0; i < realPhotos.length; i++) {
     const ph = realPhotos[i];
     if (!ph || !ph.rawUrl) continue;
     const asset = await proxyBusinessAsset(ph.rawUrl, audit.finalUrl || lead.oldWebsiteUrl || '');
-    if (asset && asset.buffer && asset.buffer.length >= 2800) {
+    if (asset && asset.buffer && isQualityProductOrShowcaseBuffer(asset.buffer)) {
       const ext = extFromMime(asset.contentType, ph.rawUrl);
-      const fileName = `photo-${i + 1}${ext}`;
+      const fileName = `photo-${localPhotos.length + 1}${ext}`;
       fs.writeFileSync(path.join(assetsDir, fileName), asset.buffer);
       localPhotos.push({
         url: `/hosted/${lead.slug}/assets/${fileName}`,
         alt: ph.alt || lead.businessName,
         source: 'official-site'
       });
-    } else if (ph.proxyUrl) {
-      localPhotos.push({ url: ph.proxyUrl, alt: ph.alt || lead.businessName, source: 'official-proxy' });
     }
   }
 
   const itemSlotPhotos = [];
-  if (localPhotos.length < 6) {
+  // UI-46 Zero Stock-Pollution Lock: Only backfill curated vertical photos if the client's own site yielded < 4 authentic photos!
+  if (localPhotos.length < 4) {
     const specs = recipe.itemSpecs || [];
     const preferDynamicSearchFirst = recipe.vertical === 'universal_custom';
     await Promise.all(

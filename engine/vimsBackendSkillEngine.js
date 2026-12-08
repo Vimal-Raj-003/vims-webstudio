@@ -202,7 +202,8 @@ const TOP_10_BACKEND_SKILLS_REGISTRY = [
   { code: 'BS-09', name: 'Printable Invoice/Slip + CSV Export + File Upload', repo: 'foliojs/pdfkit + anthropics/skills' },
   { code: 'BS-10', name: 'SMTP Email + WhatsApp Sync + Analytics Counter', repo: 'nodemailer/nodemailer + taskforcesh/bullmq' },
   { code: 'BS-11', name: 'AEO & Rich JSON-LD Schema Graph Engine', repo: 'coreyhaines31/marketingskills (schema + seo)' },
-  { code: 'BS-12', name: 'BillionMail Conversion Funnel & Lead Sync', repo: 'BillionMail + VIMS Funnel Engine' }
+  { code: 'BS-12', name: 'BillionMail Conversion Funnel & Lead Sync', repo: 'BillionMail + VIMS Funnel Engine' },
+  { code: 'BS-13', name: 'Mandatory Legal Policies Modal (Privacy/Terms/Refund) & Verified Map', repo: 'DPDP/CCPA/PDPL Compliance + Maps Embed' }
 ];
 
 let cachedBackendDocs = null;
@@ -280,11 +281,11 @@ function analyzeBackendRecipe(lead = {}) {
   // 2. Detect Commerce / Online Ordering Capability (BS-05)
   // Includes retail verticals PLUS hybrid cases like "Hospital + Online Pharmacy/Medicines" or "Restaurant + Online Takeaway"!
   const retailVerticals = new Set([
-    'grocery', 'boutique', 'bakery', 'jewellery', 'florist', 'deli_sub_cafe', 'restaurant',
+    'grocery', 'boutique', 'indian_sweets_mithai', 'bakery', 'jewellery', 'florist', 'deli_sub_cafe', 'restaurant',
     'perfume_cosmetics', 'electronics_appliances', 'furniture_decor', 'seafood_agro_food'
   ]);
   const mentionsEcommerceOrPharmacy =
-    /pharmacy|medicine|medicines|medical\s*store|chemist|drug\s*store|order\s*online|e-?commerce|buy\s*online|cart\b|shopping|supermarket|grocery|maligai|payaru|saree|churidar|boutique|bakery|cake|sweet|perfume|oud\b|appliance|seafood|furniture|optical\s*store|pet\s*supplies/.test(fullText);
+    /pharmacy|medicine|medicines|medical\s*store|chemist|drug\s*store|order\s*online|e-?commerce|buy\s*online|cart\b|shopping|supermarket|grocery|maligai|payaru|saree|churidar|boutique|bakery|cake|sweet|mithai|mysurpa|halwa|laddu|savories|perfume|oud\b|appliance|seafood|furniture|optical\s*store|pet\s*supplies/.test(fullText);
 
   let hasCommerceCart = !isSimpleInfoOffice && (retailVerticals.has(vertical) || mentionsEcommerceOrPharmacy);
 
@@ -327,7 +328,7 @@ function analyzeBackendRecipe(lead = {}) {
 
   const taxCfg = getGlobalTaxAndCurrencyConfig(lead.region);
 
-  const activeSkillCodes = ['BS-01', 'BS-02', 'BS-03', 'BS-08', 'BS-10', 'BS-11', 'BS-12'];
+  const activeSkillCodes = ['BS-01', 'BS-02', 'BS-03', 'BS-08', 'BS-10', 'BS-11', 'BS-12', 'BS-13'];
   const activeSkillNames = [
     'Node.js Microservice Router',
     'REST API + Filter',
@@ -335,7 +336,8 @@ function analyzeBackendRecipe(lead = {}) {
     `Zod Validation + ${taxCfg.code} Tax Engine`,
     'SMTP/WhatsApp Alerts + Analytics',
     'AEO & Rich JSON-LD Schema Graph Engine',
-    'BillionMail Conversion Funnel & Lead Sync'
+    'BillionMail Conversion Funnel & Lead Sync',
+    'Mandatory Legal Policies (Privacy/Terms/Refund) & Verified Map'
   ];
 
   if (hasCommerceCart) {

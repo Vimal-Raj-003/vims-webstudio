@@ -8,6 +8,7 @@
 // ============================================================================
 
 const { selectFrontendMicroserviceRecipe } = require('./vimsSkillEngine');
+const { isQualityProductOrShowcaseBuffer } = require('./brandExtractor');
 
 function esc(str) {
   return String(str || '')
@@ -159,7 +160,8 @@ function pickBrandPalette(lead) {
     const ed = COMPLETE_REDESIGN_EDITIONS[(variant - 1) % COMPLETE_REDESIGN_EDITIONS.length];
     const catCycle = [recipe.catalogLayout || 'compact-store-4col', 'zigzag-suites', 'bento-showcase', 'menu-board', 'clinical-2col'];
     const trustCycle = ['stat-ribbon', 'process-strip', 'editorial-pillars'];
-    const darkEd = (variant % 2 === 1 && recipe.vertical !== 'healthcare');
+    const darkAllowedVerticals = new Set(['tech', 'events_signage_media', 'automotive', 'perfume_cosmetics']);
+    const darkEd = (variant % 2 === 1 && darkAllowedVerticals.has(recipe.vertical));
     recipe.uiFrameworkTheme = ed.uiFrameworkTheme;
     recipe.layoutStyle = ed.layoutStyle;
     return {
@@ -197,6 +199,7 @@ function pickBrandPalette(lead) {
     florist: ['#be185d', '#9d174d', '#a21caf', '#0f766e', '#b45309'],
     boutique: ['#881337', '#7f1d1d', '#6b21a8', '#9a3412', '#0f4c5c'],
     grocery: ['#15803d', '#047857', '#166534', '#0f766e', '#1d4ed8'],
+    indian_sweets_mithai: ['#9f1239', '#b45309', '#9a3412', '#881337', '#7c2d12'],
     bakery: ['#9a3412', '#b45309', '#be123c', '#7c2d12', '#881337'],
     deli_sub_cafe: ['#b91c1c', '#0f766e', '#c2410c', '#1e3a8a', '#15803d'],
     jewellery: ['#b45309', '#9f1239', '#047857', '#92400e', '#7c2d12'],
@@ -367,6 +370,30 @@ function buildHumanBrandContent(lead, recipe, cityShort, loc) {
         ['Wooden mara-chekku (cold-pressed) gingelly oil, groundnut oil, coconut oil, and pure cow ghee.', ['100% Unrefined Chekku', 'No Chemical Solvents', '500ml, 1L & 5L Cans']],
         ['Crunchy W320 cashews, California almonds, pistachios, black raisins, walnuts, and Kimia dates.', ['Hand-Graded Whole Kernels', 'Vacuum Freshness Seal', 'Festive & Family Packs']],
         ['Organic millets (Ragi, Kambu, Thinai), palm jaggery (Karupatti), rock salt, coffee powder, and daily essentials.', ['Monthly Provision Kit Option', 'Direct Wholesale Rates', 'WhatsApp Re-Order Ready']]
+      ]
+    },
+
+    indian_sweets_mithai: {
+      headline: `Authentic Pure Ghee Mithai, Signature Mysurpa & Festive Gift Boxes in ${cityShort}`,
+      intro: `${biz} crafts melt-in-mouth pure cow-ghee Mysurpa, traditional laddus, rich nut confections, crisp handcrafted savories, and auspicious festive gift hampers in ${cityShort}.`,
+      pillars: [
+        { icon: SVG.award, title: '100% Pure Cow Ghee', desc: 'Prepared in fresh daily batches using aromatic pure cow ghee and graded nuts.' },
+        { icon: SVG.shield, title: 'Authentic Heritage Recipes', desc: `Time-honoured South Indian & classic mithai craftsmanship trusted in ${cityShort}.` },
+        { icon: SVG.clock, title: 'Airtight Freshness Pack', desc: 'Hygienic food-grade boxes keeping sweets & karas fresh for travel and gifting.' },
+        { icon: SVG.users, title: 'Wedding & Corporate Hampers', desc: 'Custom assorted gift boxes for weddings, Diwali, family occasions, and corporate orders.' }
+      ],
+      process: [
+        { step: '01', title: 'Select Mithai, Savories or Box', desc: 'Choose 250g, 500g, 1kg packs or custom assorted festive gift boxes.' },
+        { step: '02', title: 'Fresh Batch Packing', desc: 'Packed hygienically from the day’s fresh pure-ghee kitchen batch.' },
+        { step: '03', title: 'Express Pickup or Delivery', desc: `Prompt doorstep dispatch or instant counter pickup in ${cityShort}.` }
+      ],
+      offeringsDesc: [
+        ['Signature melt-in-mouth pure cow-ghee Mysurpa and heritage milk & ghee sweets prepared fresh daily.', ['100% Pure Cow Ghee', '250g, 500g & 1kg Boxes', 'Signature Heritage Recipe']],
+        ['Rich Kaju Katli, roasted badam halwa, pistachio rolls, and handcrafted dry-fruit mithai delicacies.', ['Whole Graded Cashews & Almonds', 'Low-Sugar Balanced Sweetness', 'Premium Gift Tins']],
+        ['Traditional Tirunelveli/wheat halwa, motichoor & boondi ghee laddus, kesar pedas, and jangiri.', ['Authentic Festive Taste', 'Zero Artificial Preservatives', 'Fresh Morning Batches']],
+        ['Crunchy Madras mixture, butter murukku, kara boondi, ribbon pakoda, and roasted cashew savories.', ['Fresh Groundnut Oil Fried', 'Crisp Moisture-Lock Pouches', 'Evening Tea & Travel Packs']],
+        ['Curated festive assorted mithai and roasted dry-fruit hampers finished in royal gold-foil gift boxes.', ['Custom Assortment Choice', 'Greeting Card Included', 'Ideal for Family & VIP Gifting']],
+        ['Bulk marriage seer bhakshanam, baby-shower platters, and branded corporate festival sweet boxes.', ['Custom Box Branding', '10 to 1,000+ Box Capacity', 'Scheduled Venue Delivery']]
       ]
     },
 
@@ -689,11 +716,56 @@ function isRealHighResLocalPhoto(ph, slug) {
       const rel = u.replace(`/hosted/${slug}/`, '');
       const fullPath = path.join(__dirname, '..', 'generated_websites', slug, rel);
       if (fs.existsSync(fullPath)) {
-        return fs.statSync(fullPath).size >= 30000; // >= 30 KB = genuine crisp official photo!
+        const buf = fs.readFileSync(fullPath);
+        return isQualityProductOrShowcaseBuffer(buf);
       }
     } catch (e) {}
   }
   return true;
+}
+
+function cleanScrapedProductLabel(raw, bizName = '') {
+  const s = String(raw || '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\.(jpg|jpeg|png|webp|gif)$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (s.length < 4 || s.length > 52) return '';
+  if (/\d{4,}|[@+]|https?:|slider|banner|home|logo|icon|image|photo|img|untitled|placeholder|live rendered|gallery|about|contact/i.test(s)) {
+    return '';
+  }
+  if (bizName && s.toLowerCase() === String(bizName).toLowerCase().trim()) return '';
+  const words = s.split(' ');
+  if (words.length > 7) return '';
+  return s.replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
+}
+
+function trimCrispCopy(txt, maxLen = 195) {
+  const s = String(txt || '').replace(/\s+/g, ' ').trim();
+  if (s.length <= maxLen) return s;
+  const cut = s.slice(0, maxLen);
+  const dotIdx = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf(' — '));
+  if (dotIdx >= 85) return cut.slice(0, dotIdx + 1).trim();
+  const spIdx = cut.lastIndexOf(' ');
+  return (spIdx > 80 ? cut.slice(0, spIdx) : cut).replace(/[,;:\-–]+$/, '').trim() + '.';
+}
+
+function deduplicateParagraphs(list = [], maxCount = 2) {
+  const out = [];
+  const seenNorm = [];
+  for (const raw of list) {
+    const clean = trimCrispCopy(raw, 280);
+    if (!clean || clean.length < 40) continue;
+    const norm = clean.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (norm.length < 25) continue;
+    const isDup = seenNorm.some((prev) => prev === norm || prev.includes(norm.slice(0, 48)) || norm.includes(prev.slice(0, 48)));
+    if (!isDup) {
+      seenNorm.push(norm);
+      out.push(clean);
+      if (out.length >= maxCount) break;
+    }
+  }
+  return out;
 }
 
 function extractRealWebsiteHeadline(lead, audit, fallbackHeadline) {
@@ -717,8 +789,12 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const stage = Number(maxStage) || 8;
   // Always re-evaluate vertical recipe using real crawled liveAuditData so wrong scanner guesses are corrected!
   const recipe = selectFrontendMicroserviceRecipe(lead);
-  if (!lead.category || /auto-match|established commercial|sweets,\s*bakery\s*&\s*dining/i.test(lead.category)) {
-    if (recipe.vertical !== 'bakery' && recipe.verticalLabel) {
+  if (
+    !lead.category ||
+    /auto-match|established commercial|sweets,\s*bakery\s*&\s*dining/i.test(lead.category) ||
+    (recipe.vertical === 'indian_sweets_mithai' && /bakery|cake|patisserie/i.test(lead.category))
+  ) {
+    if (recipe.verticalLabel) {
       lead.category = recipe.verticalLabel;
     }
   }
@@ -741,36 +817,58 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     .filter((sp) => sp && sp.fallbackUrl)
     .map((sp) => ({ url: sp.fallbackUrl, alt: sp.title || '' }));
 
-  // Real official HD photos from their website come FIRST in Hero & Gallery, backed up by vertical-matched HD photos!
-  const heroCleanSource = cleanScrapedPhotos.length >= 2
+  // UI-46 Zero Stock-Pollution Lock: When >= 4 real verified client photos exist, NEVER pollute Hero or Gallery with Unsplash stock photos!
+  const hasAuthenticClientPhotoSet = cleanScrapedPhotos.length >= 4;
+  const heroCleanSource = hasAuthenticClientPhotoSet
     ? cleanScrapedPhotos
-    : (itemSlotPhotos.length >= 3 ? itemSlotPhotos : specFallbackPhotos);
-  const photoList = [...heroCleanSource, ...cleanScrapedPhotos, ...specFallbackPhotos]
-    .filter((x, idx, arr) => x && x.url && arr.findIndex(y => y.url === x.url) === idx);
+    : (cleanScrapedPhotos.length >= 2
+      ? cleanScrapedPhotos
+      : (itemSlotPhotos.length >= 3 ? itemSlotPhotos : specFallbackPhotos));
+  const photoList = (hasAuthenticClientPhotoSet
+    ? [...cleanScrapedPhotos]
+    : [...heroCleanSource, ...cleanScrapedPhotos, ...(itemSlotPhotos.length ? itemSlotPhotos : specFallbackPhotos)]
+  ).filter((x, idx, arr) => x && x.url && arr.findIndex(y => y.url === x.url) === idx);
 
   const extractedParas = Array.isArray(audit.aboutParagraphs)
-    ? audit.aboutParagraphs.filter((x) => x && x.length >= 65 && x.length <= 380 && !/cookie|copyright|all rights|javascript|fill the form|make a booking|room enquiry|2343151/i.test(x))
+    ? audit.aboutParagraphs.filter((x) => x && x.length >= 55 && x.length <= 380 && !/cookie|copyright|all rights|javascript|fill the form|make a booking|room enquiry|2343151/i.test(x))
     : [];
   const cleanMetaDesc = (audit.metaDescription && audit.metaDescription.length >= 45 && audit.metaDescription.length <= 320 && !/wordpress|just another|lorem ipsum|cookie/i.test(audit.metaDescription))
     ? String(audit.metaDescription).trim()
     : '';
-  const heroLeadCopy = cleanMetaDesc || content.intro;
-  const aboutParas = content.aboutStory
-    || (extractedParas.length >= 2
-      ? [cleanMetaDesc || content.intro, ...extractedParas.slice(0, 2)]
-      : [cleanMetaDesc || content.intro, ...(extractedParas[0] ? [extractedParas[0]] : [content.intro])]);
+  const heroLeadCopy = trimCrispCopy(cleanMetaDesc || content.intro, 190);
+  const rawAboutCandidates = Array.isArray(content.aboutStory) && content.aboutStory.length
+    ? content.aboutStory
+    : [cleanMetaDesc, ...extractedParas, content.intro];
+  const dedupedAbout = deduplicateParagraphs(rawAboutCandidates, 2);
+  const aboutParas = dedupedAbout.length ? dedupedAbout : [trimCrispCopy(content.intro, 240)];
 
-  // Build 6 offerings using authentic vertical-matched titles + real official HD photos first, then vertical HD fallbacks!
+  // UI-46: Prioritize authentic scraped product titles & structured cards from the client's real website before vertical templates!
+  const scrapedCards = Array.isArray(audit.structuredCards)
+    ? audit.structuredCards
+        .map((c) => ({
+          title: cleanScrapedProductLabel(c?.title, lead.businessName),
+          desc: c?.desc ? trimCrispCopy(c.desc, 155) : ''
+        }))
+        .filter((c) => c.title)
+    : [];
+
   const tagsCycle = ['Signature', 'Popular', 'Custom', 'Signature', 'Popular', 'Custom'];
   const offerings = [];
   for (let i = 0; i < 6; i++) {
     const tpl = content.offerings[i % content.offerings.length];
-    const title = tpl.title;
+    const photoLabel = cleanScrapedProductLabel(cleanScrapedPhotos[i]?.alt, lead.businessName);
+    const cardFromSite = scrapedCards[i];
+    const candidateTitle = cardFromSite?.title || photoLabel || tpl.title;
+    const title = offerings.some((o) => o.title.toLowerCase() === candidateTitle.toLowerCase())
+      ? tpl.title
+      : candidateTitle;
     if (offerings.some((o) => o.title.toLowerCase() === title.toLowerCase())) continue;
 
     let matchedPhoto = '';
     if (cleanScrapedPhotos[i]?.url) {
       matchedPhoto = cleanScrapedPhotos[i].url;
+    } else if (hasAuthenticClientPhotoSet) {
+      matchedPhoto = cleanScrapedPhotos[i % cleanScrapedPhotos.length]?.url || '';
     } else if (itemSlotPhotos[i]?.url) {
       matchedPhoto = itemSlotPhotos[i].url;
     } else if (recipe.itemSpecs && recipe.itemSpecs[i]?.fallbackUrl) {
@@ -782,7 +880,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     offerings.push({
       title,
       tag: tpl.tag || tagsCycle[i % tagsCycle.length],
-      desc: tpl.desc,
+      desc: (cardFromSite?.desc && cardFromSite.desc.length >= 35) ? cardFromSite.desc : trimCrispCopy(tpl.desc, 145),
       specs: Array.isArray(tpl.specs) && tpl.specs.length ? tpl.specs : ['Verified Quality Standard', `Available in ${cityShort}`, 'Direct Priority Desk'],
       packSizes: tpl.packSizes || null,
       photo: matchedPhoto
@@ -831,7 +929,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const heroPhotos = photoList.slice(0, 6);
   const firstHeroImg = heroPhotos[0]?.url || offerings[0]?.photo || '';
   const canonicalUrl = lead.deployedLiveUrl || `https://${lead.shortSubdomain || lead.slug}.vimsenterprise.com`;
-  const mapQuery = encodeURIComponent(`${lead.businessName}, ${lead.city}`);
+  const fullStreetAddress = String(lead.fullAddress || audit.extractedAddress || lead.city || cityShort).trim();
+  const mapQuery = encodeURIComponent(`${lead.businessName}, ${fullStreetAddress}`);
 
   const jsonLd = JSON.stringify({
     '@context': 'https://schema.org',
@@ -845,7 +944,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         email: lead.email,
         address: {
           '@type': 'PostalAddress',
-          streetAddress: lead.city,
+          streetAddress: fullStreetAddress,
           addressLocality: cityShort,
           addressCountry: loc.schemaCountry
         }
@@ -935,53 +1034,46 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         </div>
       </section>`;
   } else if (p.layoutStyle === 'bento') {
-    // Boutique Lookbook / Tech Studio Asymmetric Bento Grid Hero (with optional 3D Canvas ONLY for Tech!)
+    // Boutique Lookbook / Heritage Store / Tech Studio Matched-Height Bento Grid Hero (UI-47 Zero Bottom Hole!)
     const bImg1 = offerings[0]?.photo || firstHeroImg;
     const bImg2 = offerings[1]?.photo || heroPhotos[1]?.url || firstHeroImg;
     const bImg3 = offerings[2]?.photo || heroPhotos[2]?.url || firstHeroImg;
     heroSectionHtml = `
-      <section class="relative overflow-hidden py-12 md:py-18 px-5 sm:px-8 ${recipe.enable3dCanvas ? 'text-white' : ''}" style="${recipe.enable3dCanvas ? `background:radial-gradient(circle at 20% 20%, rgba(67,56,202,0.35), transparent 48%), linear-gradient(135deg, ${p.dark} 0%, #111827 100%);` : ''}">
+      <section class="relative overflow-hidden py-10 md:py-14 px-5 sm:px-8 ${recipe.enable3dCanvas ? 'text-white' : ''}" style="${recipe.enable3dCanvas ? `background:radial-gradient(circle at 20% 20%, rgba(67,56,202,0.35), transparent 48%), linear-gradient(135deg, ${p.dark} 0%, #111827 100%);` : ''}">
         ${recipe.enable3dCanvas ? `<canvas id="hero-3d-canvas" class="absolute inset-0 w-full h-full pointer-events-none opacity-65"></canvas>` : ''}
         <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
           <div class="lg:col-span-6">
-            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-[0.15em] mb-5 ${recipe.enable3dCanvas ? 'bg-white/10 text-cyan-200 border border-white/15' : ''}" style="${recipe.enable3dCanvas ? '' : 'background:color-mix(in srgb, var(--primary) 10%, white); color:var(--primary);'}">
-              ${SVG.check} <span>${esc(recipe.verticalLabel)} • ${esc(cityShort)}</span>
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-[0.14em] mb-4 ${recipe.enable3dCanvas ? 'bg-white/10 text-cyan-200 border border-white/15' : ''}" style="${recipe.enable3dCanvas ? '' : 'background:color-mix(in srgb, var(--primary) 11%, var(--surface)); color:var(--primary);'}">
+              ${SVG.check} <span>${esc(lead.yearsRunning || 'Official Store')} • ${esc(cityShort)}</span>
             </div>
-            <h1 class="text-3xl sm:text-4xl md:text-[3.05rem] font-bold leading-[1.12] tracking-tight mb-4 ${recipe.enable3dCanvas ? 'text-white' : 'text-slate-950'}" style="font-family:var(--font-head);">${esc(content.headline)}</h1>
-            <p class="text-base md:text-[16.5px] leading-relaxed mb-7 ${recipe.enable3dCanvas ? 'text-slate-300' : ''}" style="${recipe.enable3dCanvas ? '' : 'color:var(--muted);'}">${esc(heroLeadCopy)}</p>
-            <div class="flex flex-wrap gap-3.5 mb-6">
+            <h1 class="text-2xl sm:text-4xl md:text-[2.55rem] font-bold leading-[1.14] tracking-tight mb-3.5 ${recipe.enable3dCanvas ? 'text-white' : ''}" style="font-family:var(--font-head); ${recipe.enable3dCanvas ? '' : 'color:var(--text);'}">${esc(content.headline)}</h1>
+            <p class="text-sm sm:text-base leading-relaxed mb-6 ${recipe.enable3dCanvas ? 'text-slate-300' : ''}" style="${recipe.enable3dCanvas ? '' : 'color:var(--muted);'}">${esc(heroLeadCopy)}</p>
+            <div class="flex flex-wrap gap-3">
               <button type="button" onclick="switchSitePage('services')" class="shimmer-cta px-6 py-3.5 rounded-xl font-bold text-sm text-white shadow-lg hover:opacity-95 transition inline-flex items-center gap-2" style="background:var(--primary);">
-                <span data-i18n-ta="முழு கலெக்ஷன் பார்க்க">Browse ${esc(p.navServiceWord)}</span> ${SVG.arrow}
+                <span data-i18n-ta="முழு கலெக்ஷன் பார்க்க">Explore ${esc(p.navServiceWord)}</span> ${SVG.arrow}
               </button>
-              <a href="tel:${esc(dialDigits)}" class="px-6 py-3.5 rounded-xl font-bold text-sm ${recipe.enable3dCanvas ? 'bg-white/10 border border-white/20 text-white' : 'bg-white border border-slate-200 text-slate-800'} shadow-sm transition inline-flex items-center gap-2">
+              <a href="tel:${esc(dialDigits)}" class="px-5 py-3.5 rounded-xl font-bold text-sm ${recipe.enable3dCanvas ? 'bg-white/10 border border-white/20 text-white' : 'bg-white border border-slate-200 text-slate-900'} shadow-sm transition inline-flex items-center gap-2">
                 ${SVG.phone} <span>${esc(primaryPhoneClean)}</span>
               </a>
             </div>
-            <div class="flex flex-wrap gap-2 text-[11.5px] font-bold">
-              ${offerings.slice(0, 4).map((o, idx) => `
-                <button type="button" onclick="openItemModal(${idx})" class="px-3 py-1.5 rounded-lg ${recipe.enable3dCanvas ? 'bg-white/10 text-white/90 hover:bg-white/20' : 'bg-white border border-slate-200/90 text-slate-700 hover:border-slate-400'} transition">
-                  ${esc(o.title.split('&')[0].trim())}
-                </button>
-              `).join('')}
-            </div>
           </div>
-          <div class="lg:col-span-6 grid grid-cols-2 gap-4">
+          <div class="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 sm:grid-rows-2 gap-3.5 sm:h-[385px]">
             ${bImg1 ? `
-              <a href="${esc(bImg1)}" class="glightbox col-span-2 sm:col-span-1 sm:row-span-2 rounded-3xl overflow-hidden shadow-xl border border-black/5 aspect-[4/5] relative group block bg-slate-100" data-gallery="brand-gallery">
+              <a href="${esc(bImg1)}" class="glightbox sm:row-span-2 h-64 sm:h-full rounded-3xl overflow-hidden shadow-xl border border-black/5 relative group block bg-slate-100" data-gallery="brand-gallery">
                 <img src="${esc(bImg1)}" alt="${esc(offerings[0]?.title || lead.businessName)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
-                <span class="absolute bottom-3 left-3 right-3 px-3 py-2 rounded-xl bg-slate-950/75 backdrop-blur-xs text-white text-xs font-bold truncate">${esc(offerings[0]?.title || lead.businessName)}</span>
+                <span class="absolute bottom-3 left-3 right-3 px-3 py-1.5 rounded-xl bg-slate-950/78 backdrop-blur-xs text-white text-xs font-bold truncate">${esc(offerings[0]?.title || lead.businessName)}</span>
               </a>
             ` : ''}
             ${bImg2 ? `
-              <a href="${esc(bImg2)}" class="glightbox rounded-3xl overflow-hidden shadow-lg border border-black/5 aspect-[4/3] relative group block bg-slate-100" data-gallery="brand-gallery">
+              <a href="${esc(bImg2)}" class="glightbox h-48 sm:h-full rounded-3xl overflow-hidden shadow-lg border border-black/5 relative group block bg-slate-100" data-gallery="brand-gallery">
                 <img src="${esc(bImg2)}" alt="${esc(offerings[1]?.title || lead.businessName)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
-                <span class="absolute bottom-2.5 left-2.5 right-2.5 px-2.5 py-1.5 rounded-lg bg-slate-950/70 text-white text-[11px] font-bold truncate">${esc(offerings[1]?.title || '')}</span>
+                <span class="absolute bottom-2.5 left-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-slate-950/75 text-white text-[11px] font-bold truncate">${esc(offerings[1]?.title || '')}</span>
               </a>
             ` : ''}
             ${bImg3 ? `
-              <a href="${esc(bImg3)}" class="glightbox rounded-3xl overflow-hidden shadow-lg border border-black/5 aspect-[4/3] relative group block bg-slate-100" data-gallery="brand-gallery">
+              <a href="${esc(bImg3)}" class="glightbox h-48 sm:h-full rounded-3xl overflow-hidden shadow-lg border border-black/5 relative group block bg-slate-100" data-gallery="brand-gallery">
                 <img src="${esc(bImg3)}" alt="${esc(offerings[2]?.title || lead.businessName)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
-                <span class="absolute bottom-2.5 left-2.5 right-2.5 px-2.5 py-1.5 rounded-lg bg-slate-950/70 text-white text-[11px] font-bold truncate">${esc(offerings[2]?.title || '')}</span>
+                <span class="absolute bottom-2.5 left-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-slate-950/75 text-white text-[11px] font-bold truncate">${esc(offerings[2]?.title || '')}</span>
               </a>
             ` : ''}
           </div>
@@ -990,26 +1082,19 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   } else if (p.layoutStyle === 'ecommerce') {
     // Grocery / Supermarket Clean E-Commerce Storefront Hero
     heroSectionHtml = `
-      <section class="max-w-7xl mx-auto px-5 sm:px-8 pt-8 md:pt-12 pb-12 md:pb-16">
-        <div class="rounded-3xl border border-emerald-900/10 p-6 sm:p-10 md:p-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center shadow-sm" style="background:linear-gradient(125deg, #ffffff 0%, color-mix(in srgb, var(--primary) 8%, #ffffff) 100%);">
+      <section class="max-w-7xl mx-auto px-5 sm:px-8 pt-7 md:pt-10 pb-9 md:pb-12">
+        <div class="rounded-3xl border border-emerald-900/10 p-6 sm:p-9 md:p-11 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center shadow-sm" style="background:linear-gradient(125deg, #ffffff 0%, color-mix(in srgb, var(--primary) 8%, #ffffff) 100%);">
           <div class="lg:col-span-7">
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider mb-4" style="background:color-mix(in srgb, var(--primary) 12%, white); color:var(--primary);">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider mb-3.5" style="background:color-mix(in srgb, var(--primary) 12%, white); color:var(--primary);">
               ${SVG.check} <span>Fresh Daily Stock • Retail &amp; Wholesale • ${esc(cityShort)}</span>
             </div>
-            <h1 class="text-2xl sm:text-4xl md:text-[2.75rem] font-extrabold leading-[1.14] tracking-tight mb-3.5 text-slate-950" style="font-family:var(--font-head);">${esc(content.headline)}</h1>
-            <p class="text-sm sm:text-base leading-relaxed mb-6" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
-            <div class="flex flex-wrap gap-2 mb-6">
-              ${offerings.map((o, idx) => `
-                <button type="button" onclick="openItemModal(${idx})" class="px-3 py-1.5 rounded-full bg-white border border-slate-200 hover:border-emerald-600 text-xs font-bold text-slate-700 transition">
-                  ✓ ${esc(o.title.split(',')[0])}
-                </button>
-              `).join('')}
-            </div>
+            <h1 class="text-2xl sm:text-4xl md:text-[2.5rem] font-extrabold leading-[1.15] tracking-tight mb-3.5 text-slate-950" style="font-family:var(--font-head);">${esc(content.headline)}</h1>
+            <p class="text-sm sm:text-base leading-relaxed mb-6 text-slate-600">${esc(heroLeadCopy)}</p>
             <div class="flex flex-wrap gap-3">
               <a href="#services" onclick="document.getElementById('catalog-search')?.focus();" class="px-6 py-3.5 rounded-xl font-bold text-sm text-white shadow-md hover:opacity-95 transition inline-flex items-center gap-2" style="background:var(--primary);">
                 <span>Shop Store Catalogue</span> ${SVG.arrow}
               </a>
-              <a href="tel:${esc(dialDigits)}" class="px-5 py-3.5 rounded-xl font-bold text-sm bg-white border border-slate-200 text-slate-800 hover:bg-slate-50 transition inline-flex items-center gap-2">
+              <a href="tel:${esc(dialDigits)}" class="px-5 py-3.5 rounded-xl font-bold text-sm bg-white border border-slate-200 text-slate-900 hover:bg-slate-50 transition inline-flex items-center gap-2">
                 ${SVG.phone} <span>Order on Phone: ${esc(primaryPhoneClean)}</span>
               </a>
             </div>
@@ -1020,13 +1105,13 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   } else if (p.layoutStyle === 'editorial-luxury') {
     // Magazine Luxury Centered Editorial Hero (Jewellery / Oud / Fine Boutique / Resort)
     heroSectionHtml = `
-      <section class="max-w-7xl mx-auto px-5 sm:px-8 pt-12 md:pt-16 pb-14 text-center">
-        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-[0.22em] mb-5 border" style="border-color:color-mix(in srgb, var(--primary) 35%, transparent); color:var(--primary); background:color-mix(in srgb, var(--primary) 9%, var(--surface));">
+      <section class="max-w-7xl mx-auto px-5 sm:px-8 pt-10 md:pt-12 pb-11 text-center">
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-[0.2em] mb-4 border" style="border-color:color-mix(in srgb, var(--primary) 35%, transparent); color:var(--primary); background:color-mix(in srgb, var(--primary) 9%, var(--surface));">
           <span>★ ${esc(lead.rating || '4.6 ★')} • ${esc(lead.yearsRunning || 'Heritage')} • ${esc(cityShort)}</span>
         </div>
-        <h1 class="max-w-4xl mx-auto text-3xl sm:text-5xl md:text-[3.4rem] font-bold leading-[1.09] tracking-tight mb-5" style="font-family:var(--font-head); color:var(--text);">${esc(content.headline)}</h1>
-        <p class="max-w-2xl mx-auto text-base md:text-[17px] leading-relaxed mb-8" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
-        <div class="flex flex-wrap justify-center gap-3.5 mb-10">
+        <h1 class="max-w-4xl mx-auto text-2xl sm:text-4xl md:text-[2.85rem] font-bold leading-[1.13] tracking-tight mb-4" style="font-family:var(--font-head); color:var(--text);">${esc(content.headline)}</h1>
+        <p class="max-w-2xl mx-auto text-sm sm:text-base leading-relaxed mb-7" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
+        <div class="flex flex-wrap justify-center gap-3.5 mb-8">
           <button type="button" onclick="switchSitePage('services')" class="px-7 py-3.5 rounded-full font-bold text-sm text-white shadow-xl hover:opacity-95 transition inline-flex items-center gap-2" style="background:var(--primary);">
             <span>Explore ${esc(p.navServiceWord)}</span> ${SVG.arrow}
           </button>
@@ -1037,25 +1122,18 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         <div class="max-w-5xl mx-auto">${renderHeroMedia('aspect-[21/9]')}</div>
       </section>`;
   } else if (p.layoutStyle === 'culinary-split') {
-    // Artisan Culinary / Deli / Bakery Hero with Quick Menu Jump Pills
+    // Artisan Culinary / Heritage Mithai / Deli / Bakery Split Hero
     heroSectionHtml = `
-      <section class="max-w-7xl mx-auto px-5 sm:px-8 pt-9 md:pt-14 pb-12 grid grid-cols-1 lg:grid-cols-12 gap-9 items-center">
+      <section class="max-w-7xl mx-auto px-5 sm:px-8 pt-8 md:pt-12 pb-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         <div class="lg:col-span-6">
-          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-[0.16em] mb-4" style="background:color-mix(in srgb, var(--primary) 14%, var(--surface)); color:var(--primary);">
-            <span>🍽️ ${esc(lead.yearsRunning || 'Fresh Daily')} • ${esc(cityShort)}</span>
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-[0.15em] mb-4" style="background:color-mix(in srgb, var(--primary) 12%, var(--surface)); color:var(--primary);">
+            ${SVG.check} <span>${esc(lead.yearsRunning || 'Fresh Daily')} • ${esc(cityShort)}</span>
           </div>
-          <h1 class="text-3xl sm:text-4xl md:text-[3.05rem] font-bold leading-[1.11] tracking-tight mb-4" style="font-family:var(--font-head); color:var(--text);">${esc(content.headline)}</h1>
-          <p class="text-base leading-relaxed mb-6" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
-          <div class="flex flex-wrap gap-2 mb-6">
-            ${offerings.slice(0, 4).map((o, idx) => `
-              <button type="button" onclick="openItemModal(${idx})" class="px-3 py-1.5 rounded-full text-xs font-bold border transition" style="background:var(--surface); color:var(--text); border-color:color-mix(in srgb, var(--text) 14%, transparent);">
-                • ${esc(o.title.split('&')[0].trim())}
-              </button>
-            `).join('')}
-          </div>
+          <h1 class="text-2xl sm:text-4xl md:text-[2.6rem] font-bold leading-[1.14] tracking-tight mb-3.5" style="font-family:var(--font-head); color:var(--text);">${esc(content.headline)}</h1>
+          <p class="text-sm sm:text-base leading-relaxed mb-6" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
           <div class="flex flex-wrap gap-3">
             <a href="#services" class="px-6 py-3.5 rounded-2xl font-bold text-sm text-white shadow-lg hover:opacity-95 transition inline-flex items-center gap-2" style="background:var(--primary);">
-              <span>View Full ${esc(p.navServiceWord)}</span> ${SVG.arrow}
+              <span>Explore ${esc(p.navServiceWord)}</span> ${SVG.arrow}
             </a>
             <a href="tel:${esc(dialDigits)}" class="px-5 py-3.5 rounded-2xl font-bold text-sm border transition inline-flex items-center gap-2" style="background:var(--surface); color:var(--text); border-color:color-mix(in srgb, var(--text) 16%, transparent);">
               ${SVG.phone} <span>${esc(primaryPhoneClean)}</span>
@@ -1124,25 +1202,25 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   } else {
     // Editorial / Botanical / Artisan / Clinical Clean Split Hero
     heroSectionHtml = `
-      <section class="max-w-7xl mx-auto px-5 sm:px-8 pt-10 md:pt-16 pb-14 md:pb-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+      <section class="max-w-7xl mx-auto px-5 sm:px-8 pt-8 md:pt-12 pb-10 md:pb-14 grid grid-cols-1 lg:grid-cols-12 gap-9 items-center">
         <div class="lg:col-span-6">
-          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-[0.15em] mb-5" style="background:color-mix(in srgb, var(--primary) 10%, white); color:var(--primary);">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-[0.15em] mb-4" style="background:color-mix(in srgb, var(--primary) 10%, var(--surface)); color:var(--primary);">
             ${SVG.check} <span>${esc(lead.yearsRunning || 'Verified')} • ${esc(cityShort)}</span>
           </div>
-          <h1 class="text-3xl sm:text-4xl md:text-[3rem] font-bold leading-[1.12] tracking-tight mb-4 text-slate-950" style="font-family:var(--font-head);">${esc(content.headline)}</h1>
-          <p class="text-base md:text-[16.5px] leading-relaxed mb-7" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
-          <div class="flex flex-wrap gap-3.5 mb-8">
+          <h1 class="text-2xl sm:text-4xl md:text-[2.6rem] font-bold leading-[1.14] tracking-tight mb-3.5" style="font-family:var(--font-head); color:var(--text);">${esc(content.headline)}</h1>
+          <p class="text-sm sm:text-base leading-relaxed mb-6" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
+          <div class="flex flex-wrap gap-3.5 mb-7">
             <button type="button" onclick="switchSitePage('services')" class="shimmer-cta px-6 py-3.5 rounded-xl font-bold text-sm text-white shadow-md hover:opacity-95 transition inline-flex items-center gap-2" style="background:var(--primary);">
               <span data-i18n-ta="முழு விவரம் பார்க்க">Explore ${esc(p.navServiceWord)}</span> ${SVG.arrow}
             </button>
-            <a href="tel:${esc(dialDigits)}" class="px-6 py-3.5 rounded-xl font-bold text-sm bg-white border border-slate-200 text-slate-800 shadow-sm hover:bg-slate-50 transition inline-flex items-center gap-2">
+            <a href="tel:${esc(dialDigits)}" class="px-5 py-3.5 rounded-xl font-bold text-sm bg-white border border-slate-200 text-slate-900 shadow-sm hover:bg-slate-50 transition inline-flex items-center gap-2">
               ${SVG.phone} <span>${esc(primaryPhoneClean)}</span>
             </a>
           </div>
-          <div class="grid grid-cols-3 gap-4 pt-5 border-t border-slate-200/80 text-xs">
-            <div><strong class="block text-sm font-extrabold" style="color:var(--primary);">${esc(lead.rating || '4.6 ★')}</strong><span class="text-slate-500">Customer Trust</span></div>
-            <div><strong class="block text-sm font-extrabold" style="color:var(--primary);">${esc(cityShort)}</strong><span class="text-slate-500">Official Location</span></div>
-            <div><strong class="block text-sm font-extrabold" style="color:var(--primary);">Direct Desk</strong><span class="text-slate-500">Fast Response</span></div>
+          <div class="grid grid-cols-3 gap-4 pt-4 border-t border-slate-200/80 text-xs">
+            <div><strong class="block text-sm font-extrabold" style="color:var(--primary);">${esc(lead.rating || '4.6 ★')}</strong><span style="color:var(--muted);">Customer Trust</span></div>
+            <div><strong class="block text-sm font-extrabold" style="color:var(--primary);">${esc(cityShort)}</strong><span style="color:var(--muted);">Official Location</span></div>
+            <div><strong class="block text-sm font-extrabold" style="color:var(--primary);">Direct Desk</strong><span style="color:var(--muted);">Fast Response</span></div>
           </div>
         </div>
         <div class="lg:col-span-6">${renderHeroMedia('aspect-[4/3]')}</div>
@@ -1203,12 +1281,20 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       -webkit-font-smoothing: antialiased;
     }
     .official-logo {
-      max-height: 42px;
-      max-width: 145px;
+      max-height: 46px;
+      max-width: 175px;
       width: auto;
       height: auto;
       object-fit: contain;
       display: block;
+    }
+    /* UI-45 Global Form Input Contrast Lock: Never allow inherited light text on white form controls! */
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea {
+      background-color: #ffffff;
+      color: #0f172a;
+    }
+    input::placeholder, textarea::placeholder {
+      color: #94a3b8;
     }
     .nav-tab.active {
       color: var(--primary);
@@ -1218,13 +1304,15 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     details > summary { list-style: none; }
     details > summary::-webkit-details-marker { display: none; }
     ${p.isDarkSurface ? `
-    /* UI-43 Royal Obsidian Dark Velvet Surface Mode */
+    /* UI-43 & UI-45 Royal Obsidian Dark Surface Mode (100% WCAG Contrast Locked!) */
     header.sticky { background: rgba(15, 13, 21, 0.94) !important; border-bottom-color: rgba(255,255,255,0.10) !important; }
     header .text-slate-900 { color: #f8fafc !important; }
     header .text-slate-600, header .text-slate-500 { color: #cbd5e1 !important; }
-    .catalog-card, #gallery, #about .bg-white, #about details.bg-white { background-color: #16131f !important; border-color: rgba(255,255,255,0.10) !important; color: #f8fafc !important; }
-    .catalog-card .text-slate-950, .catalog-card .text-slate-900, #services h2, #gallery h2, #about h2, #about h3, #about h4, #about summary { color: #f8fafc !important; }
-    .catalog-card .text-slate-700, #about .text-slate-700, #gallery .text-slate-800 { color: #cbd5e1 !important; }
+    #home h1, #services h2, #gallery h2, #about h2, #about h3, #about h4, #about summary { color: #f8fafc !important; }
+    .catalog-card, #gallery, #gallery a.glightbox, #about .bg-white, #about details.bg-white { background-color: #16131f !important; border-color: rgba(255,255,255,0.12) !important; color: #f8fafc !important; }
+    .catalog-card .text-slate-950, .catalog-card .text-slate-900, #about .text-slate-900 { color: #f8fafc !important; }
+    .catalog-card .text-slate-700, #about .text-slate-700, #gallery .text-slate-800 { color: #e2e8f0 !important; }
+    #about .text-slate-500, #gallery .text-slate-500 { color: #94a3b8 !important; }
     .catalog-card .bg-slate-50\\/85 { background: rgba(255,255,255,0.04) !important; border-top-color: rgba(255,255,255,0.08) !important; }
     ` : ''}
     ${recipe.uiFrameworkTheme === 'daisyui' ? `
@@ -1298,7 +1386,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   <div class="no-print text-white/85 text-[11.5px] py-2 px-4 sm:px-7 border-b border-white/10" style="background:var(--dark);">
     <div class="max-w-7xl mx-auto flex items-center justify-between gap-3 overflow-hidden">
       <div class="flex items-center gap-4 min-w-0">
-        <span class="inline-flex items-center gap-1.5 truncate">${SVG.pin} <span class="truncate">${esc(lead.city)}</span></span>
+        <span class="inline-flex items-center gap-1.5 truncate" title="${esc(fullStreetAddress)}">${SVG.pin} <span class="truncate">${esc(fullStreetAddress)}</span></span>
         <span class="hidden md:inline-flex items-center gap-1.5 text-emerald-300 font-semibold shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> ${esc(loc.hoursLabel)}</span>
       </div>
       <div class="flex items-center gap-4 shrink-0">
@@ -1314,7 +1402,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       <a href="#home" onclick="switchSitePage('home');return false;" class="flex items-center gap-3 min-w-0 no-underline">
         ${
           logoUrl
-            ? `<div class="p-1 rounded-lg bg-white shrink-0"><img src="${esc(logoUrl)}" class="official-logo" alt="${esc(lead.businessName)}" onerror="this.parentElement.style.display='none';this.parentElement.nextElementSibling.style.display='flex';" /></div><div class="hidden w-10 h-10 rounded-xl items-center justify-center font-extrabold text-white text-xs shrink-0 shadow-sm" style="background:var(--primary);">${esc(initials)}</div>`
+            ? `<div class="px-2.5 py-1 rounded-xl bg-white border border-slate-200/75 shadow-2xs shrink-0"><img src="${esc(logoUrl)}" class="official-logo" alt="${esc(lead.businessName)}" onerror="this.parentElement.style.display='none';this.parentElement.nextElementSibling.style.display='flex';" /></div><div class="hidden w-10 h-10 rounded-xl items-center justify-center font-extrabold text-white text-xs shrink-0 shadow-sm" style="background:var(--primary);">${esc(initials)}</div>`
             : `<div class="w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-white text-xs shrink-0 shadow-sm" style="background:var(--primary);">${esc(initials)}</div>`
         }
         <div class="min-w-0">
@@ -1414,26 +1502,26 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         <div class="grid grid-cols-1 sm:grid-cols-2 ${lead._activeBackend.hasSlotBooking ? 'lg:grid-cols-6' : 'lg:grid-cols-5'} gap-3 items-end">
           <div>
             <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Your Name *</label>
-            <input type="text" id="qb-name" placeholder="Full Name" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-slate-400" />
+            <input type="text" id="qb-name" placeholder="Full Name" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:outline-none focus:border-slate-400" />
           </div>
           <div>
             <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Phone / WhatsApp *</label>
-            <input type="tel" id="qb-phone" placeholder="Mobile Number" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-slate-400" />
+            <input type="tel" id="qb-phone" placeholder="Mobile Number" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:outline-none focus:border-slate-400" />
           </div>
           <div>
             <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">${esc(p.navServiceWord)}</label>
-            <select id="qb-item" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+            <select id="qb-item" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white text-slate-900">
               ${offerings.map((o) => `<option value="${esc(o.title)}">${esc(o.title)}</option>`).join('')}
             </select>
           </div>
           <div>
             <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Preferred Date</label>
-            <input type="date" id="qb-date" min="${todayIso}" value="${todayIso}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+            <input type="date" id="qb-date" min="${todayIso}" value="${todayIso}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm" />
           </div>
           ${lead._activeBackend.hasSlotBooking ? `
             <div>
               <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Time Slot</label>
-              <select id="qb-slot" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+              <select id="qb-slot" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white text-slate-900">
                 ${lead._activeBackend.timeSlots.map((sl) => `<option value="${esc(sl)}">${esc(sl)}</option>`).join('')}
               </select>
             </div>
@@ -1504,11 +1592,11 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   </div>
 
   <!-- PAGE SECTION: SERVICES / PRODUCTS CATALOGUE (5 COMPLETELY DIFFERENT VISUAL ARCHITECTURES!) -->
-  <section id="services" data-page-sec="home services" class="max-w-7xl mx-auto px-5 sm:px-8 py-14 md:py-20 gsap-reveal">
-    <div class="flex flex-wrap items-end justify-between gap-4 mb-9">
+  <section id="services" data-page-sec="home services" class="max-w-7xl mx-auto px-5 sm:px-8 py-11 md:py-14 gsap-reveal">
+    <div class="flex flex-wrap items-end justify-between gap-4 mb-7">
       <div>
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-[0.16em] mb-2" style="background:color-mix(in srgb, var(--primary) 13%, var(--surface)); color:var(--primary);" data-i18n-ta="சிறப்புப் பிரிவுகள் & தயாரிப்புகள்">Signature ${esc(p.navServiceWord)}</div>
-        <h2 class="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-slate-950" style="font-family:var(--font-head);">Explore Our ${esc(p.navServiceWord)}</h2>
+        <h2 class="text-2xl sm:text-3xl font-bold tracking-tight" style="font-family:var(--font-head); color:var(--text);">Explore Our ${esc(p.navServiceWord)}</h2>
       </div>
       <div class="no-print flex flex-wrap items-center gap-2">
         ${recipe.enableLiveSearch ? `
@@ -1719,12 +1807,12 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
 
   <!-- PAGE SECTION: PHOTO GALLERY -->
   ${photoList.length > 0 ? `
-    <section id="gallery" data-page-sec="home gallery" class="py-14 md:py-20 bg-white border-y border-slate-200/80 gsap-reveal">
+    <section id="gallery" data-page-sec="home gallery" class="py-11 md:py-14 bg-white border-y border-slate-200/80 gsap-reveal">
       <div class="max-w-7xl mx-auto px-5 sm:px-8">
-        <div class="flex flex-wrap items-end justify-between gap-4 mb-8">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-7">
           <div>
             <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] mb-1.5" style="color:var(--primary);" data-i18n-ta="புகைப்படத் தொகுப்பு">Visual Showcase</div>
-            <h2 class="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-slate-950" style="font-family:var(--font-head);">Inside ${esc(lead.businessName)}</h2>
+            <h2 class="text-2xl sm:text-3xl font-bold tracking-tight" style="font-family:var(--font-head); color:var(--text);">Inside ${esc(lead.businessName)}</h2>
           </div>
           <span class="text-xs font-semibold text-slate-500">Click any photograph for Full-Screen High Definition View</span>
         </div>
@@ -1756,7 +1844,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   ` : ''}
 
   <!-- PAGE SECTION: ABOUT US, 3-STEP PROCESS, CUSTOMER REVIEWS & FAQ -->
-  <section id="about" data-page-sec="home about" class="max-w-7xl mx-auto px-5 sm:px-8 py-14 md:py-20 space-y-16 gsap-reveal">
+  <section id="about" data-page-sec="home about" class="max-w-7xl mx-auto px-5 sm:px-8 py-11 md:py-14 space-y-12 gsap-reveal">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
       <div class="lg:col-span-6">
         <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] mb-1.5" style="color:var(--primary);" data-i18n-ta="எங்கள் வரலாறு & தரம்">About &amp; Quality Promise</div>
@@ -1829,45 +1917,40 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   </section>
 
   <!-- PAGE SECTION: CONTACT, LIVE EMBEDDED INTERACTIVE MAP & WORKING SQLITE FORM -->
-  <section id="contact" data-page-sec="home contact" class="max-w-7xl mx-auto px-5 sm:px-8 pb-20 gsap-reveal">
+  <section id="contact" data-page-sec="home contact" class="max-w-7xl mx-auto px-5 sm:px-8 pb-14 gsap-reveal">
     <div class="rounded-3xl overflow-hidden shadow-[0_22px_55px_rgba(15,23,42,0.08)] border border-slate-200/85 bg-white grid grid-cols-1 lg:grid-cols-12">
       <div class="lg:col-span-5 p-7 sm:p-9 text-white flex flex-col justify-between" style="background:linear-gradient(145deg, ${p.dark} 0%, color-mix(in srgb, var(--primary) 62%, #090d16) 100%);">
         <div>
           <div class="text-[11px] font-bold uppercase tracking-[0.18em] text-white/70 mb-2">Location &amp; Direct Desk</div>
           <h3 class="text-2xl font-bold mb-3" style="font-family:var(--font-head);">${esc(lead.businessName)}</h3>
           <div class="space-y-3 text-sm mb-6">
-            <div class="flex items-start gap-2.5">${SVG.pin} <span class="text-white/90">${esc(lead.city)}</span></div>
+            <div class="flex items-start gap-2.5">${SVG.pin} <span class="text-white/95 leading-snug">${esc(fullStreetAddress)}</span></div>
             <div class="flex items-center gap-2.5">${SVG.clock} <span class="text-emerald-300 font-semibold">${esc(loc.hoursLabel)}</span></div>
             <div class="flex items-center gap-2.5">${SVG.phone} <a href="tel:${esc(dialDigits)}" class="font-bold text-white underline">${esc(lead.phone)}</a></div>
             <div class="flex items-center gap-2.5">${SVG.mail} <a href="mailto:${esc(lead.email)}" class="text-white/90 break-all">${esc(lead.email)}</a></div>
           </div>
 
           <div
-            class="no-print relative rounded-2xl overflow-hidden border border-white/20 shadow-lg bg-slate-900 h-56 mb-4 cursor-pointer"
-            title="Click to interact with map"
-            onclick="const f=this.querySelector('iframe'); if(f) f.style.pointerEvents='auto';"
-            onmouseleave="const f=this.querySelector('iframe'); if(f) f.style.pointerEvents='none';"
+            class="no-print relative rounded-2xl overflow-hidden border border-white/25 shadow-lg bg-slate-100 h-56 mb-4"
+            title="Official Location Map"
           >
             <iframe
               title="Location Map for ${esc(lead.businessName)}"
-              src="https://maps.google.com/maps?q=${mapQuery}&t=&z=14&ie=UTF8&iwloc=&output=embed"
-              class="w-full h-full border-0"
-              style="pointer-events:none;"
-              loading="lazy"
+              src="https://maps.google.com/maps?q=${mapQuery}&t=&z=15&ie=UTF8&iwloc=&output=embed"
+              class="w-full h-full border-0 bg-slate-100"
+              loading="eager"
               referrerpolicy="no-referrer-when-downgrade"
             ></iframe>
           </div>
         </div>
-        ${lead.mapsUrl ? `
-          <a href="${esc(lead.mapsUrl)}" target="_blank" rel="noopener" class="no-print inline-flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition">
-            ${SVG.pin} <span>Open Turn-by-Turn Directions in Google Maps ↗</span>
-          </a>
-        ` : ''}
+        <a href="${esc(lead.mapsUrl || `https://www.google.com/maps/search/?api=1&query=${mapQuery}`)}" target="_blank" rel="noopener" class="no-print inline-flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition">
+          ${SVG.pin} <span>Open Turn-by-Turn Directions in Google Maps ↗</span>
+        </a>
       </div>
 
-      <div class="lg:col-span-7 p-7 sm:p-10">
+      <div class="lg:col-span-7 p-7 sm:p-10 bg-white text-slate-900">
         <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] mb-1.5" style="color:var(--primary);" data-i18n-ta="நேரடி தகவல் & ஆர்டர் படிவம்">Priority Order, Enquiry &amp; Callback Desk</div>
-        <h3 class="text-2xl font-bold mb-2" style="font-family:var(--font-head);" data-i18n-ta="உங்கள் தேவையை இங்கே அனுப்புங்கள்">Send an Official Enquiry</h3>
+        <h3 class="text-2xl font-bold mb-2 text-slate-950" style="font-family:var(--font-head);" data-i18n-ta="உங்கள் தேவையை இங்கே அனுப்புங்கள்">Send an Official Enquiry</h3>
         <p class="text-xs sm:text-sm text-slate-500 mb-6">Your request is logged directly with ${esc(lead.businessName)}'s priority desk for immediate follow-up.</p>
 
         <input type="text" id="f-hp" class="hidden" tabindex="-1" autocomplete="off" />
@@ -1926,22 +2009,27 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     </div>
   </section>
 
-  <!-- Skill 09: 4-Column Executive Footer (Owner Admin link shown ONLY when needsOwnerAdmin === true!) -->
-  <footer class="text-white/80 pt-14 pb-10 px-5 sm:px-8 text-xs border-t border-white/10" style="background:var(--dark);">
-    <div class="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-9 pb-10 border-b border-white/10">
+  <!-- Skill 09 + BS-13: 4-Column Executive Footer + Mandatory Legal Policies (Privacy / Terms / Refund) -->
+  <footer class="text-white/80 pt-12 pb-20 px-5 sm:px-8 text-xs border-t border-white/10" style="background:var(--dark);">
+    <div class="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pb-9 border-b border-white/10">
       <div>
         <div class="text-white font-extrabold text-base mb-2">${esc(lead.businessName)}</div>
-        <p class="text-white/65 leading-relaxed mb-4">${esc(lead.category)} serving ${esc(lead.city)}. ${esc(lead.yearsRunning || '')}</p>
+        <p class="text-white/65 leading-relaxed mb-3">${esc(lead.category)} — ${esc(fullStreetAddress)}.</p>
         <div class="text-emerald-300 font-semibold">${esc(loc.hoursLabel)}</div>
       </div>
       <div>
-        <div class="text-white font-bold uppercase tracking-wider text-[11px] mb-3">Navigation</div>
+        <div class="text-white font-bold uppercase tracking-wider text-[11px] mb-3">Navigation &amp; Policies</div>
         <ul class="space-y-2">
           <li><button type="button" onclick="switchSitePage('home')" class="hover:text-white">Home Overview</button></li>
           <li><button type="button" onclick="switchSitePage('about')" class="hover:text-white">About &amp; Quality</button></li>
           <li><button type="button" onclick="switchSitePage('services')" class="hover:text-white">${esc(p.navServiceWord)}</button></li>
           ${photoList.length > 0 ? `<li><button type="button" onclick="switchSitePage('gallery')" class="hover:text-white">Visual Gallery</button></li>` : ''}
           <li><button type="button" onclick="switchSitePage('contact')" class="hover:text-white">Contact &amp; Map</button></li>
+          <li class="pt-1 border-t border-white/10 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-white/70">
+            <button type="button" onclick="openLegalPolicyModal('privacy')" class="hover:text-white underline underline-offset-2">Privacy Policy</button>
+            <button type="button" onclick="openLegalPolicyModal('terms')" class="hover:text-white underline underline-offset-2">Terms</button>
+            <button type="button" onclick="openLegalPolicyModal('refund')" class="hover:text-white underline underline-offset-2">Refund &amp; Delivery</button>
+          </li>
         </ul>
       </div>
       <div>
@@ -1953,7 +2041,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       <div>
         <div class="text-white font-bold uppercase tracking-wider text-[11px] mb-3">Official Contact</div>
         <div class="space-y-2 text-white/75 mb-4">
-          <div>${esc(lead.city)}</div>
+          <div class="leading-snug">${esc(fullStreetAddress)}</div>
           <div><a href="tel:${esc(dialDigits)}" class="text-white font-bold hover:underline">${esc(primaryPhoneClean)}</a></div>
           <div class="break-all">${esc(lead.email)}</div>
         </div>
@@ -1964,14 +2052,41 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         </div>
       </div>
     </div>
-    <div class="max-w-7xl mx-auto pt-6 flex flex-wrap justify-between items-center gap-3 text-white/55">
-      <div class="flex flex-wrap items-center gap-3">
+    <div class="max-w-7xl mx-auto pt-5 flex flex-wrap justify-between items-center gap-3 text-white/60">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
         <span>© ${new Date().getFullYear()} ${esc(lead.businessName)}. All rights reserved.</span>
+        <button type="button" onclick="openLegalPolicyModal('privacy')" class="hover:text-white underline underline-offset-2">Privacy Policy</button>
+        <button type="button" onclick="openLegalPolicyModal('terms')" class="hover:text-white underline underline-offset-2">Terms &amp; Conditions</button>
+        <button type="button" onclick="openLegalPolicyModal('refund')" class="hover:text-white underline underline-offset-2">Refund &amp; Delivery Policy</button>
         <span class="px-2.5 py-1 rounded-md bg-white/10 text-emerald-300 text-[11px] font-semibold">🔒 ${esc(require('./vimsSecuritySkillEngine').analyzeSecurityRecipe(lead).privacyFooterBadge)}</span>
       </div>
-      <button type="button" onclick="window.scrollTo({top:0,behavior:'smooth'})" class="no-print text-white/70 hover:text-white font-semibold">↑ Back to Top</button>
+      <button type="button" onclick="window.scrollTo({top:0,behavior:'smooth'})" class="no-print text-white/75 hover:text-white font-semibold">↑ Back to Top</button>
     </div>
   </footer>
+
+  <!-- BS-13: Mandatory Personalized Legal Compliance Modal (Privacy Policy, Terms & Conditions, Refund & Delivery Policy) -->
+  <div id="legal-policy-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div class="absolute inset-0 bg-slate-950/65 backdrop-blur-xs" onclick="closeLegalPolicyModal()"></div>
+    <div class="relative z-10 bg-white text-slate-900 rounded-3xl max-w-2xl w-full max-h-[84vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+        <div>
+          <div class="text-[10.5px] font-extrabold uppercase tracking-wider" style="color:var(--primary);">Official Legal &amp; Customer Protection Policy</div>
+          <h3 id="legal-modal-title" class="text-lg font-extrabold text-slate-900">Privacy Policy</h3>
+        </div>
+        <button type="button" onclick="closeLegalPolicyModal()" class="w-8 h-8 rounded-full bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-700">${SVG.close}</button>
+      </div>
+      <div class="px-6 pt-3 pb-2 border-b border-slate-100 flex flex-wrap gap-2 text-xs font-bold bg-white">
+        <button type="button" data-legal-tab="privacy" onclick="openLegalPolicyModal('privacy')" class="px-3 py-1.5 rounded-lg border border-slate-200">Privacy Policy</button>
+        <button type="button" data-legal-tab="terms" onclick="openLegalPolicyModal('terms')" class="px-3 py-1.5 rounded-lg border border-slate-200">Terms &amp; Conditions</button>
+        <button type="button" data-legal-tab="refund" onclick="openLegalPolicyModal('refund')" class="px-3 py-1.5 rounded-lg border border-slate-200">Refund &amp; Delivery Policy</button>
+      </div>
+      <div id="legal-modal-body" class="p-6 overflow-y-auto text-xs sm:text-sm text-slate-700 leading-relaxed space-y-3.5"></div>
+      <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3 text-xs text-slate-500">
+        <span class="truncate">${esc(lead.businessName)} • ${esc(primaryPhoneClean)}</span>
+        <button type="button" onclick="closeLegalPolicyModal()" class="px-4 py-2 rounded-xl text-white font-bold shrink-0" style="background:var(--primary);">Close</button>
+      </div>
+    </div>
+  </div>
 
   <!-- BS-05: Conditional Slide-Over Shopping / Pharmacy Cart Drawer (Rendered ONLY when hasCommerceCart === true!) -->
   ${lead._activeBackend.hasCommerceCart ? `
@@ -2082,20 +2197,20 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     </div>
   </div>
 
-  <!-- Floating Quick Conversion Pill (+ Conditional Cart Trigger) -->
-  <div class="floating-cta no-print fixed bottom-5 right-5 z-40 flex items-center gap-2">
+  <!-- UI-47 Compact Non-Overlapping Floating Quick Conversion Pill -->
+  <div class="floating-cta no-print fixed bottom-3.5 right-3.5 z-30 flex items-center gap-1.5 bg-white/85 backdrop-blur-md p-1.5 rounded-full shadow-lg border border-slate-200/80">
     ${lead._activeBackend.hasCommerceCart ? `
-      <button type="button" onclick="toggleCartDrawer(true)" class="px-4 py-3 rounded-full bg-slate-950 text-white text-xs font-extrabold shadow-xl inline-flex items-center gap-1.5 transition hover:scale-[1.03]">
+      <button type="button" onclick="toggleCartDrawer(true)" class="px-3.5 py-2 rounded-full bg-slate-950 text-white text-[11.5px] font-extrabold inline-flex items-center gap-1.5 transition hover:opacity-95">
         <span>🛒 Cart (<span id="cart-badge-count">0</span>)</span>
       </button>
     ` : ''}
     ${waDigits.length >= 10 ? `
-      <a href="https://wa.me/${esc(waDigits)}?text=${encodeURIComponent(`Hello ${lead.businessName}, I visited your website and would like to enquire.`)}" target="_blank" rel="noopener" class="px-4 py-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xl inline-flex items-center gap-1.5 transition hover:scale-[1.03]">
-        ${SVG.wa} <span>WhatsApp</span>
+      <a href="https://wa.me/${esc(waDigits)}?text=${encodeURIComponent(`Hello ${lead.businessName}, I visited your website and would like to enquire.`)}" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11.5px] font-extrabold inline-flex items-center gap-1.5 transition">
+        ${SVG.wa} <span class="hidden sm:inline">WhatsApp</span>
       </a>
     ` : ''}
-    <a href="tel:${esc(dialDigits)}" class="px-4 py-3 rounded-full text-white text-xs font-extrabold shadow-xl inline-flex items-center gap-1.5 transition hover:scale-[1.03]" style="background:var(--primary);">
-      ${SVG.phone} <span>Call</span>
+    <a href="tel:${esc(dialDigits)}" class="px-3.5 py-2 rounded-full text-white text-[11.5px] font-extrabold inline-flex items-center gap-1.5 transition hover:opacity-95" style="background:var(--primary);">
+      ${SVG.phone} <span class="hidden sm:inline">Call</span>
     </a>
   </div>
 
@@ -2108,6 +2223,9 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     const WA_DIGITS = "${esc(waDigits)}";
     const BIZ_NAME = "${esc(lead.businessName)}";
     const DESK_PHONE = "${esc(primaryPhoneClean)}";
+    const BIZ_EMAIL = "${esc(lead.email)}";
+    const BIZ_ADDR = "${esc(fullStreetAddress)}";
+    const PRIVACY_STATUTE = "${esc(require('./vimsSecuritySkillEngine').analyzeSecurityRecipe(lead).privacyFooterBadge)}";
     const OFFERINGS_DATA = ${JSON.stringify(offerings)};
     const BACKEND_FLAGS = ${JSON.stringify({
       hasCommerceCart: lead._activeBackend.hasCommerceCart,
@@ -2550,9 +2668,72 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
 
     function closeItemModal() {
       const modal = document.getElementById('item-modal');
+      if (!modal) return;
       modal.classList.add('hidden');
       modal.classList.remove('flex');
     }
+
+    // BS-13: Interactive Legal Policy Modal (Privacy Policy, Terms & Conditions, Refund & Delivery Policy)
+    const LEGAL_POLICY_DOCS = {
+      privacy: {
+        title: 'Privacy Policy — ' + BIZ_NAME,
+        html:
+          '<p><strong>1. Data Controller & Official Contact:</strong> This website is operated for <strong>' + BIZ_NAME + '</strong>, located at ' + BIZ_ADDR + ' (Official Desk: ' + DESK_PHONE + ' | ' + BIZ_EMAIL + ').</p>' +
+          '<p><strong>2. Information We Collect:</strong> We collect only the contact and order/appointment details you voluntarily submit (such as your name, mobile/WhatsApp number, delivery address, and requested items or dates) strictly to fulfil your order, reservation, or enquiry.</p>' +
+          '<p><strong>3. Payment Security:</strong> Online payments are processed exclusively through PCI-DSS Level-1 encrypted Razorpay Checkout (UPI / Cards / NetBanking). ' + BIZ_NAME + ' never stores your card numbers, UPI PINs, or banking credentials on our servers.</p>' +
+          '<p><strong>4. Data Protection & Statutory Rights:</strong> Your personal data is never sold or rented to third-party marketers and is protected in accordance with <strong>' + PRIVACY_STATUTE + '</strong>. To request data access, correction, or deletion, contact ' + BIZ_EMAIL + ' or call ' + DESK_PHONE + '.</p>'
+      },
+      terms: {
+        title: 'Terms & Conditions — ' + BIZ_NAME,
+        html:
+          '<p><strong>1. Official Offerings & Pricing:</strong> All product/service descriptions, pack weights, and indicative tariffs displayed on ' + BIZ_NAME + ' are subject to live stock/slot availability and applicable statutory taxes (' + BACKEND_FLAGS.taxLabel + ').</p>' +
+          '<p><strong>2. Order & Booking Confirmation:</strong> Submitting an online cart order, slot reservation, or Razorpay advance generates an official reference number and receipt. Our priority desk at ' + DESK_PHONE + ' may contact you to confirm custom specifications or dispatch schedules.</p>' +
+          '<p><strong>3. Brand & Content Authenticity:</strong> All trademarks, brand logos, product names, and photographs belong to <strong>' + BIZ_NAME + '</strong> and their respective rights holders. Unauthorised commercial reproduction is prohibited.</p>' +
+          '<p><strong>4. Customer Conduct & Jurisdiction:</strong> Fraudulent bookings, automated bot submissions, or misuse of payment gateways are strictly blocked. Any disputes are subject to the local jurisdiction of ' + BIZ_ADDR + '.</p>'
+      },
+      refund: {
+        title: 'Refund, Cancellation & Delivery Policy — ' + BIZ_NAME,
+        html:
+          '<p><strong>1. Order / Appointment Cancellation:</strong> You may request cancellation or rescheduling by calling <strong>' + DESK_PHONE + '</strong> or emailing <strong>' + BIZ_EMAIL + '</strong> before dispatch, kitchen preparation, or scheduled appointment commencement.</p>' +
+          '<p><strong>2. Quality Assurance & Replacement:</strong> Fresh food/mithai, custom-prepared items, and perishable goods are hygienically packed per batch. In the unlikely event of transit damage or wrong item delivery, please notify our desk within 24 hours with your order reference for prompt replacement or resolution.</p>' +
+          '<p><strong>3. Delivery & Pickup Timelines:</strong> Local orders and confirmed bookings are fulfilled during official operating hours from ' + BIZ_ADDR + '. Delivery timelines vary by locality and bulk order quantity.</p>' +
+          '<p><strong>4. Refund Processing:</strong> Approved refunds for eligible online payments made via Razorpay are credited back to the original payment source (UPI / Bank Card / NetBanking) within <strong>5–7 working days</strong>.</p>'
+      }
+    };
+
+    function openLegalPolicyModal(kind) {
+      const key = LEGAL_POLICY_DOCS[kind] ? kind : 'privacy';
+      const doc = LEGAL_POLICY_DOCS[key];
+      const modal = document.getElementById('legal-policy-modal');
+      if (!modal) return;
+      document.getElementById('legal-modal-title').textContent = doc.title;
+      document.getElementById('legal-modal-body').innerHTML = doc.html;
+      document.querySelectorAll('[data-legal-tab]').forEach((btn) => {
+        const active = btn.getAttribute('data-legal-tab') === key;
+        btn.style.background = active ? 'var(--primary)' : '#ffffff';
+        btn.style.color = active ? '#ffffff' : '#334155';
+        btn.style.borderColor = active ? 'var(--primary)' : '#e2e8f0';
+      });
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeLegalPolicyModal() {
+      const modal = document.getElementById('legal-policy-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') {
+        closeItemModal();
+        closeRazorpayPayModal();
+        closeLegalPolicyModal();
+        toggleCartDrawer(false);
+        toggleMobileDrawer(false);
+      }
+    });
 
     function enquireItem(idx) {
       const item = OFFERINGS_DATA[idx];

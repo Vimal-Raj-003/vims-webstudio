@@ -119,6 +119,116 @@ async function proxyBusinessAsset(rawUrl, refererHint = '') {
   return entry;
 }
 
+// UI-46: Binary Image Header Inspector (PNG / JPEG / WebP) to block sliced text fragments ("hna"), tiny badges & extreme banner strips!
+function getImageDimensions(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 30) return { width: 0, height: 0 };
+  try {
+    // 1. PNG: 89 50 4E 47 0D 0A 1A 0A + IHDR at byte 16..23
+    if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47) {
+      return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+    }
+    // 2. WebP: RIFF....WEBP
+    if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') {
+      const chunk = buf.toString('ascii', 12, 16);
+      if (chunk === 'VP8 ' && buf.length >= 30) {
+        return { width: buf.readUInt16LE(26) & 0x3fff, height: buf.readUInt16LE(28) & 0x3fff };
+      }
+      if (chunk === 'VP8L' && buf.length >= 25) {
+        const b = buf.readUInt32LE(21);
+        return { width: (b & 0x3fff) + 1, height: ((b >>> 14) & 0x3fff) + 1 };
+      }
+      if (chunk === 'VP8X' && buf.length >= 30) {
+        return { width: 1 + buf.readUIntLE(24, 3), height: 1 + buf.readUIntLE(27, 3) };
+      }
+    }
+    // 3. JPEG: FF D8 ... SOF markers (FF C0..CF except C4, C8, CC)
+    if (buf[0] === 0xff && buf[1] === 0xd8) {
+      let offset = 2;
+      while (offset + 9 < buf.length) {
+        if (buf[offset] !== 0xff) { offset++; continue; }
+        let marker = buf[offset + 1];
+        while (marker === 0xff && offset + 2 < buf.length) {
+          offset++;
+          marker = buf[offset + 1];
+        }
+        if (marker === 0xd9 || marker === 0xda) break;
+        if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+          return {
+            height: buf.readUInt16BE(offset + 5),
+            width: buf.readUInt16BE(offset + 7)
+          };
+        }
+        if (offset + 4 >= buf.length) break;
+        const segLen = buf.readUInt16BE(offset + 2);
+        if (segLen < 2) break;
+        offset += 2 + segLen;
+      }
+    }
+  } catch (e) {}
+  return { width: 0, height: 0 };
+}
+
+function isQualityProductOrShowcaseBuffer(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 9500) return false;
+  const { width, height } = getImageDimensions(buf);
+  if (width > 0 && height > 0) {
+    if (width < 240 || height < 180) return false;
+    const ratio = width / height;
+    if (ratio > 2.65 || ratio < 0.42) return false;
+  }
+  return true;
+}
+
+function extractFullAddressFromHtml(html) {
+  if (!html) return '';
+  // 1. Check JSON-LD PostalAddress
+  const ldRegex = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let lm;
+  while ((lm = ldRegex.exec(html)) !== null) {
+    try {
+      const rawJson = lm[1].trim();
+      const streetM = rawJson.match(/"streetAddress"\s*:\s*"([^"]{6,140})"/i);
+      const locM = rawJson.match(/"addressLocality"\s*:\s*"([^"]{2,60})"/i);
+      const regM = rawJson.match(/"addressRegion"\s*:\s*"([^"]{2,50})"/i);
+      const pinM = rawJson.match(/"postalCode"\s*:\s*"([0-9A-Za-z\s-]{4,12})"/i);
+      if (streetM) {
+        const parts = [streetM[1], locM ? locM[1] : '', regM ? regM[1] : '', pinM ? pinM[1] : '']
+          .map((x) => cleanText(x))
+          .filter(Boolean);
+        const joined = parts.join(', ').replace(/,\s*,/g, ', ').trim();
+        if (joined.length >= 16 && joined.length <= 185) return joined;
+      }
+    } catch (e) {}
+  }
+
+  // 2. Check <address>...</address> tags
+  const addrTagRegex = /<address\b[^>]*>([\s\S]{15,450}?)<\/address>/gi;
+  let am;
+  while ((am = addrTagRegex.exec(html)) !== null) {
+    const cleaned = cleanText(am[1]).replace(/\s*(?:phone|tel|mobile|email|e-mail)\s*[:\-].*$/i, '').trim();
+    if (cleaned.length >= 16 && cleaned.length <= 185 && /\d/.test(cleaned)) {
+      return cleaned;
+    }
+  }
+
+  // 3. Scan cleaned text lines/blocks for Indian 6-digit PIN or street + ZIP patterns
+  const blocks = String(html)
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .split(/<\/(?:p|div|li|td|span|br)>/i);
+  for (const blk of blocks) {
+    const txt = cleanText(blk);
+    if (txt.length < 18 || txt.length > 200) continue;
+    if (/cookie|privacy|copyright|all rights|powered by/i.test(txt)) continue;
+    const hasStreetWord = /\b(no\.?\s*\d+|door\s*no|plot\s*no|street|st\.|road|rd\.|salai|nagar|puram|colony|avenue|ave|blvd|suite|floor|cross|layout|bazar|bazaar|junction)\b/i.test(txt);
+    const hasPin = /\b\d{6}\b|\b[A-Z]{2}\s+\d{5}\b/.test(txt);
+    if (hasStreetWord && hasPin) {
+      return txt.replace(/^(?:address|registered office|corporate office|head office|location|reach us)\s*[:\-–]\s*/i, '').trim();
+    }
+  }
+  return '';
+}
+
 function cleanText(str) {
   return String(str || '')
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
@@ -197,7 +307,7 @@ function extractPhotoCandidatesFromHtml(html, baseUrl, logoUrls = []) {
   const addPhoto = (rawUrl, altText = '') => {
     const abs = resolveAbsUrl(rawUrl, baseUrl);
     if (!abs || logoSet.has(abs)) return;
-    if (/(logo|favicon|icon|sprite|spacer|blank|pixel|loader|spinner|arrow|btn|button|badge|flag|star|rating|facebook|twitter|instagram|whatsapp|linkedin|youtube|map-pin|captcha|\.svg(\?|$)|\.ico(\?|$)|\.gif(\?|$))/i.test(abs)) {
+    if (/(logo|favicon|icon|sprite|spacer|blank|pixel|loader|spinner|arrow|btn|button|badge|flag|star|rating|facebook|twitter|instagram|whatsapp|linkedin|youtube|map-pin|captcha|slice|wordmark|text-img|divider|ribbon|payment|upi|fssai|visa|mastercard|\.svg(\?|$)|\.ico(\?|$)|\.gif(\?|$))/i.test(abs)) {
       return;
     }
     if (!found.some(p => p.url === abs)) {
@@ -386,18 +496,21 @@ async function collectFullBrandData(lead, { hostingerIp, baseDomain, useHeadless
     }
   }
 
-  // Validate top 18 candidate photos in parallel (keep real photos >= 3.2 KB so zero broken icons/1px spacers!)
+  // Validate top 24 candidate photos in parallel using UI-46 Binary Dimension & Aspect-Ratio Gate (>= 9.5 KB, >= 240x180, non-strip!)
   const verifiedPhotos = [];
-  const checkBatch = rawPhotoCandidates.slice(0, 18);
+  const checkBatch = rawPhotoCandidates.slice(0, 24);
   const photoChecks = await Promise.all(
     checkBatch.map(async (item) => {
       const asset = await proxyBusinessAsset(item.url, baseUrl);
-      if (asset && asset.buffer.length >= 3200) {
+      if (asset && isQualityProductOrShowcaseBuffer(asset.buffer)) {
+        const dims = getImageDimensions(asset.buffer);
         return {
           rawUrl: item.url,
           proxyUrl: `/api/asset-proxy?url=${encodeURIComponent(item.url)}`,
           alt: item.alt || item.pageLabel || '',
-          bytes: asset.buffer.length
+          bytes: asset.buffer.length,
+          width: dims.width,
+          height: dims.height
         };
       }
       return null;
@@ -459,6 +572,17 @@ async function collectFullBrandData(lead, { hostingerIp, baseDomain, useHeadless
     }
   } else if (!lead.ownerEmail && lead.email) {
     lead.ownerEmail = lead.email;
+  }
+
+  // UI-46: Extract Full Official Street Address + PIN/ZIP and Direct tel: Phone from the client's real website!
+  const extractedAddress = extractFullAddressFromHtml(combinedHtml);
+  if (extractedAddress) {
+    lead.fullAddress = extractedAddress;
+  }
+  const telMatch = combinedHtml.match(/href\s*=\s*["']tel:([+\d\s()-]{8,22})["']/i);
+  const extractedPhone = telMatch ? cleanText(telMatch[1]) : '';
+  if (extractedPhone && (!lead.phone || /0000/.test(lead.phone))) {
+    lead.phone = extractedPhone;
   }
 
   const ytMatch = combinedHtml.match(/https?:\/\/(?:www\.)?(?:youtube\.com\/(?:@|channel\/|c\/|user\/)[^\s"'<>]+|youtu\.be\/[^\s"'<>]+)/i);
@@ -523,6 +647,8 @@ async function collectFullBrandData(lead, { hostingerIp, baseDomain, useHeadless
     extractedNavItems: navItems,
     pageTitle,
     metaDescription,
+    extractedAddress: extractedAddress || lead.fullAddress || '',
+    extractedPhone,
     discoveredEmail: lead.email,
     detectedFlaws,
     proposedImprovements: [
@@ -539,5 +665,8 @@ async function collectFullBrandData(lead, { hostingerIp, baseDomain, useHeadless
 
 module.exports = {
   proxyBusinessAsset,
-  collectFullBrandData
+  collectFullBrandData,
+  getImageDimensions,
+  isQualityProductOrShowcaseBuffer,
+  extractFullAddressFromHtml
 };
