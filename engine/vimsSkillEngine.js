@@ -86,7 +86,10 @@ const FRONTEND_54_SKILLS_VAULT = [
   { code: 'UI-44', ms: 'MS6', name: 'Direct-Response Conversion Copy & CRO', repo: 'coreyhaines31/marketingskills (copywriting + cro)' },
   { code: 'UI-45', ms: 'MS7', name: 'Brand-Harmonized Palette & 100% WCAG Contrast Lock', repo: 'VIMS Quality Lock MS7' },
   { code: 'UI-46', ms: 'MS7', name: 'Authentic Client Asset, Product Name, Logo & Zero Stock-Pollution Lock', repo: 'VIMS Quality Lock MS7' },
-  { code: 'UI-47', ms: 'MS7', name: 'Crisp Medium Copy, Deduplicated Story & Equal Grid Layout Lock', repo: 'VIMS Quality Lock MS7' }
+  { code: 'UI-47', ms: 'MS7', name: 'Crisp Medium Copy, Deduplicated Story & Equal Grid Layout Lock', repo: 'VIMS Quality Lock MS7' },
+  { code: 'UI-48', ms: 'MS8', name: '10-Yr Senior Architect Live Chrome DOM Reviewer & Pattern-Locked Modifier', repo: 'VIMS Quality Lock MS8' },
+  { code: 'UI-49', ms: 'MS9', name: 'Face-Safe Upper-Focal Image Framing (Zero Head/Face Cutoff) & Zero Broken Assets', repo: 'VIMS Quality Lock MS9' },
+  { code: 'UI-50', ms: 'MS9', name: 'Zero Text Overlap, Zero Word Cutoff & Live WCAG 4.5:1 Contrast Verification', repo: 'VIMS Quality Lock MS9' }
 ];
 
 // ============================================================================
@@ -719,6 +722,90 @@ const VERTICAL_FRONTEND_RECIPES = {
     ]
   },
 
+  wellness_advisory: {
+    vertical: 'wellness_advisory',
+    contentFamily: 'wellness_advisory',
+    verticalLabel: 'Holistic Wellness, Preventive Health & Lifestyle Advisory Studio',
+    layoutStyle: 'editorial',
+    cardVariant: 'botanical-petal',
+    motionProfile: 'warm-artisan-spring',
+    enableLenis: true, enableGsapReveal: true, enableSpotlight: true, enableMarquee: true, enablePackPills: false, enableLiveSearch: false, enable3dCanvas: false,
+    fontHead: "'Fraunces', 'Playfair Display', Georgia, serif",
+    fontBody: "'DM Sans', 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
+    bg: '#FBFCF8', surface: '#ffffff', dark: '#0E2A1D', primary: '#14532D', accent: '#D97706', text: '#0E2A1D', muted: '#3f594b',
+    navServiceWord: 'Wellness Programs', schemaType: 'HealthAndBeautyBusiness',
+    heroFallbackUrls: [
+      'https://images.unsplash.com/photo-1545205597-3d9d02c29597?auto=format&fit=crop&w=1200&q=82',
+      'https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=1200&q=82'
+    ],
+    marqueeItems: ['Personalized Holistic Wellness Plans', '1-on-1 Nutrition & Metabolic Guidance', 'Stress Recovery & Mindful Longevity', 'Evidence-Based Preventive Care', 'Private Studio & Online Consultations'],
+    selectedSkills: ['Tailwind CSS (v3/v4)', 'Fraunces + DM Sans Editorial Typography', 'Glassmorphism Luminous Frame Surfaces', 'Aceternity Botanical Spotlight Cards', 'Magic UI Wellness Marquee', 'Lenis Smooth Scroll', 'Swiper + GLightbox'],
+    itemSpecs: [
+      { title: '1-on-1 Holistic Health & Lifestyle Assessment', tag: 'Signature', query: 'holistic wellness consultation calm studio', fallbackUrl: 'https://images.unsplash.com/photo-1545205597-3d9d02c29597?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Clinical Nutrition & Gut-Metabolic Balance Plan', tag: 'Signature', query: 'healthy whole food nutrition bowl fresh herbs', fallbackUrl: 'https://images.unsplash.com/photo-1490645935967-10de6ba17061?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Stress Recovery, Sleep & Breathwork Coaching', tag: 'Popular', query: 'meditation mindfulness sunlight calm room', fallbackUrl: 'https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Preventive Biomarker & Longevity Advisory', tag: 'Signature', query: 'modern wellness clinic consultation desk', fallbackUrl: 'https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Therapeutic Mobility, Yoga & Posture Reset', tag: 'Popular', query: 'gentle yoga wellness studio natural light', fallbackUrl: 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Executive & Corporate Employee Wellness Programs', tag: 'Custom', query: 'executive leadership wellness workshop bright', fallbackUrl: 'https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&w=960&q=80' }
+    ]
+  },
+
+  musical_instruments: {
+    vertical: 'musical_instruments',
+    contentFamily: 'musical_instruments',
+    verticalLabel: 'Classical & Contemporary Musical Instruments Showroom',
+    layoutStyle: 'editorial-luxury',
+    cardVariant: 'spotlight-lookbook',
+    motionProfile: 'cinematic-lenis-gsap',
+    enableLenis: true, enableGsapReveal: true, enableSpotlight: true, enableMarquee: true, enablePackPills: false, enableLiveSearch: true, enable3dCanvas: false,
+    fontHead: "'Cormorant Garamond', 'Playfair Display', Georgia, serif",
+    fontBody: "'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
+    bg: '#FDF9F3', surface: '#ffffff', dark: '#1E110A', primary: '#9A3412', accent: '#D97706', text: '#1C130E', muted: '#5F4B40',
+    navServiceWord: 'Instruments', schemaType: 'MusicStore',
+    heroFallbackUrls: [
+      'https://images.unsplash.com/photo-1511379938547-c1f69419868d?auto=format&fit=crop&w=1200&q=82',
+      'https://images.unsplash.com/photo-1507838153414-b4b713384a76?auto=format&fit=crop&w=1200&q=82'
+    ],
+    marqueeItems: ['Concert-Tuned Classical & Acoustic Instruments', 'Handcrafted Veena, Violin, Mridangam & Harmonium', 'Acoustic Guitars, Digital Pianos & Studio Gear', 'Master Luthier Tuning, Stringing & Repairs'],
+    selectedSkills: ['Tailwind CSS (v3/v4)', 'Cormorant Garamond Acoustic Heritage Fonts', 'Aceternity Warm Wood Spotlight Cards', 'Magic UI Concert Marquee', 'Mantine Instrument Search', 'Lenis Smooth Scroll', 'GLightbox'],
+    itemSpecs: [
+      { title: 'Concert Saraswati Veena, Sitar & Tanpura', tag: 'Signature', query: 'classical string musical instrument wood craftsmanship', fallbackUrl: 'https://images.unsplash.com/photo-1511379938547-c1f69419868d?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Handcrafted Violins, Bows & Rosin Kits', tag: 'Signature', query: 'classical violin wooden string instrument close up', fallbackUrl: 'https://images.unsplash.com/photo-1612225330812-01a9c6b355ec?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Acoustic, Classical & Electric Guitars', tag: 'Popular', query: 'acoustic guitar music store display', fallbackUrl: 'https://images.unsplash.com/photo-1510915361894-db8b60106cb1?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Digital Pianos, Keyboards & Scale-Change Harmoniums', tag: 'Popular', query: 'grand piano keys musical instrument', fallbackUrl: 'https://images.unsplash.com/photo-1520523839897-bd0b52f945a0?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Mridangam, Tabla, Drums & Percussion Ensemble', tag: 'Signature', query: 'drums percussion studio musical instruments', fallbackUrl: 'https://images.unsplash.com/photo-1519892300165-cb5542fb47c7?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Expert Instrument Tuning, Re-Skinning & Academy Supply', tag: 'Custom', query: 'music sheet studio microphones audio gear', fallbackUrl: 'https://images.unsplash.com/photo-1507838153414-b4b713384a76?auto=format&fit=crop&w=960&q=80' }
+    ]
+  },
+
+  handicrafts_gifts: {
+    vertical: 'handicrafts_gifts',
+    contentFamily: 'florist',
+    verticalLabel: 'Handmade Crafts, Crochet Gifts, Toys & Festive Boutique',
+    layoutStyle: 'editorial',
+    cardVariant: 'botanical-petal',
+    motionProfile: 'warm-artisan-spring',
+    enableLenis: true, enableGsapReveal: true, enableSpotlight: true, enableMarquee: true, enablePackPills: false, enableLiveSearch: true, enable3dCanvas: false,
+    fontHead: "'Fraunces', Georgia, serif",
+    fontBody: "'Space Grotesk', 'Plus Jakarta Sans', sans-serif",
+    bg: '#FFFBF0', surface: '#ffffff', dark: '#2E0E0A', primary: '#A8321A', accent: '#D97706', text: '#24120E', muted: '#664B43',
+    navServiceWord: 'Collections', schemaType: 'Store',
+    heroFallbackUrls: [
+      'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=1200&q=82',
+      'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=1200&q=82'
+    ],
+    marqueeItems: ['100% Handcrafted Artisan Creations', 'Personalized Bouquets, Keepsakes & Hampers', 'Festive Return Gifts & Custom Packaging', 'Pan-India Safe Gift Dispatch'],
+    selectedSkills: ['Tailwind CSS (v3/v4)', 'Fraunces + Space Grotesk Craft Fonts', 'Aceternity Warm Boutique Cards', 'Magic UI Artisan Marquee', 'Lenis Smooth Scroll', 'GLightbox'],
+    itemSpecs: [
+      { title: 'Handcrafted Keepsake Bouquets & Desk Decor', tag: 'Signature', query: 'handmade craft gift bouquet aesthetic', fallbackUrl: 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Artisan Crochet, Plushies & Keychain Charms', tag: 'Popular', query: 'yarn knitting crochet handmade craft', fallbackUrl: 'https://images.unsplash.com/photo-1584992236310-6edddc08acff?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Curated Birthday, Anniversary & Festive Gift Boxes', tag: 'Signature', query: 'luxury wrapped gift box ribbon hamper', fallbackUrl: 'https://images.unsplash.com/photo-1513885535751-8b9238bd345a?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Brass, Terracotta & Heritage Home Accents', tag: 'Popular', query: 'indian handicrafts pottery brass decor', fallbackUrl: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Wedding Return Gifts & Event Favor Hampers', tag: 'Custom', query: 'festive celebration gift hamper', fallbackUrl: 'https://images.unsplash.com/photo-1512909006721-3d6018887383?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Made-to-Order Personalized Name & Theme Creations', tag: 'Custom', query: 'artisan workshop crafting studio', fallbackUrl: 'https://images.unsplash.com/photo-1452860606245-08befc0ff44b?auto=format&fit=crop&w=960&q=80' }
+    ]
+  },
+
   industrial: {
     vertical: 'industrial',
     contentFamily: 'industrial',
@@ -786,6 +873,9 @@ function matchVerticalFromText(txt = '') {
   if (/\b(hotel|hotels|residency|resort|resorts|inn|lodge|mahal|banquet|banquets|woodlands|motel|palace\s*stay)\b|ஹோட்டல்/i.test(txt)) return 'hospitality';
   if (/\b(bakery|bakeries|cake|cakes|pastry|pastries|patisserie|pasticceria|puffs|croissant|sourdough|biscuit|cookie|cookies|confectionery|pies)\b|பேக்கரி/i.test(txt)) return 'bakery';
   if (/\b(restaurant|restaurants|biryani|chettinad|mess|bhavan|catering|cafe|coffee|bistro|steakhouse|grill|grills|dine|dining|kitchen|shawarma|mandi)\b|உணவகம்|பிரியாணி/i.test(txt)) return 'restaurant';
+  if (/\b(wellness|holistic|mindfulness|lifestyle\s*advisory|nutritionist|dietitian|dietician|naturopathy|rehab|counselling|counseling|psycholog|therapy\s*desk|advisory\s*desk)\b/i.test(txt)) return 'wellness_advisory';
+  if (/\b(musical|music\s*store|veena|violin|guitar|piano|harmonium|mridangam|tabla|drums|instruments?\s*palace|luthier)\b/i.test(txt)) return 'musical_instruments';
+  if (/\b(handicraft|handicrafts|crochet|handmade|gift\s*shop|gifts?\s*boutique|curio|souvenir|toy\s*store|fireworks|crackers|pyrotechnic)\b/i.test(txt)) return 'handicrafts_gifts';
   if (/\b(gym|fitness|crossfit|yoga|pilates|martial\s*arts|karate|turf|badminton|sports\s*academy|health\s*club)\b/i.test(txt)) return 'fitness_sports';
   if (/\b(salon|spa|parlour|parlor|makeup|bridal\s*studio|beauty\s*salon|barber|hair\s*studio|nail\s*studio)\b/i.test(txt)) return 'salon';
   if (/\b(school|schools|college|colleges|academy|university|matric|cbse|institute|polytechnic|coaching|tuition|montessori|kindergarten)\b|பள்ளி|கல்லூரி/i.test(txt)) return 'education';
@@ -795,7 +885,7 @@ function matchVerticalFromText(txt = '') {
   if (/\b(furniture|mattress|sofa|wood\s*works|timber|tiles|marble|granite|sanitaryware|curtain|wallpaper|carpet|lighting\s*store)\b/i.test(txt)) return 'furniture_decor';
   if (/\b(real\s*estate|property|properties|villa|villas|apartment|apartments|builder|builders|promoter|interiors|modular\s*kitchen|architect|construction)\b/i.test(txt)) return 'real_estate_interior';
   if (/\b(travel|travels|tour|tours|holiday|safari|yacht|cruise|cab|taxi|chauffeur|rent\s*a\s*car)\b/i.test(txt)) return 'travel_tourism';
-  if (/\b(law\s*firm|lawyer|attorney|advocate|cpa|accountant|accounting|chartered\s*accountant|insurance|wealth\s*management|financial)\b/i.test(txt)) return 'legal_finance';
+  if (/\b(law\s*firm|lawyer|attorney|advocate|notary|cpa|accountant|accounting|chartered\s*accountant|insurance|wealth\s*management|financial|advisory|consultant|consulting)\b/i.test(txt)) return 'legal_finance';
   if (/\b(neon|signage|sign\s*board|printing\s*press|offset|corrugated|photo\s*studio|photography|videography|wedding\s*planner|event\s*management|exhibition)\b/i.test(txt)) return 'events_signage_media';
   if (/\b(software|saas|startup|digital\s*agency|web\s*studio|it\s*services|cloud\s*solutions|cybersecurity)\b/i.test(txt)) return 'tech';
   if (/\b(pump|pumps|motor|motors|cnc|foundry|valve|spinning|knitwear|leather|chemical|plastic|steel|fabrication|machinery|factory|manufacturing|manufacturer|logistics|cargo|freight|warehouse|die\s*casting|sheetmetal)\b/i.test(txt)) return 'industrial';
@@ -833,34 +923,38 @@ function classifyBusinessVertical(lead = {}) {
 
 // Dynamic Synthesizer for ANY unique/unseen business category anywhere in TN, Dubai, AU, or US!
 function buildDynamicUniversalRecipe(lead = {}) {
-  const catClean = String(lead.category || lead.customInstruction || 'Commercial Store & Services').trim();
+  const rawCat = String(lead.category || lead.customInstruction || '').replace(/(\bSpecialist\b\s*)+/gi, '').replace(/Auto-Match Industry Style/gi, '').trim();
+  const catClean = (!rawCat || /established commercial|general business/i.test(rawCat))
+    ? 'Signature Services & Solutions'
+    : rawCat;
   const bizClean = String(lead.businessName || 'Enterprise').trim();
   const kw = catClean.replace(/[^a-zA-Z0-9\s]/g, ' ').trim() || bizClean;
   const h = [...(bizClean + catClean)].reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 0);
 
   const dynamicPalettes = [
-    { bg: '#f7f9fc', primary: '#1e40af', accent: '#d97706', dark: '#0f172a', fontHead: "'Outfit', sans-serif", layoutStyle: 'editorial', cardVariant: 'suite-hospitality' },
-    { bg: '#faf8f5', primary: '#0f766e', accent: '#b45309', dark: '#0d1f1d', fontHead: "'Playfair Display', Georgia, serif", layoutStyle: 'bento', cardVariant: 'spotlight-lookbook' },
-    { bg: '#f8f7fc', primary: '#4338ca', accent: '#0891b2', dark: '#111329', fontHead: "'Plus Jakarta Sans', sans-serif", layoutStyle: 'editorial', cardVariant: 'artisan-sensory' }
+    { bg: '#FBFCF8', primary: '#14532D', accent: '#D97706', dark: '#0E2A1D', fontHead: "'Fraunces', Georgia, serif", layoutStyle: 'editorial', cardVariant: 'botanical-petal' },
+    { bg: '#FDF9F4', primary: '#881337', accent: '#B45309', dark: '#220912', fontHead: "'Cormorant Garamond', Georgia, serif", layoutStyle: 'editorial-luxury', cardVariant: 'spotlight-lookbook' },
+    { bg: '#F7F9FC', primary: '#1E3A8A', accent: '#D97706', dark: '#0F172A', fontHead: "'Playfair Display', Georgia, serif", layoutStyle: 'editorial', cardVariant: 'suite-hospitality' }
   ];
   const chosen = dynamicPalettes[h % dynamicPalettes.length];
 
   return {
     vertical: 'universal_custom',
-    contentFamily: 'industrial',
-    verticalLabel: `${catClean} Specialist`,
+    contentFamily: 'advisory_custom',
+    verticalLabel: catClean,
     layoutStyle: chosen.layoutStyle,
     cardVariant: chosen.cardVariant,
     motionProfile: 'cinematic-lenis-gsap',
     enableLenis: true,
     enableGsapReveal: true,
-    enableSpotlight: chosen.cardVariant === 'spotlight-lookbook',
-    enableMarquee: false,
+    enableSpotlight: true,
+    enableMarquee: true,
+    marqueeItems: [`${bizClean} Official Desk`, 'Verified Quality & Craftsmanship', 'Transparent Upfront Guidance', 'Dedicated Priority Client Support'],
     enablePackPills: false,
     enableLiveSearch: true,
     enable3dCanvas: false,
     fontHead: chosen.fontHead,
-    fontBody: "'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
+    fontBody: "'DM Sans', 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
     bg: chosen.bg,
     surface: '#ffffff',
     dark: chosen.dark,
@@ -870,17 +964,21 @@ function buildDynamicUniversalRecipe(lead = {}) {
     muted: '#475569',
     navServiceWord: 'Offerings',
     schemaType: 'LocalBusiness',
+    heroFallbackUrls: [
+      'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=82',
+      'https://images.unsplash.com/photo-1556761175-5973dc0f32e7?auto=format&fit=crop&w=1200&q=82'
+    ],
     selectedSkills: [
-      'Tailwind CSS (v3/v4)', 'ui-ux-pro-max Tailored Brand Tokens', 'Shadcn / Origin Clean Cards',
-      'Mantine Instant Search', 'Lenis Smooth Scroll', 'GSAP & ScrollTrigger', 'Swiper.js + GLightbox', 'Lucide SVG Icons'
+      'Tailwind CSS (v3/v4)', 'ui-ux-pro-max Tailored Brand Tokens', 'Glassmorphism Luminous Frames',
+      'Aceternity Spotlight Cards', 'Lenis Smooth Scroll', 'GSAP & ScrollTrigger', 'Swiper.js + GLightbox', 'Lucide SVG Icons'
     ],
     itemSpecs: [
-      { title: `Signature ${catClean}`, tag: 'Signature', query: `${kw} shop showroom`, fallbackUrl: 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=960&q=80' },
-      { title: `Popular ${catClean} Selection`, tag: 'Popular', query: `${kw} products display`, fallbackUrl: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Custom Orders & Tailored Solutions', tag: 'Custom', query: `${kw} custom service`, fallbackUrl: 'https://images.unsplash.com/photo-1556761175-5973dc0f32e7?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Wholesale, Corporate & Bulk Supply', tag: 'Popular', query: `${kw} commercial quality`, fallbackUrl: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Expert Consultation & Guidance', tag: 'Signature', query: `${kw} professional desk`, fallbackUrl: 'https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Express Local Fulfilment & Aftercare', tag: 'Custom', query: `${kw} store interior`, fallbackUrl: 'https://images.unsplash.com/photo-1556740758-90de374c12ad?auto=format&fit=crop&w=960&q=80' }
+      { title: `Flagship ${catClean}`, tag: 'Signature', query: `${kw} boutique studio`, fallbackUrl: 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=960&q=80' },
+      { title: '1-on-1 Specialist Consultation & Planning', tag: 'Signature', query: `${kw} consultation meeting`, fallbackUrl: 'https://images.unsplash.com/photo-1556761175-5973dc0f32e7?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Bespoke Packages & Tailored Solutions', tag: 'Popular', query: `${kw} tailored craft`, fallbackUrl: 'https://images.unsplash.com/photo-1542744173-8e7e53415bb0?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Corporate, Institutional & Group Programs', tag: 'Custom', query: `${kw} executive lounge`, fallbackUrl: 'https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Quality Assurance & Priority Execution', tag: 'Popular', query: `${kw} modern workspace`, fallbackUrl: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Dedicated Client Support & Ongoing Care', tag: 'Custom', query: `${kw} customer concierge`, fallbackUrl: 'https://images.unsplash.com/photo-1521791136064-7986c2920216?auto=format&fit=crop&w=960&q=80' }
     ]
   };
 }
@@ -969,7 +1067,10 @@ function rotateFrontendSkillsAndArchetype(recipe = {}, lead = {}) {
     'UI-44',
     'UI-45',
     'UI-46',
-    'UI-47'
+    'UI-47',
+    'UI-48',
+    'UI-49',
+    'UI-50'
   ]);
 
   if (v === 'tech' || v === 'events_signage_media' || (v === 'automotive' && seed % 2 === 0)) {
@@ -977,15 +1078,15 @@ function rotateFrontendSkillsAndArchetype(recipe = {}, lead = {}) {
     recipe.enable3dCanvas = true;
   }
 
-  // Map rotated System UI skill to real visual CSS geometry theme!
-  const uiThemeCycle = ['shadcn', 'daisyui', 'mui', 'heroui', 'antd', 'cult', 'editorial'];
+  // Map rotated System UI skill to real visual CSS geometry theme (NEVER flat boxy AntD 6px borders!)
+  const uiThemeCycle = ['editorial', 'heroui', 'shadcn', 'cult', 'daisyui'];
   recipe.uiFrameworkTheme = uiThemeCycle[seed % uiThemeCycle.length];
 
   // 5. Assign Distinct Visual Archetype, Brand-Harmonized Surface Mode (UI-45 Lock!), Hero Style & Catalog Layout!
   const culinarySet = new Set(['indian_sweets_mithai', 'deli_sub_cafe', 'restaurant', 'bakery', 'seafood_agro_food']);
-  const luxurySet = new Set(['silk_sarees_handloom', 'jewellery', 'perfume_cosmetics', 'boutique', 'salon']);
+  const luxurySet = new Set(['silk_sarees_handloom', 'jewellery', 'perfume_cosmetics', 'boutique', 'salon', 'musical_instruments', 'handicrafts_gifts']);
   const staysSpacesSet = new Set(['hospitality', 'travel_tourism', 'real_estate_interior', 'furniture_decor']);
-  const clinicalTrustSet = new Set(['healthcare', 'dental_optical', 'pet_veterinary', 'education', 'legal_finance']);
+  const clinicalTrustSet = new Set(['healthcare', 'dental_optical', 'pet_veterinary', 'education', 'legal_finance', 'wellness_advisory']);
   const storeSet = new Set(['grocery', 'electronics_appliances', 'florist']);
 
   if (culinarySet.has(v)) {
@@ -1018,10 +1119,14 @@ function rotateFrontendSkillsAndArchetype(recipe = {}, lead = {}) {
     recipe.catalogLayout = 'zigzag-suites';
     recipe.surfaceMode = surfaces[(seed >>> 3) % surfaces.length];
   } else if (clinicalTrustSet.has(v)) {
-    const heroes = ['clinical-split-portal', 'editorial', 'bento'];
+    const heroes = v === 'wellness_advisory' ? ['editorial', 'culinary-split', 'bento'] : ['clinical-split-portal', 'editorial', 'bento'];
     recipe.layoutStyle = heroes[seed % heroes.length];
-    recipe.catalogLayout = 'clinical-2col';
-    recipe.surfaceMode = 'crisp-light';
+    recipe.catalogLayout = v === 'wellness_advisory' ? 'bento-showcase' : 'clinical-2col';
+    recipe.surfaceMode = v === 'wellness_advisory' ? 'ivory-editorial' : 'crisp-light';
+    if (v === 'wellness_advisory') {
+      recipe.enableSpotlight = true;
+      recipe.enableMarquee = true;
+    }
   } else if (storeSet.has(v)) {
     const heroes = ['ecommerce', 'bento', 'culinary-split'];
     recipe.layoutStyle = heroes[seed % heroes.length];
@@ -1379,6 +1484,15 @@ Return ONLY valid JSON:
 }
 
 // 4. Skill 11 + MS5: 2-Layer Local Asset Persistence (Official Business Photos FIRST + Dynamic Exact Item Backfill!)
+function enforceLandscapeCropUrl(rawUrl = '') {
+  const u = String(rawUrl || '').trim();
+  if (!u || !/images\.unsplash\.com/i.test(u)) return u;
+  // Force clean landscape 960x640 (3:2) with face/entropy-aware crop so Unsplash NEVER delivers tall portrait 0.67 photos into 4:3 / 16:10 cards!
+  let out = u.replace(/([?&])h=\d+/gi, '').replace(/([?&])crop=[^&]+/gi, '');
+  if (!/[?&]w=\d+/i.test(out)) out += (out.includes('?') ? '&' : '?') + 'w=960';
+  out += '&h=640&fit=crop&crop=faces,entropy';
+  return out;
+}
 function extFromMime(contentType = '', rawUrl = '') {
   if (/svg/i.test(contentType) || /\.svg(\?|$)/i.test(rawUrl)) return '.svg';
   if (/png/i.test(contentType) || /\.png(\?|$)/i.test(rawUrl)) return '.png';
@@ -1405,13 +1519,17 @@ async function persistLocalSiteAssets(lead, repoDir) {
 
   const localPhotos = [];
   const realPhotos = Array.isArray(audit.realPhotos) ? audit.realPhotos : [];
-  // Clean stale /assets/photo-* files on fresh rebuild so rejected sliced fragments never linger on disk!
+  // Clean stale /assets/photo-* and /assets/item-* / hero-* when vertical changed so polluted Wikimedia or portrait 0.67 images NEVER survive on disk!
+  const markerFile = path.join(assetsDir, '.vertical_lock');
+  const prevVertical = fs.existsSync(markerFile) ? fs.readFileSync(markerFile, 'utf8').trim() : '';
+  const verticalChanged = prevVertical !== `${recipe.vertical}:v3_landscape`;
   try {
     for (const existingF of fs.readdirSync(assetsDir)) {
-      if (/^photo-\d+\./i.test(existingF)) {
+      if (/^photo-\d+\./i.test(existingF) || (verticalChanged && /^(item|hero)-\d+\./i.test(existingF))) {
         fs.unlinkSync(path.join(assetsDir, existingF));
       }
     }
+    fs.writeFileSync(markerFile, `${recipe.vertical}:v3_landscape`, 'utf8');
   } catch (e) {}
 
   for (let i = 0; i < realPhotos.length; i++) {
@@ -1432,53 +1550,55 @@ async function persistLocalSiteAssets(lead, repoDir) {
 
   const itemSlotPhotos = [];
   const heroSlotPhotos = [];
-  // UI-46 Zero Stock-Pollution Lock: Only backfill curated vertical photos if the client's own site yielded < 4 authentic photos!
+  // UI-46 Zero Stock-Pollution & Zero Wikimedia Junk Lock:
+  // Only backfill curated, aspect-verified high-res vertical photography when the client's own site yielded < 4 authentic photos!
+  // NEVER pull random Wikimedia Commons archive scans, posters, or film negatives!
   if (localPhotos.length < 4) {
     const heroUrls = Array.isArray(recipe.heroFallbackUrls) ? recipe.heroFallbackUrls : [];
     await Promise.all(
       heroUrls.slice(0, 2).map(async (hUrl, hIdx) => {
         const heroFile = path.join(assetsDir, `hero-${hIdx + 1}.jpg`);
-        if (fs.existsSync(heroFile) && fs.statSync(heroFile).size >= 9500) {
-          heroSlotPhotos[hIdx] = { url: `/hosted/${lead.slug}/assets/hero-${hIdx + 1}.jpg`, alt: `${lead.businessName} Showcase`, source: 'hero-curated' };
-          return;
+        if (fs.existsSync(heroFile)) {
+          try {
+            const hBuf = fs.readFileSync(heroFile);
+            if (isQualityProductOrShowcaseBuffer(hBuf)) {
+              heroSlotPhotos[hIdx] = { url: `/hosted/${lead.slug}/assets/hero-${hIdx + 1}.jpg`, alt: `${lead.businessName} Showcase`, source: 'hero-curated' };
+              return;
+            }
+          } catch (e) {}
         }
-        const dl = await proxyBusinessAsset(hUrl, 'https://unsplash.com/').catch(() => null);
-        if (dl && dl.buffer && dl.buffer.length >= 9500) {
+        const dl = await proxyBusinessAsset(enforceLandscapeCropUrl(hUrl), 'https://unsplash.com/').catch(() => null);
+        if (dl && dl.buffer && isQualityProductOrShowcaseBuffer(dl.buffer)) {
           fs.writeFileSync(heroFile, dl.buffer);
           heroSlotPhotos[hIdx] = { url: `/hosted/${lead.slug}/assets/hero-${hIdx + 1}.jpg`, alt: `${lead.businessName} Showcase`, source: 'hero-curated' };
         }
       })
     );
     const specs = recipe.itemSpecs || [];
-    const preferDynamicSearchFirst = recipe.vertical === 'universal_custom';
     await Promise.all(
       specs.map(async (spec, idx) => {
-        const existingLocalFile = path.join(assetsDir, `item-${idx + 1}.jpg`);
-        if (fs.existsSync(existingLocalFile) && fs.statSync(existingLocalFile).size >= 4000) {
-          itemSlotPhotos[idx] = {
-            url: `/hosted/${lead.slug}/assets/item-${idx + 1}.jpg`,
-            alt: spec.title,
-            source: 'item-curated'
-          };
-          return;
+        const existingJpg = path.join(assetsDir, `item-${idx + 1}.jpg`);
+        if (fs.existsSync(existingJpg)) {
+          try {
+            const eBuf = fs.readFileSync(existingJpg);
+            if (isQualityProductOrShowcaseBuffer(eBuf)) {
+              itemSlotPhotos[idx] = {
+                url: `/hosted/${lead.slug}/assets/item-${idx + 1}.jpg`,
+                alt: spec.title,
+                source: 'item-curated'
+              };
+              return;
+            }
+          } catch (e) {}
         }
 
         const candidateUrls = [];
-        if (preferDynamicSearchFirst) {
-          const wikiFirst = await searchWikimediaItemPhotoUrl(spec.query).catch(() => '');
-          if (wikiFirst) candidateUrls.push(wikiFirst);
-          if (spec.fallbackUrl) candidateUrls.push(spec.fallbackUrl);
-        } else {
-          if (spec.fallbackUrl) candidateUrls.push(spec.fallbackUrl);
-          const wikiBackup = await searchWikimediaItemPhotoUrl(spec.query).catch(() => '');
-          if (wikiBackup) candidateUrls.push(wikiBackup);
-        }
+        if (spec.fallbackUrl) candidateUrls.push(enforceLandscapeCropUrl(spec.fallbackUrl));
 
         for (const cUrl of candidateUrls) {
           const downloaded = await proxyBusinessAsset(cUrl, 'https://unsplash.com/').catch(() => null);
-          if (downloaded && downloaded.buffer && downloaded.buffer.length >= 4000) {
-            const ext = extFromMime(downloaded.contentType, cUrl);
-            const fileName = `item-${idx + 1}${ext === '.svg' ? '.jpg' : ext}`;
+          if (downloaded && downloaded.buffer && isQualityProductOrShowcaseBuffer(downloaded.buffer)) {
+            const fileName = `item-${idx + 1}.jpg`;
             fs.writeFileSync(path.join(assetsDir, fileName), downloaded.buffer);
             itemSlotPhotos[idx] = {
               url: `/hosted/${lead.slug}/assets/${fileName}`,

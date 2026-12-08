@@ -100,7 +100,7 @@ async function syncSiteFolderToInstaBox({ slug, shortSubdomain, siteDir }) {
       return { ok: false, url: `${publicBase}/hosted/${cleanAlias || cleanSlug}`, message: `InstaBox upload ${putRes.status}` };
     }
 
-    const unpackInline = `node -e "const fs=require('fs'),path=require('path'),zlib=require('zlib');const list=JSON.parse(zlib.gunzipSync(fs.readFileSync('${tmpPath}')).toString('utf8'));const base='/data/home/vims-webstudio/generated_websites/${cleanSlug}';for(const it of list){const d=path.join(base,it.rel);fs.mkdirSync(path.dirname(d),{recursive:true});fs.writeFileSync(d,Buffer.from(it.b64,'base64'));}if('${cleanAlias}'&&'${cleanAlias}'!=='${cleanSlug}'){const al='/data/home/vims-webstudio/generated_websites/${cleanAlias}';try{fs.cpSync(base,al,{recursive:true,force:true});}catch(e){}}fs.unlinkSync('${tmpPath}');"`;
+    const unpackInline = `node -e "const fs=require('fs'),path=require('path'),zlib=require('zlib');const list=JSON.parse(zlib.gunzipSync(fs.readFileSync('${tmpPath}')).toString('utf8'));const base='/data/home/vims-webstudio/generated_websites/${cleanSlug}';try{const ad=path.join(base,'assets');if(fs.existsSync(ad)){for(const f of fs.readdirSync(ad))fs.unlinkSync(path.join(ad,f));}}catch(e){}for(const it of list){const d=path.join(base,it.rel);fs.mkdirSync(path.dirname(d),{recursive:true});fs.writeFileSync(d,Buffer.from(it.b64,'base64'));}if('${cleanAlias}'&&'${cleanAlias}'!=='${cleanSlug}'){const al='/data/home/vims-webstudio/generated_websites/${cleanAlias}';try{fs.rmSync(al,{recursive:true,force:true});fs.cpSync(base,al,{recursive:true,force:true});}catch(e){}}fs.unlinkSync('${tmpPath}');"`;
     const exRes = await instaboxApiRequest(
       apiKey,
       'POST',

@@ -1312,6 +1312,80 @@ window.sendWebsiteFromEmailTab = async function sendWebsiteFromEmailTab() {
   await approveAndSendActiveEmail(typed);
 };
 
+window.sendDirectWebsiteLinkToEmails = async function sendDirectWebsiteLinkToEmails() {
+  const lead = getActiveLead();
+  if (!lead) return;
+  const linkVal = (document.getElementById('direct-share-link-input')?.value || '').trim();
+  const em1 = (document.getElementById('direct-share-email-1')?.value || '').trim();
+  const em2 = (document.getElementById('direct-share-email-2')?.value || '').trim();
+  const recipients = Array.from(new Set([em1, em2].filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))));
+
+  if (!recipients.length) {
+    showToast('Please enter at least 1 valid Email ID before clicking Send.');
+    const e1 = document.getElementById('direct-share-email-1');
+    if (e1) e1.focus();
+    return;
+  }
+
+  const btn = document.getElementById('btn-direct-share-send');
+  const origTxt = btn ? btn.innerHTML : '✉ Send';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Sending...';
+  }
+  showTopLoader(true);
+  try {
+    const cleanLink = linkVal || `https://web.vimsenterprise.com/hosted/${lead.slug || lead.shortSubdomain || lead.id}`;
+    const subject = (lead.emailPitch && lead.emailPitch.subject) || `New 2026 Website Built for ${lead.businessName} — Live Preview Inside`;
+    let bodyText = (lead.emailPitch && lead.emailPitch.body)
+      ? String(lead.emailPitch.body)
+      : `Hello ${lead.businessName} Team,\n\nWe have designed and hosted a brand-new 2026 website preview for ${lead.businessName}.\n\n🔗 Live Website Preview:\n${cleanLink}\n\nPlease open the link above to view your new website and reply to let us know your feedback!\n\nWarm regards,\nVIMS Enterprise WebStudio`;
+    // Always guarantee the exact copied/displayed live link is inside the email body!
+    bodyText = bodyText
+      .replace(/https?:\/\/[0-9a-z-]+\.instabox\.tech\/hosted\/[a-z0-9_-]+/gi, cleanLink)
+      .replace(/https?:\/\/web\.vimsenterprise\.com\/hosted\/[a-z0-9_-]+/gi, cleanLink);
+    if (!bodyText.includes(cleanLink)) {
+      bodyText = `🔗 Live Website Preview: ${cleanLink}\n\n` + bodyText;
+    }
+
+    const sentOk = [];
+    const failedList = [];
+    for (const targetEmail of recipients) {
+      const res = await fetch('/api/git-push-deploy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: lead.id,
+          shortSubdomain: lead.shortSubdomain || lead.slug,
+          recipientEmail: targetEmail,
+          customEmailSubject: subject,
+          customEmailBody: bodyText,
+          isAutoMode: false
+        })
+      });
+      const data = await res.json();
+      if (data && data.ok) sentOk.push(targetEmail);
+      else failedList.push(`${targetEmail} (${(data && data.error) || 'error'})`);
+    }
+
+    if (sentOk.length) {
+      showToast(`✉️ Sent website link to ${sentOk.join(' & ')}!`);
+      await fetchState();
+    } else {
+      showToast(`⚠️ Could not send: ${failedList.join(', ')}`);
+    }
+  } catch (err) {
+    console.error(err);
+    showToast('⚠️ Network error while sending email.');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = origTxt;
+    }
+    showTopLoader(false);
+  }
+};
+
 window.focusCustomEmailSendForLead = async function focusCustomEmailSendForLead(leadId) {
   selectFromLibrary(leadId);
   activeInspectorTab = 'website';
@@ -2469,8 +2543,12 @@ function renderInspectorContent() {
     const sr = lead.seniorAgentReview || null;
     const activeStepTitle = currentStep < 10 && steps[currentStep - 1]
       ? `Step ${currentStep}/${steps.length}: ${steps[currentStep - 1].title}`
-      : `✓ Senior Agent Approved (${sr ? sr.qualityScore : 100}/100) · ${lead.businessName}`;
+      : (sr && !sr.approvedBySeniorAgent)
+        ? `⚠ Senior Agent Hold (${sr.qualityScore}/100 — Review Audit) · ${lead.businessName}`
+        : `✓ Senior Agent Approved (${sr ? sr.qualityScore : 100}/100) · ${lead.businessName}`;
 
+    const cleanSlugForLive = lead.slug || lead.shortSubdomain || lead.id;
+    const publicLiveShareUrl = `https://web.vimsenterprise.com/hosted/${cleanSlugForLive}`;
     const modStamp = lead.modifyStamp || 0;
     const iframeSrc = `${lead.previewUrl}?stage=${previewStage}&v=${lead.themeVariant || 0}&m=${modStamp}&engine=3d2026`;
     const iframeKey = `${lead.id}|${previewStage}|${lead.themeVariant || 0}|${modStamp}`;
@@ -2479,7 +2557,10 @@ function renderInspectorContent() {
 
     // Flicker-free live update: keep the existing iframe & bottom search bar mounted and only update src when stage/edit changes!
     if (existingIframe && existingIframe.dataset.leadId === lead.id) {
-      if (stepLbl) stepLbl.textContent = activeStepTitle;
+      if (stepLbl) {
+        stepLbl.textContent = activeStepTitle;
+        stepLbl.style.color = (sr && !sr.approvedBySeniorAgent) ? '#f59e0b' : 'var(--green)';
+      }
       if (lastRenderedIframeKey !== iframeKey) {
         lastRenderedIframeKey = iframeKey;
         existingIframe.src = iframeSrc;
@@ -2490,7 +2571,7 @@ function renderInspectorContent() {
     lastRenderedIframeKey = iframeKey;
     panel.innerHTML = `
       <div class="preview-topbar">
-        <span id="preview-step-status-label" class="mini-label" style="color:var(--green);">${escapeHtml(activeStepTitle)}</span>
+        <span id="preview-step-status-label" class="mini-label" style="color:${(sr && !sr.approvedBySeniorAgent) ? '#f59e0b' : 'var(--green)'};">${escapeHtml(activeStepTitle)}</span>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
           <button type="button" class="btn-ghost sm" style="padding:5px 10px;font-size:0.72rem;border-color:rgba(16,185,129,0.45);color:#10b981;font-weight:700;" onclick="openSeniorAgentAuditModal()">
             👨‍💻 Senior Audit
@@ -2502,12 +2583,24 @@ function renderInspectorContent() {
             <button type="button" id="vp-desktop-btn" class="util-seg-btn ${previewViewport === 'desktop' ? 'active' : ''}" onclick="setPreviewViewport('desktop')">Desktop</button>
             <button type="button" id="vp-mobile-btn" class="util-seg-btn ${previewViewport === 'mobile' ? 'active' : ''}" onclick="setPreviewViewport('mobile')">Mobile</button>
           </div>
-          <a href="${escapeHtml(lead.localPreviewUrl || lead.previewUrl)}" target="_blank" class="btn-green" style="padding:5px 12px;font-size:0.73rem;text-decoration:none;">Open Live ↗</a>
+          <a href="${escapeHtml(publicLiveShareUrl)}" target="_blank" rel="noopener" class="btn-green" style="padding:5px 12px;font-size:0.73rem;text-decoration:none;">Open Live ↗</a>
         </div>
       </div>
-      <div class="preview-browser-bar">
-        <span class="mini-label">PREVIEW</span>
-        <div class="preview-url-pill">${escapeHtml(lead.deployedLiveUrl || ('https://4600-agrdmvveixydgetclyc7gzeaju.instabox.tech/hosted/' + lead.slug))}</div>
+      <div class="preview-browser-bar" style="display:flex;align-items:center;gap:8px;">
+        <span class="mini-label" style="flex-shrink:0;">LIVE LINK</span>
+        <div
+          class="preview-url-pill"
+          style="flex:1;min-width:0;cursor:pointer;user-select:all;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
+          title="Click to copy live website link"
+          onclick="copyTextHelper('${escapeHtml(publicLiveShareUrl)}')"
+        >${escapeHtml(publicLiveShareUrl)}</div>
+        <button
+          type="button"
+          class="btn-ghost sm"
+          style="height:28px;padding:0 11px;font-size:0.72rem;font-weight:700;flex-shrink:0;white-space:nowrap;border-color:var(--green-border);color:var(--green);"
+          onclick="copyTextHelper('${escapeHtml(publicLiveShareUrl)}')"
+          title="Copy Live Website Link"
+        >📋 Copy Link</button>
       </div>
       <iframe
         id="live-website-iframe"
@@ -2548,6 +2641,63 @@ function renderInspectorContent() {
             onclick="submitInPlaceWebsiteModification()"
           >
             ✨ Apply Change
+          </button>
+        </div>
+      </div>
+
+      <!-- DIRECT SHARE LINK & MULTI-EMAIL SEND BAR (Below Modify Website!) -->
+      <div id="website-direct-share-bar" style="margin-top:10px;padding:11px 13px;border-radius:12px;border:1px solid var(--green-border);background:var(--card);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <span style="font-size:0.71rem;font-weight:800;letter-spacing:0.04em;color:var(--green);display:inline-flex;align-items:center;gap:6px;">
+            <span>✉️ SEND THIS LIVE WEBSITE LINK TO EMAIL (1 OR 2 EMAIL IDs)</span>
+          </span>
+          <span style="font-size:0.69rem;color:var(--ink-muted);">Link is auto-filled • Enter 1 or 2 email IDs &amp; click Send</span>
+        </div>
+        <div style="display:grid;grid-template-columns:minmax(180px,1.25fr) minmax(150px,1fr) minmax(150px,1fr) auto;gap:8px;align-items:center;">
+          <div style="display:flex;align-items:center;gap:5px;min-width:0;">
+            <input
+              type="text"
+              id="direct-share-link-input"
+              class="field-input"
+              readonly
+              value="${escapeHtml(publicLiveShareUrl)}"
+              onclick="this.select();copyTextHelper(this.value);"
+              title="Live website link (click to copy)"
+              style="margin:0;flex:1;min-width:0;height:36px;padding:0 10px;font-size:0.75rem;color:var(--green);font-weight:700;cursor:pointer;"
+            />
+            <button
+              type="button"
+              class="btn-ghost sm"
+              style="height:36px;padding:0 9px;font-size:0.72rem;font-weight:700;flex-shrink:0;"
+              onclick="copyTextHelper(document.getElementById('direct-share-link-input').value)"
+              title="Copy Website Link"
+            >📋</button>
+          </div>
+          <input
+            type="email"
+            id="direct-share-email-1"
+            class="field-input"
+            placeholder="Email ID 1 (e.g. client@gmail.com)"
+            value="${escapeHtml(lead.ownerEmail || lead.email || '')}"
+            onkeydown="if(event.key==='Enter'){event.preventDefault();sendDirectWebsiteLinkToEmails();}"
+            style="margin:0;height:36px;padding:0 10px;font-size:0.78rem;"
+          />
+          <input
+            type="email"
+            id="direct-share-email-2"
+            class="field-input"
+            placeholder="Email ID 2 (optional)"
+            onkeydown="if(event.key==='Enter'){event.preventDefault();sendDirectWebsiteLinkToEmails();}"
+            style="margin:0;height:36px;padding:0 10px;font-size:0.78rem;"
+          />
+          <button
+            type="button"
+            id="btn-direct-share-send"
+            class="btn-green"
+            style="height:36px;padding:0 16px;white-space:nowrap;flex-shrink:0;font-weight:800;"
+            onclick="sendDirectWebsiteLinkToEmails()"
+          >
+            ✉ Send
           </button>
         </div>
       </div>

@@ -1671,6 +1671,7 @@ async function writeWebsiteAndStageGitRepo(lead) {
     const { runSeniorArchitectReviewAndAutoFix } = require('./engine/vimsSeniorReviewerAgent');
     await runSeniorArchitectReviewAndAutoFix(lead, {
       repoDir,
+      liveUrl: `http://127.0.0.1:${PORT}/hosted/${lead.slug || lead.id}`,
       rebuildFn: async (fixedLead) => {
         const fixedHtml = buildAuthenticWebsiteHTML(fixedLead, 8);
         fs.writeFileSync(path.join(repoDir, 'index.html'), fixedHtml, 'utf8');
@@ -3095,16 +3096,16 @@ const server = http.createServer(async (req, res) => {
       : rawInput;
 
     const seq = uniqueSeq++;
-    const slug = displayName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 18) || ('site' + seq);
-    const shortSubdomain = slug.slice(0, 12);
+    const slug = displayName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 26) || ('site' + seq);
+    const shortSubdomain = slug.slice(0, 22);
     const id = `direct-${seq}`;
 
-    const defaultCityMap = { TN: 'Tamil Nadu, India', US: 'United States', DUBAI: 'Dubai, UAE', AU: 'Australia' };
-    const defaultPhoneMap = { TN: '+91 98400 00000', US: '+1 (214) 555-0100', DUBAI: '+971 4 300 0000', AU: '+61 2 9000 0000' };
-    const activeSkillProf = body.skillOverrides || loadActiveSkillProfile();
+    const defaultCityMap = { TN: 'Chennai, Tamil Nadu', US: 'Austin, TX', DUBAI: 'Dubai, UAE', AU: 'Sydney, NSW' };
+    const defaultPhoneMap = { TN: '+91 44 4852 7900', US: '+1 (512) 480-2400', DUBAI: '+971 4 342 8900', AU: '+61 2 8310 4200' };
+    const activeSkillProf = (body.skillOverrides && body.skillOverrides.mode === 'custom') ? body.skillOverrides : { mode: 'default' };
 
     const customClientEmail = typeof body.clientEmail === 'string' ? body.clientEmail.trim() : '';
-    const fallbackOwnerEmail = isUrl ? `info@${cleanedHost}` : `contact@${slug}.com`;
+    const fallbackOwnerEmail = isUrl ? `info@${cleanedHost}` : `concierge@${slug}.in`;
 
     const record = {
       id,

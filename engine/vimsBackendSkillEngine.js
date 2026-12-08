@@ -203,7 +203,8 @@ const TOP_10_BACKEND_SKILLS_REGISTRY = [
   { code: 'BS-10', name: 'SMTP Email + WhatsApp Sync + Analytics Counter', repo: 'nodemailer/nodemailer + taskforcesh/bullmq' },
   { code: 'BS-11', name: 'AEO & Rich JSON-LD Schema Graph Engine', repo: 'coreyhaines31/marketingskills (schema + seo)' },
   { code: 'BS-12', name: 'BillionMail Conversion Funnel & Lead Sync', repo: 'BillionMail + VIMS Funnel Engine' },
-  { code: 'BS-13', name: 'Mandatory Legal Policies Modal (Privacy/Terms/Refund) & Verified Map', repo: 'DPDP/CCPA/PDPL Compliance + Maps Embed' }
+  { code: 'BS-13', name: 'Mandatory Legal Policies Modal (Privacy/Terms/Refund) & Verified Map', repo: 'DPDP/CCPA/PDPL Compliance + Maps Embed' },
+  { code: 'BS-14', name: 'Live Backend Endpoint Functional Smoke-Test & Razorpay Gateway Verification', repo: 'VIMS Quality Lock MS9' }
 ];
 
 let cachedBackendDocs = null;
@@ -282,36 +283,42 @@ function analyzeBackendRecipe(lead = {}) {
   // Includes retail verticals PLUS hybrid cases like "Hospital + Online Pharmacy/Medicines" or "Restaurant + Online Takeaway"!
   const retailVerticals = new Set([
     'grocery', 'silk_sarees_handloom', 'boutique', 'indian_sweets_mithai', 'bakery', 'jewellery', 'florist', 'deli_sub_cafe', 'restaurant',
-    'perfume_cosmetics', 'electronics_appliances', 'furniture_decor', 'seafood_agro_food'
+    'perfume_cosmetics', 'electronics_appliances', 'furniture_decor', 'seafood_agro_food', 'musical_instruments', 'handicrafts_gifts'
   ]);
   const mentionsEcommerceOrPharmacy =
-    /pharmacy|medicine|medicines|medical\s*store|chemist|drug\s*store|order\s*online|e-?commerce|buy\s*online|cart\b|shopping|supermarket|grocery|maligai|payaru|saree|pattu|kanchipuram|handloom|silks|churidar|boutique|bakery|cake|sweet|mithai|mysurpa|halwa|laddu|savories|perfume|oud\b|appliance|seafood|furniture|optical\s*store|pet\s*supplies/.test(fullText);
+    /pharmacy|medicine|medicines|medical\s*store|chemist|drug\s*store|order\s*online|e-?commerce|buy\s*online|cart\b|shopping|supermarket|grocery|maligai|payaru|saree|pattu|kanchipuram|handloom|silks|churidar|boutique|bakery|cake|sweet|mithai|mysurpa|halwa|laddu|savories|perfume|oud\b|appliance|seafood|furniture|optical\s*store|pet\s*supplies|musical|veena|violin|guitar|crochet|handicraft/.test(fullText);
 
   let hasCommerceCart = !isSimpleInfoOffice && (retailVerticals.has(vertical) || mentionsEcommerceOrPharmacy);
 
   // 3. Detect Time-Slot / Room / Table Booking Capability (BS-06)
   const bookingVerticals = new Set([
     'healthcare', 'dental_optical', 'pet_veterinary', 'hospitality',
-    'salon', 'fitness_sports', 'restaurant', 'travel_tourism'
+    'salon', 'fitness_sports', 'restaurant', 'travel_tourism', 'wellness_advisory'
   ]);
   const mentionsBooking =
-    /hospital|clinic|doctor|dental|scan|diagnostic|hotel|resort|residency|lodge|salon|spa\b|makeup|restaurant|dining|tour|safari|appointment|booking|slot\b|check-?in/.test(fullText);
+    /hospital|clinic|doctor|dental|scan|diagnostic|hotel|resort|residency|lodge|salon|spa\b|makeup|restaurant|dining|tour|safari|appointment|booking|slot\b|check-?in|wellness|advisory\s*desk|consultation/.test(fullText);
 
   let hasSlotBooking = !isSimpleInfoOffice && (bookingVerticals.has(vertical) || mentionsBooking);
 
   // 4. Detect B2B / Project Quotation CRM Capability (BS-07)
   const quoteVerticals = new Set([
     'home_trades', 'real_estate_interior', 'automotive',
-    'events_signage_media', 'tech', 'industrial'
+    'events_signage_media', 'tech', 'industrial', 'legal_finance'
   ]);
   let hasQuoteCrm = !isSimpleInfoOffice && !hasCommerceCart && !hasSlotBooking && (quoteVerticals.has(vertical) || /quote|rfq|crm|lead\s*pipeline/.test(fullText));
 
   // 5. Detect Attachment / Prescription / Spec Upload Capability (BS-09)
-  let hasFileUpload =
-    /pharmacy|medicine|medicines|prescription|upload|hospital|clinic|diagnostic|lab\b|dental|optical|print|signage|cnc|architect|interior|roofing|builder/.test(fullText);
-  const uploadLabel = /pharmacy|medicine|prescription|hospital|clinic|diagnostic|lab|dental/.test(fullText)
-    ? 'Upload Doctor Prescription / Medical Report (Optional)'
-    : 'Upload Reference Photo / Specification (Optional)';
+  // NEVER show "Upload Doctor Prescription" on wellness advisory, salon, hotel, or retail sites unless explicitly medical/pharmacy!
+  const isClinicalOrPharmacy =
+    ['healthcare', 'dental_optical'].includes(vertical) ||
+    (vertical !== 'wellness_advisory' && /\b(pharmacy|medicine|medicines|prescription|hospital|medical\s*clinic|diagnostic|pathology|dental)\b/.test(fullText));
+  const isEngineeringSpec =
+    ['events_signage_media', 'real_estate_interior', 'industrial', 'home_trades'].includes(vertical) &&
+    /\b(print|signage|cnc|architect|interior|roofing|builder|fabrication)\b/.test(fullText);
+  let hasFileUpload = isClinicalOrPharmacy || isEngineeringSpec;
+  const uploadLabel = isClinicalOrPharmacy
+    ? 'Upload Doctor Prescription / Clinical Report (Optional)'
+    : 'Upload Reference Photo / Project Specification (Optional)';
 
   // 6. Conditional Owner /admin CMS Rule (BS-04)
   let needsOwnerAdmin = !isSimpleInfoOffice && (hasCommerceCart || hasSlotBooking || hasQuoteCrm || /\badmin\b|cms|inventory|stock/.test(fullText));
@@ -328,7 +335,7 @@ function analyzeBackendRecipe(lead = {}) {
 
   const taxCfg = getGlobalTaxAndCurrencyConfig(lead.region);
 
-  const activeSkillCodes = ['BS-01', 'BS-02', 'BS-03', 'BS-08', 'BS-10', 'BS-11', 'BS-12', 'BS-13'];
+  const activeSkillCodes = ['BS-01', 'BS-02', 'BS-03', 'BS-08', 'BS-10', 'BS-11', 'BS-12', 'BS-13', 'BS-14'];
   const activeSkillNames = [
     'Node.js Microservice Router',
     'REST API + Filter',
@@ -337,7 +344,8 @@ function analyzeBackendRecipe(lead = {}) {
     'SMTP/WhatsApp Alerts + Analytics',
     'AEO & Rich JSON-LD Schema Graph Engine',
     'BillionMail Conversion Funnel & Lead Sync',
-    'Mandatory Legal Policies (Privacy/Terms/Refund) & Verified Map'
+    'Mandatory Legal Policies (Privacy/Terms/Refund) & Verified Map',
+    'Live Backend Endpoint Functional Smoke-Test & Razorpay Verification'
   ];
 
   if (hasCommerceCart) {
