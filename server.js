@@ -3391,6 +3391,16 @@ const server = http.createServer(async (req, res) => {
         });
       }
     }
+    // Safe verification mode: run every gate exactly like a real send, but do NOT email, lock, or change status
+    if (body.dryRun === true) {
+      return sendJson(res, 200, {
+        ok: true,
+        dryRun: true,
+        wouldSendTo: targetRecipientEmail,
+        seniorScore: lead.seniorAgentReview ? lead.seniorAgentReview.qualityScore : null,
+        autoSentToday: engineDb.getAutoSentCountToday()
+      });
+    }
     lead.lastSentEmail = targetRecipientEmail;
     lead.sentRecipients = Array.isArray(lead.sentRecipients) ? lead.sentRecipients : [];
     if (!lead.sentRecipients.includes(targetRecipientEmail)) {
