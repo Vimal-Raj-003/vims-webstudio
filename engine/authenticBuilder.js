@@ -1035,7 +1035,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const cleanMetaDesc = (audit.metaDescription && audit.metaDescription.length >= 45 && audit.metaDescription.length <= 320 && !/wordpress|just another|lorem ipsum|cookie/i.test(audit.metaDescription))
     ? String(audit.metaDescription).trim()
     : '';
-  const heroLeadCopy = applyWordSwaps(customEdits.intro || trimCrispCopy(cleanMetaDesc || content.intro, 190));
+  const heroLeadRaw = customEdits.intro || trimCrispCopy(cleanMetaDesc || content.intro, customEdits.compactCopy ? 120 : 185);
+  const heroLeadCopy = applyWordSwaps(heroLeadRaw);
   const rawAboutCandidates = customEdits.aboutText
     ? [customEdits.aboutText]
     : (Array.isArray(content.aboutStory) && content.aboutStory.length
@@ -1242,19 +1243,19 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const tv = Number(lead.themeVariant || 0);
   const aiArchetype = String(lead.aiBlueprint?.designArchetype || '').trim();
   const VALID_ARCHETYPES = ['luxury_atelier', 'd2c_brand_store', 'calm_advisory_sanctuary', 'b2b_engineering_bento'];
-  let designArchetype = VALID_ARCHETYPES.includes(aiArchetype) ? aiArchetype : 'calm_advisory_sanctuary';
-  if (tv >= 1) {
-    const rotArch = ['d2c_brand_store', 'luxury_atelier', 'b2b_engineering_bento', 'calm_advisory_sanctuary'];
-    designArchetype = rotArch[(tv - 1) % rotArch.length];
-  } else if (!VALID_ARCHETYPES.includes(aiArchetype)) {
+  let baseArchetype = VALID_ARCHETYPES.includes(aiArchetype) ? aiArchetype : 'calm_advisory_sanctuary';
+  if (!VALID_ARCHETYPES.includes(aiArchetype)) {
     if (['jewellery', 'silk_sarees_handloom', 'perfume_cosmetics', 'boutique', 'handicrafts_gifts'].includes(recipe.vertical)) {
-      designArchetype = 'luxury_atelier';
+      baseArchetype = 'luxury_atelier';
     } else if (['indian_sweets_mithai', 'bakery', 'grocery', 'florist', 'seafood_agro_food', 'restaurant', 'deli_sub_cafe'].includes(recipe.vertical)) {
-      designArchetype = 'd2c_brand_store';
+      baseArchetype = 'd2c_brand_store';
     } else if (['industrial', 'home_trades', 'automotive', 'electronics_appliances', 'furniture_decor', 'real_estate_interior', 'events_signage_media', 'tech'].includes(recipe.vertical)) {
-      designArchetype = 'b2b_engineering_bento';
+      baseArchetype = 'b2b_engineering_bento';
     }
   }
+  const ARCH_ROTATION = ['d2c_brand_store', 'luxury_atelier', 'b2b_engineering_bento', 'calm_advisory_sanctuary'];
+  const baseArchIdx = Math.max(0, ARCH_ROTATION.indexOf(baseArchetype));
+  const designArchetype = tv >= 1 ? ARCH_ROTATION[(baseArchIdx + tv) % ARCH_ROTATION.length] : baseArchetype;
   const showThreeStepGuide = designArchetype === 'calm_advisory_sanctuary' || (designArchetype === 'b2b_engineering_bento' && tv % 2 === 1);
 
   // PATTERN 1: Full-Bleed Edge-to-Edge Hero Background Slider
@@ -1386,7 +1387,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
 
   // PATTERN 4: Centered Luxury Velvet Atelier Spotlight Hero
   const renderAtelierCenteredHero = () => `
-    <section data-hero-mode="full-bleed-bg-slider" data-archetype="${designArchetype}" class="relative w-full min-h-[500px] lg:min-h-[560px] flex items-center justify-center text-center py-16 px-5 sm:px-8 overflow-hidden bg-slate-950">
+    <section data-hero-mode="centered-atelier" data-archetype="${designArchetype}" class="relative w-full min-h-[500px] lg:min-h-[560px] flex items-center justify-center text-center py-16 px-5 sm:px-8 overflow-hidden bg-slate-950">
       <div class="swiper heroBgSwiper absolute inset-0 w-full h-full z-0">
         <div class="swiper-wrapper">
           ${heroBgSlides.map((ph) => `
@@ -1417,16 +1418,17 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
 
   // MS1: Strictly Rotated Visual Silhouette — Clicking "Switch Pattern" ALWAYS transforms the Hero + Layout Architecture!
   let heroSectionHtml = '';
-  const HERO_SILHOUETTE_CYCLE = ['full-bleed-left', 'editorial-split-arch', 'centered-atelier', 'magazine-glass-bento'];
-  const defaultHeroChoice = designArchetype === 'luxury_atelier'
+  const HERO_SILHOUETTE_CYCLE = ['editorial-split-arch', 'centered-atelier', 'magazine-glass-bento', 'full-bleed-left'];
+  const defaultHeroChoice = baseArchetype === 'luxury_atelier'
     ? 'centered-atelier'
-    : designArchetype === 'd2c_brand_store'
+    : baseArchetype === 'd2c_brand_store'
       ? 'editorial-split-arch'
-      : designArchetype === 'b2b_engineering_bento'
+      : baseArchetype === 'b2b_engineering_bento'
         ? 'magazine-glass-bento'
         : 'full-bleed-left';
+  const baseHeroIdx = Math.max(0, HERO_SILHOUETTE_CYCLE.indexOf(defaultHeroChoice));
   const activeHeroSilhouette = tv >= 1
-    ? HERO_SILHOUETTE_CYCLE[tv % HERO_SILHOUETTE_CYCLE.length]
+    ? HERO_SILHOUETTE_CYCLE[(baseHeroIdx + tv) % HERO_SILHOUETTE_CYCLE.length]
     : defaultHeroChoice;
 
   if (designArchetype === 'b2b_engineering_bento' && recipe.enable3dCanvas && tv === 0) {
@@ -1991,7 +1993,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       </section>`;
 
     const trustBandHtml = p.trustSectionStyle === 'stat-ribbon' ? `
-      <section class="max-w-7xl mx-auto px-5 sm:px-8 pt-10 pb-4 gsap-reveal">
+      <section data-creative-signature="${esc(designArchetype)}" class="max-w-7xl mx-auto px-5 sm:px-8 pt-10 pb-4 gsap-reveal">
         <div class="rounded-3xl border p-6 sm:p-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6" style="background:var(--surface); border-color:color-mix(in srgb, var(--primary) 18%, rgba(148,163,184,0.25));">
           ${content.pillars.map((pl) => `
             <div class="flex items-start gap-3.5">
@@ -2005,7 +2007,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         </div>
       </section>
     ` : `
-      <section class="max-w-7xl mx-auto px-5 sm:px-8 pt-10 md:pt-14 pb-5 gsap-reveal">
+      <section data-creative-signature="${esc(designArchetype)}" class="max-w-7xl mx-auto px-5 sm:px-8 pt-10 md:pt-14 pb-5 gsap-reveal">
         <div class="rounded-[28px] p-7 sm:p-10 md:p-12 text-white shadow-[0_26px_65px_-15px_rgba(15,23,42,0.28)] relative overflow-hidden" style="background:linear-gradient(135deg, var(--dark) 0%, color-mix(in srgb, var(--primary) 52%, #070b14) 100%);">
           <div class="absolute -top-24 -right-24 w-72 h-72 rounded-full opacity-20 blur-3xl pointer-events-none" style="background:var(--accent);"></div>
           <div class="flex flex-wrap items-end justify-between gap-4 pb-7 mb-7 border-b border-white/12 relative z-10">

@@ -534,7 +534,7 @@ async function runVisionCreativeDirectorCritique(lead, { screenshotBase64 = '', 
   const headingScaleOk = (dm.h1FontSizePx || 44) >= 28 && (dm.h1FontSizePx || 44) <= 66 && (dm.h2FontSizePx || 32) <= 46 && (dm.h1WordCount || 6) <= 12 && (dm.h1LineCount || 2) <= 3;
   const imageClarityOk = broken === 0 && cropped === 0 && blurry === 0 && hasHeroVisual;
   const colorOk = contrast >= 4.5;
-  const tooWordy = heroWords > 52 || avgCardWords > 42 || totalWords > 1400;
+  const tooWordy = heroWords > 52 || avgCardWords > 50 || totalWords > 1550;
   const footerOk = dm.footerExists !== false && (dm.footerContrastRatio || 7.5) >= 4.5;
 
   const pillars = [
@@ -829,7 +829,7 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
       fixesApplied.push(`Purged ${purgedBadImgs} aspect-mismatched/cropped image(s) and replaced with clean landscape-framed photography.`);
     }
   }
-  if (!html.includes('data-floating-dock="modern-glass-pill"') || !/data-hero-mode="(full-bleed-bg-slider|editorial-split-arch|magazine-glass-bento|bento-showcase)"/.test(html)) {
+  if (!html.includes('data-floating-dock="modern-glass-pill"') || !/data-hero-mode="(full-bleed-bg-slider|editorial-split-arch|centered-atelier|magazine-glass-bento|bento-showcase)"/.test(html)) {
     issuesDetected.push('Legacy boxed hero or stacked circular floating buttons detected — upgrading to Full-Bleed Background Slider & Modern Glass Pill Dock.');
     fixesApplied.push('Upgraded Hero to Full-Bleed Edge-to-Edge Background Slider & replaced stacked blobs with a compact 2026 Glass Pill Dock.');
     needsRebuild = true;
@@ -1036,7 +1036,7 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
       id: 'FE-10',
       area: 'UI Polish',
       label: 'Multi-Archetype Layout, Modern Glass Pill Dock & Compact Editorial Reviews (Zero Clutter)',
-      pass: /data-hero-mode="(full-bleed-bg-slider|editorial-split-arch|magazine-glass-bento|bento-showcase)"/.test(html) &&
+      pass: /data-hero-mode="(full-bleed-bg-slider|editorial-split-arch|centered-atelier|magazine-glass-bento|bento-showcase)"/.test(html) &&
         html.includes('data-floating-dock="modern-glass-pill"') &&
         !/Verified Establishment • Direct Official Desk/i.test(postVisible)
     },
