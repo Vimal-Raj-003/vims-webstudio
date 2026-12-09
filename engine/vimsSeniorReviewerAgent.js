@@ -829,7 +829,7 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
       fixesApplied.push(`Purged ${purgedBadImgs} aspect-mismatched/cropped image(s) and replaced with clean landscape-framed photography.`);
     }
   }
-  if (!html.includes('data-floating-dock="modern-glass-pill"') || !/data-hero-mode="(full-bleed-bg-slider|bento-showcase)"/.test(html)) {
+  if (!html.includes('data-floating-dock="modern-glass-pill"') || !/data-hero-mode="(full-bleed-bg-slider|editorial-split-arch|magazine-glass-bento|bento-showcase)"/.test(html)) {
     issuesDetected.push('Legacy boxed hero or stacked circular floating buttons detected — upgrading to Full-Bleed Background Slider & Modern Glass Pill Dock.');
     fixesApplied.push('Upgraded Hero to Full-Bleed Edge-to-Edge Background Slider & replaced stacked blobs with a compact 2026 Glass Pill Dock.');
     needsRebuild = true;
@@ -1035,8 +1035,8 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
     {
       id: 'FE-10',
       area: 'UI Polish',
-      label: 'Full-Bleed Background Slider Hero, Modern Glass Pill Dock & Compact Editorial Reviews (Zero Clutter)',
-      pass: /data-hero-mode="(full-bleed-bg-slider|bento-showcase)"/.test(html) &&
+      label: 'Multi-Archetype Layout, Modern Glass Pill Dock & Compact Editorial Reviews (Zero Clutter)',
+      pass: /data-hero-mode="(full-bleed-bg-slider|editorial-split-arch|magazine-glass-bento|bento-showcase)"/.test(html) &&
         html.includes('data-floating-dock="modern-glass-pill"') &&
         !/Verified Establishment • Direct Official Desk/i.test(postVisible)
     },
