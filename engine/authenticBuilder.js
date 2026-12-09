@@ -1435,6 +1435,147 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       </div>`
     : '';
 
+  // CREATIVE DIRECTOR SIGNATURE INDUSTRY EXPERIENCE BAND (Makes Gold look like a Royal Gold Vault, Silks like Kanchipuram Arches, Sweets like Heritage Mithai House, Wellness like Modern Calm Sanctuary!)
+  const archPhotos = [...heroPhotos, ...photoList].filter((x, i, arr) => x && x.url && arr.findIndex(y => y.url === x.url) === i).slice(0, 4);
+  let signatureIndustryBandHtml = '';
+  if (recipe.vertical === 'jewellery') {
+    signatureIndustryBandHtml = `
+      <section data-creative-signature="jewellery" class="relative overflow-hidden py-14 md:py-20 px-5 sm:px-8 text-white" style="background:radial-gradient(circle at 18% 15%, rgba(212,175,55,0.22), transparent 45%), radial-gradient(circle at 85% 80%, rgba(180,83,9,0.25), transparent 50%), linear-gradient(155deg, #16070a 0%, #2b0c12 52%, #120608 100%);">
+        <div class="max-w-7xl mx-auto">
+          <!-- Live Bullion & Hallmark Trust Ribbon -->
+          <div class="flex flex-wrap items-center justify-between gap-4 pb-8 mb-10 border-b border-amber-300/20">
+            <div>
+              <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-400/15 border border-amber-300/35 text-amber-300 text-[11px] font-extrabold uppercase tracking-[0.2em] mb-2.5">
+                ✦ BIS 916 HUID CERTIFIED • ${esc(lead.yearsRunning || 'HERITAGE SHOWROOM')}
+              </div>
+              <h2 class="text-2xl sm:text-4xl font-bold tracking-tight text-amber-50" style="font-family:var(--font-head);">The Royal Gold &amp; Bridal Vault</h2>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5 sm:gap-3.5 text-left">
+              <div class="px-4 py-2.5 rounded-2xl bg-white/[0.06] backdrop-blur-md border border-amber-300/25">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300/85">22K 916 Gold</div>
+                <div class="text-sm sm:text-base font-extrabold text-white mt-0.5">Live Bullion Rate</div>
+              </div>
+              <div class="px-4 py-2.5 rounded-2xl bg-white/[0.06] backdrop-blur-md border border-amber-300/25">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300/85">Diamonds</div>
+                <div class="text-sm sm:text-base font-extrabold text-white mt-0.5">IGI / GIA Certified</div>
+              </div>
+              <div class="px-4 py-2.5 rounded-2xl bg-white/[0.06] backdrop-blur-md border border-amber-300/25">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300/85">Bridal Lounge</div>
+                <div class="text-sm sm:text-base font-extrabold text-white mt-0.5">VIP Video Preview</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Temple-Arch Luxury Bridal & Gold Promenade (Inspired by Saree / Heritage Luxury Showcases!) -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            ${offerings.slice(0, 4).map((it, idx) => `
+              <div onclick="openItemModal(${idx})" class="group cursor-pointer relative rounded-t-[130px] rounded-b-3xl p-2 transition duration-500 hover:-translate-y-2" style="background:linear-gradient(180deg, rgba(212,175,55,0.55) 0%, rgba(212,175,55,0.12) 100%);">
+                <div class="rounded-t-[124px] rounded-b-[20px] overflow-hidden bg-[#1a0a0d] h-full flex flex-col">
+                  <div class="aspect-[4/3] overflow-hidden relative">
+                    ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover object-[50%_20%] group-hover:scale-110 transition duration-700" />` : ''}
+                    <div class="absolute inset-0 bg-gradient-to-t from-[#1a0a0d] via-transparent to-transparent"></div>
+                    <span class="absolute bottom-2.5 left-4 text-[10px] font-extrabold uppercase tracking-[0.2em] text-amber-300">EDITION 0${idx + 1}</span>
+                  </div>
+                  <div class="p-4 pt-2 flex-1 flex flex-col justify-between">
+                    <h3 class="text-base font-bold text-amber-50 leading-snug mb-1.5" style="font-family:var(--font-head);">${esc(it.title)}</h3>
+                    <div class="flex items-center justify-between text-[11px] font-bold text-amber-300/90 pt-2 border-t border-amber-300/15">
+                      <span>916 HUID Hallmarked</span>
+                      <span class="group-hover:translate-x-1 transition">Inspect →</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </section>`;
+  } else if (recipe.vertical === 'silk_sarees_handloom' || recipe.vertical === 'boutique') {
+    signatureIndustryBandHtml = `
+      <section data-creative-signature="silk_heritage" class="relative overflow-hidden py-14 md:py-18 px-5 sm:px-8 text-white" style="background:radial-gradient(circle at 20% 20%, rgba(212,175,55,0.18), transparent 45%), linear-gradient(145deg, #240811 0%, #3d0d1d 55%, #19060c 100%);">
+        <div class="max-w-7xl mx-auto">
+          <div class="flex flex-wrap items-end justify-between gap-4 mb-9">
+            <div>
+              <div class="text-[11px] font-extrabold uppercase tracking-[0.22em] text-amber-300 mb-2">✦ HANDLOOM EDITORIAL PROMENADE</div>
+              <h2 class="text-2xl sm:text-4xl font-bold text-amber-50" style="font-family:var(--font-head);">Master-Loom Bridal &amp; Festive Drapes</h2>
+            </div>
+            <button type="button" onclick="switchSitePage('contact')" class="px-5 py-2.5 rounded-full bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 text-amber-100 text-xs font-extrabold transition">Book Live Video Drape Preview →</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            ${offerings.slice(0, 4).map((it, idx) => `
+              <div onclick="openItemModal(${idx})" class="group cursor-pointer rounded-t-[120px] rounded-b-2xl overflow-hidden border border-amber-300/25 bg-white/[0.05] backdrop-blur-md hover:-translate-y-1.5 transition duration-500">
+                <div class="aspect-[4/3] overflow-hidden relative">
+                  ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover object-[50%_20%] group-hover:scale-110 transition duration-700" />` : ''}
+                  <div class="absolute inset-0 bg-gradient-to-t from-[#240811]/85 via-transparent to-transparent"></div>
+                </div>
+                <div class="p-4">
+                  <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-300 mb-1">WEAVE 0${idx + 1}</div>
+                  <div class="text-sm font-bold text-white leading-snug" style="font-family:var(--font-head);">${esc(it.title)}</div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </section>`;
+  } else if (recipe.vertical === 'indian_sweets_mithai' || recipe.vertical === 'bakery' || recipe.vertical === 'deli_sub_cafe' || recipe.vertical === 'restaurant') {
+    signatureIndustryBandHtml = `
+      <section data-creative-signature="culinary_craft" class="relative overflow-hidden py-12 md:py-16 px-5 sm:px-8" style="background:linear-gradient(135deg, color-mix(in srgb, var(--primary) 9%, var(--bg)) 0%, var(--bg) 100%);">
+        <div class="max-w-7xl mx-auto">
+          <div class="flex flex-wrap items-end justify-between gap-4 mb-8">
+            <div>
+              <div class="text-[11px] font-extrabold uppercase tracking-[0.2em] mb-1.5" style="color:var(--primary);">✦ FRESH KITCHEN CRAFT • DAILY BATCHES</div>
+              <h2 class="text-2xl sm:text-3xl font-bold" style="font-family:var(--font-head); color:var(--text);">Signature House Specialties</h2>
+            </div>
+            <span class="px-3.5 py-1.5 rounded-full text-xs font-extrabold border bg-white/80 backdrop-blur-sm" style="border-color:color-mix(in srgb, var(--primary) 25%, transparent); color:var(--primary);">Freshly Prepared Every Day in ${esc(cityShort)}</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            ${offerings.slice(0, 3).map((it, idx) => `
+              <div onclick="openItemModal(${idx})" class="group cursor-pointer rounded-3xl bg-white/90 backdrop-blur-md border border-black/5 p-3 shadow-[0_18px_45px_-14px_rgba(15,23,42,0.12)] hover:-translate-y-1.5 transition duration-400">
+                <div class="aspect-[16/10] rounded-2xl overflow-hidden relative mb-3.5">
+                  ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover object-[50%_20%] group-hover:scale-105 transition duration-700" />` : ''}
+                  <span class="absolute top-3 left-3 px-3 py-1 rounded-full bg-slate-950/80 text-white text-[10px] font-extrabold uppercase tracking-wider">0${idx + 1} • Chef Pick</span>
+                  <span class="absolute bottom-3 right-3 px-3 py-1 rounded-full text-white text-xs font-extrabold shadow-md" style="background:var(--primary);">${esc(loc.currency)}${it.unitPrice}</span>
+                </div>
+                <div class="px-2 pb-2">
+                  <h3 class="text-base font-extrabold text-slate-950 mb-1" style="font-family:var(--font-head);">${esc(it.title)}</h3>
+                  <p class="text-xs text-slate-600 line-clamp-2">${esc(it.desc)}</p>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </section>`;
+  } else {
+    // Modern 2026 Glassmorphism Editorial Spotlight Band for Wellness, Healthcare, Florist, Musical, Tech, Real Estate, Industrial, etc.
+    signatureIndustryBandHtml = `
+      <section data-creative-signature="${esc(recipe.vertical)}" class="relative overflow-hidden py-12 md:py-16 px-5 sm:px-8">
+        <div class="max-w-7xl mx-auto rounded-[32px] p-7 sm:p-10 text-white relative overflow-hidden shadow-[0_28px_70px_-18px_rgba(15,23,42,0.32)]" style="background:radial-gradient(circle at 12% 20%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 45%), linear-gradient(135deg, var(--dark) 0%, color-mix(in srgb, var(--primary) 62%, #070b14) 100%);">
+          <div class="flex flex-wrap items-end justify-between gap-4 mb-8 relative z-10">
+            <div>
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/12 border border-white/20 text-amber-300 text-[10.5px] font-extrabold uppercase tracking-[0.18em] mb-2.5">
+                ✦ CURATED FLAGSHIP EXPERIENCE • ${esc(cityShort.toUpperCase())}
+              </div>
+              <h2 class="text-2xl sm:text-3xl font-bold text-white" style="font-family:var(--font-head);">Crafted Specifically for ${esc(lead.businessName)}</h2>
+            </div>
+            <button type="button" onclick="switchSitePage('contact')" class="px-5 py-2.5 rounded-full bg-white text-slate-950 text-xs font-extrabold shadow-lg hover:bg-slate-100 transition">Book Priority Desk →</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5 relative z-10">
+            ${offerings.slice(0, 3).map((it, idx) => `
+              <div onclick="openItemModal(${idx})" class="group cursor-pointer rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] backdrop-blur-md border border-white/15 p-3 transition duration-300">
+                <div class="aspect-[16/10] rounded-xl overflow-hidden mb-3 relative">
+                  ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover object-[50%_20%] group-hover:scale-105 transition duration-700" />` : ''}
+                  <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-slate-950/75 text-amber-300 text-[10px] font-extrabold uppercase tracking-wider">0${idx + 1} · ${esc(it.tag)}</span>
+                </div>
+                <div class="px-1.5 pb-1">
+                  <div class="text-sm font-extrabold text-white mb-1 leading-snug" style="font-family:var(--font-head);">${esc(it.title)}</div>
+                  <div class="text-xs text-white/75 line-clamp-2">${esc(it.desc)}</div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </section>`;
+  }
+
   const GOOGLE_FONT_QUERY_MAP = {
     'Cinzel': 'Cinzel:wght@600;700',
     'Cormorant Garamond': 'Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500',
@@ -1719,6 +1860,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   <div data-page-sec="home">
     ${heroSectionHtml}
     ${marqueeHtml}
+    ${signatureIndustryBandHtml}
 
     <!-- Quick Interactive Booking / Order Bar (Connected to Conditional Backend Microservices!) -->
     ${(() => {

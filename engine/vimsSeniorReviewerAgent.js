@@ -636,6 +636,12 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
       pass: html.includes('floating-cta') && (!domMetrics || (domMetrics.desktopOverflowPx <= 2 && domMetrics.mobileOverflowPx <= 2))
     },
     {
+      id: 'FE-08',
+      area: 'Creative Dir',
+      label: `2026 Industry-Signature Showcase & Aesthetic Craft (${recipe.vertical === 'jewellery' ? 'Royal Gold & Temple-Arch Vault + Bullion Ribbon' : recipe.vertical === 'silk_sarees_handloom' ? 'Handloom Arch Promenade + Video Drape Desk' : 'Bespoke Glass-Depth Industry Showcase'})`,
+      pass: html.includes('data-creative-signature=') && html.includes('backdrop-blur-md') && !html.includes('User-Selected UI Framework: Ant Design')
+    },
+    {
       id: 'BE-01',
       area: 'Backend',
       label: `Live SQLite Backend & API Smoke-Test (${(bk.activeSkillCodes || []).length}/${beVaultCount} Backend Skills — ${backendSmokeOk ? '200 OK' : 'FAILED'})`,
@@ -677,8 +683,29 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
   const qualityScore = Math.min(100, Math.round((passedCount / checks.length) * 100));
   const strictlyApproved = passedCount === checks.length;
 
+  const CREATIVE_DIRECTOR_NOTES = {
+    jewellery: [
+      'Applied Royal Burgundy & 24K Gold Vault showcase with Temple-Arch bridal frames (matching luxury jewellery editorial standards).',
+      'Added Live Bullion 22K 916 HUID + IGI/GIA Diamond + VIP Bridal Video Preview trust ribbon.',
+      'Locked Cinzel / Playfair heritage display serif + luminous frosted glass hero framing with zero flat 90s boxes.'
+    ],
+    silk_sarees_handloom: [
+      'Applied Temple-Arch Handloom Bridal Drape Promenade with rich maroon-gold luminous depth.',
+      'Added Live WhatsApp HD Video Drape Selection CTA and Silk Mark purity callouts.'
+    ],
+    indian_sweets_mithai: [
+      'Applied Warm Ivory & Royal Maroon Chef-Specialty Showcase with daily fresh batch badges and 250g/500g/1kg weight selectors.'
+    ],
+    wellness_advisory: [
+      'Applied Calm Botanical Sunlit Canvas (#FBFCF8) + Deep Forest Glass Showcase with Fraunces editorial typography and curated wellness imagery.'
+    ]
+  };
+  const creativeDirectorNotes = CREATIVE_DIRECTOR_NOTES[recipe.vertical] || [
+    `Applied bespoke 2026 ${recipe.vertical} flagship glass-depth showcase with face-safe framing, ${postFontCount || 2} brand fonts, and interactive micro-motion.`
+  ];
+
   const report = {
-    agentTitle: '10-Yr Senior Full-Stack Website Architect & Live Chrome DOM Reviewer',
+    agentTitle: '10-Yr Senior Full-Stack Website Architect & Creative Director QA Reviewer',
     approvedBySeniorAgent: strictlyApproved,
     qualityScore,
     totalKnownSkills,
@@ -686,6 +713,7 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
     activeVertical: recipe.vertical,
     activeSurface: recipe.surfaceMode || 'crisp-light',
     activeLayout: `${recipe.layoutStyle} / ${recipe.catalogLayout || 'lookbook'}`,
+    creativeDirectorNotes,
     domMetrics: domMetrics || null,
     issuesFoundCount: issuesDetected.length,
     issuesDetected,

@@ -1555,6 +1555,14 @@ window.openSeniorAgentAuditModal = function openSeniorAgentAuditModal() {
         <span class="flat-tag tag-indigo">Skills Loaded: ${escapeHtml(sr.skillsBreakdown || '106 Skills')}</span>
         ${sr.activeVertical ? `<span class="flat-tag tag-amber">Vertical: ${escapeHtml(sr.activeVertical)}</span>` : ''}
       </div>
+      ${(Array.isArray(sr.creativeDirectorNotes) && sr.creativeDirectorNotes.length) ? `
+        <div style="margin-bottom:12px;padding:10px 13px;border-radius:10px;border:1px solid rgba(124,58,237,0.32);background:rgba(124,58,237,0.06);">
+          <div style="font-size:0.72rem;font-weight:800;color:#7c3aed;margin-bottom:5px;">🎨 SENIOR CREATIVE DIRECTOR INDUSTRY CRAFT APPLIED</div>
+          <ul style="margin:0;padding-left:16px;font-size:0.77rem;line-height:1.55;color:var(--ink);">
+            ${sr.creativeDirectorNotes.map(n => `<li>${escapeHtml(n)}</li>`).join('')}
+          </ul>
+        </div>
+      ` : ''}
       ${fixesHtml}
       ${checksHtml}
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
