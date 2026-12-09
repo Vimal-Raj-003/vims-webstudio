@@ -1672,6 +1672,7 @@ async function writeWebsiteAndStageGitRepo(lead) {
     await runSeniorArchitectReviewAndAutoFix(lead, {
       repoDir,
       liveUrl: `http://127.0.0.1:${PORT}/hosted/${lead.slug || lead.id}`,
+      settings: engineDb.getAllSettings(),
       rebuildFn: async (fixedLead) => {
         const fixedHtml = buildAuthenticWebsiteHTML(fixedLead, 8);
         fs.writeFileSync(path.join(repoDir, 'index.html'), fixedHtml, 'utf8');

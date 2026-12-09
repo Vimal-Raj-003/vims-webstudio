@@ -964,6 +964,20 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     content.headline = customEdits.headline;
   }
   content.headline = applyWordSwaps(content.headline);
+  if (customEdits.compactCopy) {
+    const trimWords = (str, maxW) => {
+      const words = String(str || '').trim().split(/\s+/).filter(Boolean);
+      if (words.length <= maxW) return words.join(' ');
+      return words.slice(0, maxW).join(' ').replace(/[,;:\-]+$/, '') + '.';
+    };
+    content.intro = trimWords(content.intro, 22);
+    if (Array.isArray(content.offerings)) {
+      content.offerings = content.offerings.map((o) => ({
+        ...o,
+        desc: trimWords(o.desc, 15)
+      }));
+    }
+  }
 
   // Skill 11 + MS5: Prioritize the business's OWN real high-res official website photos (>= 30KB) FIRST!
   const logoUrl = lead.localAssets?.logoUrl || audit.logoProxyUrl || '';

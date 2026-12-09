@@ -1560,6 +1560,18 @@ window.confirmUserWebsiteOkGate = async function confirmUserWebsiteOkGate() {
   }
 };
 
+window.applySeniorVisualSuggestion = function applySeniorVisualSuggestion(promptText) {
+  closeJudgeSeoModal();
+  const inp = document.getElementById('modify-site-prompt');
+  if (inp) {
+    inp.value = promptText || '';
+    inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  if (typeof window.submitInPlaceWebsiteModification === 'function') {
+    window.submitInPlaceWebsiteModification();
+  }
+};
+
 window.openSeniorAgentAuditModal = function openSeniorAgentAuditModal() {
   const lead = getActiveLead();
   if (!lead) return;
@@ -1577,10 +1589,56 @@ window.openSeniorAgentAuditModal = function openSeniorAgentAuditModal() {
 
   const m = ensureJudgeSeoModalElement();
   const isStrictlyApproved = Boolean(sr.approvedBySeniorAgent) && Number(sr.qualityScore) >= 100 && (!Array.isArray(sr.checks) || sr.checks.every(c => c.pass));
-  document.getElementById('jmodal-eyebrow').textContent = '10-YEAR SENIOR FULL-STACK ARCHITECT AGENT • PRE-SHOW QA GATE';
+  document.getElementById('jmodal-eyebrow').textContent = '10-YEAR SENIOR FULL-STACK ARCHITECT & CREATIVE DIRECTOR • PRE-SHOW QA GATE';
   document.getElementById('jmodal-title').textContent = isStrictlyApproved
     ? `${lead.businessName} — Senior Agent Approved (100/100)`
     : `${lead.businessName} — HELD BY SENIOR AGENT (${sr.qualityScore}/100 · Needs Auto-Fix)`;
+
+  const vc = sr.visionCritique || null;
+  const visionCardHtml = vc ? `
+    <div style="margin-bottom:12px;padding:12px 14px;border-radius:12px;border:1px solid rgba(16,185,129,0.35);background:linear-gradient(135deg,rgba(16,185,129,0.06),rgba(124,58,237,0.05));">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+        <div>
+          <div style="font-size:0.72rem;font-weight:800;color:#059669;letter-spacing:0.35px;">👁️ SENIOR CREATIVE DIRECTOR VISUAL EYE-TEST</div>
+          <div style="font-size:0.68rem;color:var(--ink-muted);margin-top:2px;">${escapeHtml(vc.mode || 'Chrome 1440×900 Visual Review')}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span style="padding:4px 10px;border-radius:999px;background:#059669;color:#ffffff;font-size:0.75rem;font-weight:800;">★ ${escapeHtml(String(vc.ownerImpressionScore))}/10 Owner Appeal</span>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:${sr.qaScreenshotUrl ? 'minmax(160px,220px) 1fr' : '1fr'};gap:12px;align-items:start;">
+        ${sr.qaScreenshotUrl ? `
+          <div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#0f172a;">
+            <img src="${escapeHtml(sr.qaScreenshotUrl)}" alt="Live Chrome QA Capture" style="width:100%;height:auto;display:block;" onerror="this.parentElement.style.display='none'" />
+            <div style="padding:4px 6px;font-size:0.64rem;color:#cbd5e1;text-align:center;">Live 1440×900 Chrome Capture</div>
+          </div>
+        ` : ''}
+        <div style="display:grid;grid-template-columns:1fr;gap:6px;font-size:0.75rem;line-height:1.45;color:var(--ink);">
+          <div><strong style="color:#6d28d9;">✨ Overall Look:</strong> ${escapeHtml(vc.overallLook || '')}</div>
+          <div><strong style="color:#0369a1;">🎨 Color Combo:</strong> ${escapeHtml(vc.colorCombo || '')}</div>
+          <div><strong style="color:#b45309;">🔤 Font Style:</strong> ${escapeHtml(vc.fontStyle || '')}</div>
+          <div><strong style="color:#047857;">🖼️ Image Quality:</strong> ${escapeHtml(vc.imageQuality || '')}</div>
+          <div><strong style="color:#be123c;">📝 Word Density:</strong> ${escapeHtml(vc.wordDensity || '')}</div>
+          ${vc.ownerReaction ? `<div style="margin-top:2px;padding:6px 9px;border-radius:8px;background:rgba(255,255,255,0.75);border:1px solid rgba(15,23,42,0.08);"><strong>💼 Business Owner First-Sight Verdict:</strong> ${escapeHtml(vc.ownerReaction)}</div>` : ''}
+        </div>
+      </div>
+      ${(Array.isArray(vc.suggestions) && vc.suggestions.length) ? `
+        <div style="margin-top:10px;padding-top:9px;border-top:1px dashed rgba(15,23,42,0.12);">
+          <div style="font-size:0.7rem;font-weight:800;color:#4f46e5;margin-bottom:6px;">💡 SENIOR CREATIVE DIRECTOR SUGGESTIONS (1-CLICK APPLY)</div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            ${vc.suggestions.map(sg => `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 9px;border-radius:8px;background:rgba(255,255,255,0.85);border:1px solid rgba(15,23,42,0.08);">
+                <div style="font-size:0.73rem;line-height:1.4;color:var(--ink);">
+                  <strong>${escapeHtml(sg.title || 'Visual Upgrade')}:</strong> ${escapeHtml(sg.detail || '')}
+                </div>
+                ${sg.modifyPrompt ? `<button type="button" class="btn-ghost sm" style="white-space:nowrap;border-color:#7c3aed;color:#6d28d9;font-weight:700;padding:4px 9px;" onclick="applySeniorVisualSuggestion('${escapeHtml(String(sg.modifyPrompt).replace(/'/g, ''))}')">✨ Apply</button>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
+    </div>
+  ` : '';
 
   const fixesHtml = (Array.isArray(sr.fixesApplied) && sr.fixesApplied.length > 0)
     ? `
@@ -1629,6 +1687,7 @@ window.openSeniorAgentAuditModal = function openSeniorAgentAuditModal() {
         <span class="flat-tag tag-indigo">Skills Loaded: ${escapeHtml(sr.skillsBreakdown || '106 Skills')}</span>
         ${sr.activeVertical ? `<span class="flat-tag tag-amber">Vertical: ${escapeHtml(sr.activeVertical)}</span>` : ''}
       </div>
+      ${visionCardHtml}
       ${(Array.isArray(sr.creativeDirectorNotes) && sr.creativeDirectorNotes.length) ? `
         <div style="margin-bottom:12px;padding:10px 13px;border-radius:10px;border:1px solid rgba(124,58,237,0.32);background:rgba(124,58,237,0.06);">
           <div style="font-size:0.72rem;font-weight:800;color:#7c3aed;margin-bottom:5px;">🎨 SENIOR CREATIVE DIRECTOR INDUSTRY CRAFT APPLIED</div>
