@@ -1419,11 +1419,12 @@ Extracted About Copy: ${(audit.aboutParagraphs || []).slice(0, 2).join(' ')}
 
 Return ONLY valid JSON:
 {
-  "heroHeadline": "Compelling 6-11 word human headline specific to ${lead.businessName}",
-  "heroSubcopy": "2 natural sentences explaining exact items/services offered in ${lead.city}",
+  "designArchetype": "luxury_atelier|d2c_brand_store|calm_advisory_sanctuary|b2b_engineering_bento",
+  "heroHeadline": "Compelling 6-10 word human headline specific to ${lead.businessName}",
+  "heroSubcopy": "1-2 concise natural sentences explaining exact items/services offered in ${lead.city}",
   "aboutStory": ["Paragraph 1 (heritage & craft)", "Paragraph 2 (quality & customer commitment)"],
   "offerings": [
-    { "title": "Specific Item/Service Name matching ${lead.category}", "tag": "Signature|Popular|Custom", "desc": "2 specific sentences", "specs": ["Highlight 1", "Highlight 2", "Highlight 3"] }
+    { "title": "Specific Item/Service Name matching ${lead.category}", "tag": "Signature|Popular|Custom", "desc": "1-2 specific sentences", "specs": ["Highlight 1", "Highlight 2", "Highlight 3"] }
   ],
   "reviews": [
     { "author": "Realistic local customer name", "role": "Verified Customer", "text": "Specific natural 1-2 sentence review" }

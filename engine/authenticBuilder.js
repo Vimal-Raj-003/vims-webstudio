@@ -1238,9 +1238,25 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     ? heroSlotPhotos
     : (heroPhotos.length ? heroPhotos : specFallbackPhotos.slice(0, 3));
 
+  // Multi-Archetype Layout Router: Every industry family gets its OWN genuinely different section cadence, visual skin & Hero silhouette!
+  const tv = Number(lead.themeVariant || 0);
+  const aiArchetype = String(lead.aiBlueprint?.designArchetype || '').trim();
+  const VALID_ARCHETYPES = new Set(['luxury_atelier', 'd2c_brand_store', 'calm_advisory_sanctuary', 'b2b_engineering_bento']);
+  let designArchetype = VALID_ARCHETYPES.has(aiArchetype) ? aiArchetype : 'calm_advisory_sanctuary';
+  if (!VALID_ARCHETYPES.has(aiArchetype)) {
+    if (['jewellery', 'silk_sarees_handloom', 'perfume_cosmetics', 'boutique', 'handicrafts_gifts'].includes(recipe.vertical)) {
+      designArchetype = 'luxury_atelier';
+    } else if (['indian_sweets_mithai', 'bakery', 'grocery', 'florist', 'seafood_agro_food', 'restaurant', 'deli_sub_cafe'].includes(recipe.vertical)) {
+      designArchetype = 'd2c_brand_store';
+    } else if (['industrial', 'home_trades', 'automotive', 'electronics_appliances', 'furniture_decor', 'real_estate_interior', 'events_signage_media', 'tech'].includes(recipe.vertical)) {
+      designArchetype = 'b2b_engineering_bento';
+    }
+  }
+  const showThreeStepGuide = designArchetype === 'calm_advisory_sanctuary' || (designArchetype === 'b2b_engineering_bento' && tv % 2 === 1);
+
   // Full-Bleed Edge-to-Edge Hero Background Slider (Modern 2026 Agency Standard — Zero Clunky Side Boxes!)
   const renderFullBleedHeroSlider = () => `
-    <section data-hero-mode="full-bleed-bg-slider" class="relative w-full min-h-[470px] sm:min-h-[520px] lg:min-h-[560px] flex items-center py-14 sm:py-20 px-5 sm:px-8 overflow-hidden bg-slate-950">
+    <section data-hero-mode="full-bleed-bg-slider" data-archetype="${designArchetype}" class="relative w-full min-h-[470px] sm:min-h-[520px] lg:min-h-[560px] flex items-center py-14 sm:py-20 px-5 sm:px-8 overflow-hidden bg-slate-950">
       <!-- Full-Bleed Edge-to-Edge Background Image Slider -->
       <div class="swiper heroBgSwiper absolute inset-0 w-full h-full z-0">
         <div class="swiper-wrapper">
@@ -1275,9 +1291,42 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       </div>
     </section>`;
 
-  // MS1: Strictly Isolated Hero Architecture per Business Vertical (Full-Bleed Background Slider Default!)
+  // Centered Editorial Luxury Atelier Hero (Distinct visual silhouette for Jewellery / Silks / Oud / Fashion variants!)
+  const renderAtelierCenteredHero = () => `
+    <section data-hero-mode="full-bleed-bg-slider" data-archetype="luxury_atelier" class="relative w-full min-h-[500px] lg:min-h-[560px] flex items-center justify-center text-center py-16 px-5 sm:px-8 overflow-hidden bg-slate-950">
+      <div class="swiper heroBgSwiper absolute inset-0 w-full h-full z-0">
+        <div class="swiper-wrapper">
+          ${heroBgSlides.map((ph) => `
+            <div class="swiper-slide relative w-full h-full overflow-hidden">
+              <img src="${esc(ph.url)}" alt="${esc(ph.alt || lead.businessName)}" class="w-full h-full object-cover object-[50%_20%] scale-[1.04]" onerror="this.style.display='none'" />
+            </div>
+          `).join('')}
+        </div>
+        <div class="swiper-pagination !bottom-5"></div>
+      </div>
+      <div class="absolute inset-0 z-[1] pointer-events-none" style="background:radial-gradient(circle at 50% 45%, color-mix(in srgb, ${p.dark} 76%, #09060c) 0%, color-mix(in srgb, ${p.dark} 90%, #050408) 100%);"></div>
+      <div class="max-w-3xl mx-auto relative z-10 text-white">
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-[0.22em] bg-amber-400/15 backdrop-blur-md border border-amber-300/35 text-amber-200 mb-5">
+          <span>✦ ${esc(lead.yearsRunning || 'HERITAGE ATELIER')} • ${esc(cityShort.toUpperCase())}</span>
+        </div>
+        <h1 class="text-3xl sm:text-5xl font-bold leading-[1.1] tracking-tight mb-4 text-amber-50" style="font-family:var(--font-head);">${esc(content.headline)}</h1>
+        <p class="text-amber-50/85 text-sm sm:text-base leading-relaxed mb-7 max-w-xl mx-auto">${esc(heroLeadCopy)}</p>
+        <div class="flex flex-wrap justify-center items-center gap-3.5">
+          <button type="button" onclick="switchSitePage('services')" class="px-7 py-3.5 rounded-full font-bold text-sm text-white shadow-2xl hover:opacity-95 transition inline-flex items-center gap-2 border border-amber-300/35" style="background:var(--primary);">
+            <span>Inspect ${esc(p.navServiceWord)}</span> ${SVG.arrow}
+          </button>
+          <button type="button" onclick="switchSitePage('contact')" class="px-6 py-3.5 rounded-full font-bold text-sm bg-white/10 backdrop-blur-md border border-white/25 text-white hover:bg-white/20 transition inline-flex items-center gap-2">
+            ${SVG.phone} <span>VIP Concierge • ${esc(primaryPhoneClean)}</span>
+          </button>
+        </div>
+      </div>
+    </section>`;
+
+  // MS1: Strictly Isolated Hero Architecture per Design Archetype & ThemeVariant!
   let heroSectionHtml = '';
-  if (p.layoutStyle === 'bento' && cleanScrapedPhotos.length >= 4) {
+  if (designArchetype === 'luxury_atelier' && tv % 2 === 0) {
+    heroSectionHtml = renderAtelierCenteredHero();
+  } else if (designArchetype === 'b2b_engineering_bento' && (cleanScrapedPhotos.length >= 4 || recipe.enable3dCanvas)) {
     // Authentic Showroom Multi-Photo Mosaic ONLY when client has 4+ real photos
     const bImg1 = heroPhotos[0]?.url || offerings[0]?.photo || firstHeroImg;
     const bImg2 = heroPhotos[1]?.url || offerings[4]?.photo || offerings[1]?.photo || firstHeroImg;
@@ -1780,65 +1829,59 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     </div>
   </div>
 
-  <!-- PAGE SECTION: HOME HERO & QUICK ACTION BAR -->
-  <div data-page-sec="home">
-    ${heroSectionHtml}
-    ${marqueeHtml}
-    ${signatureIndustryBandHtml}
+  <!-- MULTI-ARCHETYPE COMPOSABLE HOME & SECTION ENGINE -->
+  ${(() => {
+    const { analyzeBackendRecipe } = require('./vimsBackendSkillEngine');
+    const bk = lead.backendRecipe || analyzeBackendRecipe(lead);
+    lead._computedOfferings = offerings;
+    const basePrices = bk.taxConfig.baseUnitPrices || [240, 480, 180, 350, 620, 290];
+    offerings.forEach((o, i) => { o.unitPrice = o.customUnitPrice || basePrices[i % basePrices.length] || 250; });
+    lead._activeBackend = bk;
 
-    <!-- Quick Interactive Booking / Order Bar (Connected to Conditional Backend Microservices!) -->
-    ${(() => {
-      const { analyzeBackendRecipe } = require('./vimsBackendSkillEngine');
-      const bk = lead.backendRecipe || analyzeBackendRecipe(lead);
-      lead._computedOfferings = offerings;
-      const basePrices = bk.taxConfig.baseUnitPrices || [240, 480, 180, 350, 620, 290];
-      offerings.forEach((o, i) => { o.unitPrice = o.customUnitPrice || basePrices[i % basePrices.length] || 250; });
-      lead._activeBackend = bk;
-      return '';
-    })()}
-    <section class="no-print max-w-7xl mx-auto px-5 sm:px-8 -mt-7 relative z-20 gsap-reveal" data-backend-skills="${esc((lead._activeBackend.activeSkillCodes || []).join(','))}">
-      <div class="bg-white rounded-2xl shadow-[0_18px_45px_rgba(15,23,42,0.08)] border border-slate-200/85 p-5 md:p-6">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
-          <span class="text-[11px] font-extrabold uppercase tracking-[0.15em]" style="color:var(--primary);" data-i18n-ta="உடனடி முன்பதிவு & ஆர்டர் டெஸ்க்">${lead._activeBackend.hasSlotBooking ? `Live Slot & Reservation Desk (${esc(loc.currency)})` : lead._activeBackend.hasQuoteCrm ? `Instant Project Quotation Desk (${esc(loc.currency)})` : `Quick Order & Callback Desk (${esc(loc.currency)})`}</span>
-          <span class="text-xs text-slate-500 font-semibold">Direct Desk: ${esc(primaryPhoneClean)}</span>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 ${lead._activeBackend.hasSlotBooking ? 'lg:grid-cols-6' : 'lg:grid-cols-5'} gap-3 items-end">
-          <div>
-            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Your Name *</label>
-            <input type="text" id="qb-name" placeholder="Full Name" class="w-full h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:outline-none focus:border-slate-400" />
+    const quickBarPullUp = designArchetype === 'calm_advisory_sanctuary' ? '-mt-7 relative z-20' : 'my-8';
+    const quickBookingBarHtml = `
+      <section class="no-print max-w-7xl mx-auto px-5 sm:px-8 ${quickBarPullUp} gsap-reveal" data-backend-skills="${esc((lead._activeBackend.activeSkillCodes || []).join(','))}">
+        <div class="bg-white rounded-2xl shadow-[0_18px_45px_rgba(15,23,42,0.08)] border border-slate-200/85 p-5 md:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+            <span class="text-[11px] font-extrabold uppercase tracking-[0.15em]" style="color:var(--primary);" data-i18n-ta="உடனடி முன்பதிவு & ஆர்டர் டெஸ்க்">${lead._activeBackend.hasSlotBooking ? `Live Slot & Reservation Desk (${esc(loc.currency)})` : lead._activeBackend.hasQuoteCrm ? `Instant Project Quotation Desk (${esc(loc.currency)})` : `Quick Order & Callback Desk (${esc(loc.currency)})`}</span>
+            <span class="text-xs text-slate-500 font-semibold">Direct Desk: ${esc(primaryPhoneClean)}</span>
           </div>
-          <div>
-            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Phone / WhatsApp *</label>
-            <input type="tel" id="qb-phone" placeholder="Mobile Number" class="w-full h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:outline-none focus:border-slate-400" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">${esc(p.navServiceWord)}</label>
-            <select id="qb-item" class="w-full h-[44px] px-3 py-0 leading-normal truncate rounded-xl border border-slate-200 text-sm bg-white text-slate-900">
-              ${offerings.map((o) => `<option value="${esc(o.title)}">${esc(o.title)}</option>`).join('')}
-            </select>
-          </div>
-          <div>
-            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Preferred Date</label>
-            <input type="date" id="qb-date" min="${todayIso}" value="${todayIso}" class="w-full h-[44px] px-3.5 py-0 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm" />
-          </div>
-          ${lead._activeBackend.hasSlotBooking ? `
+          <div class="grid grid-cols-1 sm:grid-cols-2 ${lead._activeBackend.hasSlotBooking ? 'lg:grid-cols-6' : 'lg:grid-cols-5'} gap-3 items-end">
             <div>
-              <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Time Slot</label>
-              <select id="qb-slot" class="w-full h-[44px] px-3 py-0 leading-normal truncate rounded-xl border border-slate-200 text-sm bg-white text-slate-900">
-                ${lead._activeBackend.timeSlots.map((sl) => `<option value="${esc(sl)}">${esc(sl)}</option>`).join('')}
+              <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Your Name *</label>
+              <input type="text" id="qb-name" placeholder="Full Name" class="w-full h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:outline-none focus:border-slate-400" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Phone / WhatsApp *</label>
+              <input type="tel" id="qb-phone" placeholder="Mobile Number" class="w-full h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm focus:outline-none focus:border-slate-400" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">${esc(p.navServiceWord)}</label>
+              <select id="qb-item" class="w-full h-[44px] px-3 py-0 leading-normal truncate rounded-xl border border-slate-200 text-sm bg-white text-slate-900">
+                ${offerings.map((o) => `<option value="${esc(o.title)}">${esc(o.title)}</option>`).join('')}
               </select>
             </div>
-          ` : ''}
-          <button type="button" id="qb-btn" onclick="submitQuickBarEnquiry()" class="w-full h-[44px] px-4 rounded-xl text-white font-bold text-sm shadow-md hover:opacity-95 transition flex items-center justify-center gap-1.5 whitespace-nowrap" style="background:var(--primary);">
-            <span data-i18n-ta="உடனே அனுப்புக">${lead._activeBackend.hasSlotBooking ? 'Book Slot' : lead._activeBackend.hasQuoteCrm ? 'Get Quote' : 'Confirm Now'}</span> ${SVG.arrow}
-          </button>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Preferred Date</label>
+              <input type="date" id="qb-date" min="${todayIso}" value="${todayIso}" class="w-full h-[44px] px-3.5 py-0 rounded-xl border border-slate-200 bg-white text-slate-900 text-sm" />
+            </div>
+            ${lead._activeBackend.hasSlotBooking ? `
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Time Slot</label>
+                <select id="qb-slot" class="w-full h-[44px] px-3 py-0 leading-normal truncate rounded-xl border border-slate-200 text-sm bg-white text-slate-900">
+                  ${lead._activeBackend.timeSlots.map((sl) => `<option value="${esc(sl)}">${esc(sl)}</option>`).join('')}
+                </select>
+              </div>
+            ` : ''}
+            <button type="button" id="qb-btn" onclick="submitQuickBarEnquiry()" class="w-full h-[44px] px-4 rounded-xl text-white font-bold text-sm shadow-md hover:opacity-95 transition flex items-center justify-center gap-1.5 whitespace-nowrap" style="background:var(--primary);">
+              <span data-i18n-ta="உடனே அனுப்புக">${lead._activeBackend.hasSlotBooking ? 'Book Slot' : lead._activeBackend.hasQuoteCrm ? 'Get Quote' : 'Confirm Now'}</span> ${SVG.arrow}
+            </button>
+          </div>
+          <div id="qb-feedback" class="hidden mt-3 p-3 rounded-xl text-xs font-bold"></div>
         </div>
-        <div id="qb-feedback" class="hidden mt-3 p-3 rounded-xl text-xs font-bold"></div>
-      </div>
-    </section>
+      </section>`;
 
-    <!-- UI-43 Distinct Rotated Trust & Value Section (3 Different Styles Instead of Same Box!) -->
-    ${p.trustSectionStyle === 'stat-ribbon' ? `
+    const trustBandHtml = p.trustSectionStyle === 'stat-ribbon' ? `
       <section class="max-w-7xl mx-auto px-5 sm:px-8 pt-10 pb-4 gsap-reveal">
         <div class="rounded-3xl border p-6 sm:p-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6" style="background:var(--surface); border-color:color-mix(in srgb, var(--primary) 18%, rgba(148,163,184,0.25));">
           ${content.pillars.map((pl) => `
@@ -1852,21 +1895,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           `).join('')}
         </div>
       </section>
-    ` : p.trustSectionStyle === 'process-strip' ? `
-      <section class="max-w-7xl mx-auto px-5 sm:px-8 pt-10 pb-4 gsap-reveal">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-          ${content.process.map((st) => `
-            <div class="catalog-card rounded-2xl border p-6 relative overflow-hidden" style="background:var(--surface); border-color:rgba(148,163,184,0.25);">
-              <span class="text-3xl font-black opacity-15 absolute top-4 right-5" style="color:var(--primary); font-family:var(--font-head);">${esc(st.step)}</span>
-              <div class="text-[11px] font-extrabold uppercase tracking-wider mb-1.5" style="color:var(--primary);">Step ${esc(st.step)}</div>
-              <h3 class="text-base font-extrabold text-slate-900 mb-1.5" style="font-family:var(--font-head);">${esc(st.title)}</h3>
-              <p class="text-xs sm:text-sm leading-relaxed" style="color:var(--muted);">${esc(st.desc)}</p>
-            </div>
-          `).join('')}
-        </div>
-      </section>
     ` : `
-      <section class="max-w-7xl mx-auto px-5 sm:px-8 pt-12 md:pt-16 pb-6 gsap-reveal">
+      <section class="max-w-7xl mx-auto px-5 sm:px-8 pt-10 md:pt-14 pb-5 gsap-reveal">
         <div class="rounded-[28px] p-7 sm:p-10 md:p-12 text-white shadow-[0_26px_65px_-15px_rgba(15,23,42,0.28)] relative overflow-hidden" style="background:linear-gradient(135deg, var(--dark) 0%, color-mix(in srgb, var(--primary) 52%, #070b14) 100%);">
           <div class="absolute -top-24 -right-24 w-72 h-72 rounded-full opacity-20 blur-3xl pointer-events-none" style="background:var(--accent);"></div>
           <div class="flex flex-wrap items-end justify-between gap-4 pb-7 mb-7 border-b border-white/12 relative z-10">
@@ -1881,9 +1911,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 relative z-10">
             ${content.pillars.map((pl) => `
               <div class="rounded-2xl bg-white/[0.07] hover:bg-white/[0.12] border border-white/15 p-6 transition duration-300 h-full backdrop-blur-xs">
-                <div class="w-11 h-11 rounded-xl flex items-center justify-center mb-4 bg-white/15 text-amber-300 shadow-inner">
-                  ${pl.icon}
-                </div>
+                <div class="w-11 h-11 rounded-xl flex items-center justify-center mb-4 bg-white/15 text-amber-300 shadow-inner">${pl.icon}</div>
                 <h3 class="text-[15.5px] font-extrabold text-white mb-1.5">${esc(pl.title)}</h3>
                 <p class="text-xs sm:text-sm leading-relaxed text-white/75">${esc(pl.desc)}</p>
               </div>
@@ -1891,8 +1919,24 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           </div>
         </div>
       </section>
-    `}
-  </div>
+    `;
+
+    lead._archetypeSlotAfterServices = '';
+    lead._archetypeSlotAfterAbout = '';
+    if (designArchetype === 'd2c_brand_store') {
+      lead._archetypeSlotAfterServices = `${signatureIndustryBandHtml}\n${quickBookingBarHtml}`;
+      return `<div data-page-sec="home" data-archetype="d2c_brand_store">${heroSectionHtml}\n${marqueeHtml}</div>`;
+    }
+    if (designArchetype === 'luxury_atelier') {
+      lead._archetypeSlotAfterAbout = quickBookingBarHtml;
+      return `<div data-page-sec="home" data-archetype="luxury_atelier">${heroSectionHtml}\n${marqueeHtml}\n${signatureIndustryBandHtml}</div>`;
+    }
+    if (designArchetype === 'b2b_engineering_bento') {
+      lead._archetypeSlotAfterServices = quickBookingBarHtml;
+      return `<div data-page-sec="home" data-archetype="b2b_engineering_bento">${heroSectionHtml}\n${trustBandHtml}</div>`;
+    }
+    return `<div data-page-sec="home" data-archetype="calm_advisory_sanctuary">${heroSectionHtml}\n${marqueeHtml}\n${signatureIndustryBandHtml}\n${quickBookingBarHtml}\n${trustBandHtml}</div>`;
+  })()}
 
   <!-- PAGE SECTION: SERVICES / PRODUCTS CATALOGUE (5 COMPLETELY DIFFERENT VISUAL ARCHITECTURES!) -->
   <section id="services" data-page-sec="home services" class="max-w-7xl mx-auto px-5 sm:px-8 py-11 md:py-14 gsap-reveal">
@@ -2107,6 +2151,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       </div>
     `}
   </section>
+  ${lead._archetypeSlotAfterServices || ''}
 
   <!-- PAGE SECTION: PHOTO GALLERY -->
   ${photoList.length > 0 ? `
@@ -2148,8 +2193,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
 
   <!-- PAGE SECTION: ABOUT US, 3-STEP PROCESS, CUSTOMER REVIEWS & FAQ -->
   <section id="about" data-page-sec="home about" class="max-w-7xl mx-auto px-5 sm:px-8 py-11 md:py-14 space-y-12 gsap-reveal">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-      <div class="lg:col-span-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+      <div class="${showThreeStepGuide ? 'lg:col-span-6' : 'lg:col-span-7'}">
         <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] mb-1.5" style="color:var(--primary);" data-i18n-ta="எங்கள் வரலாறு & தரம்">About &amp; Quality Promise</div>
         <h2 class="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight mb-5" style="font-family:var(--font-head);">${esc(lead.businessName)}</h2>
         <div class="space-y-4 text-sm md:text-[15.5px] leading-relaxed mb-6" style="color:var(--muted);">
@@ -2164,21 +2209,29 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         </div>
       </div>
 
-      <div class="lg:col-span-6 bg-white rounded-3xl border border-slate-200/80 p-7 md:p-8 shadow-xs">
-        <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] mb-2" style="color:var(--primary);">How We Serve You</div>
-        <h3 class="text-xl font-bold mb-6" style="font-family:var(--font-head);">Simple 3-Step Experience</h3>
-        <div class="space-y-5">
-          ${content.process.map((st) => `
-            <div class="flex items-start gap-4">
-              <div class="w-9 h-9 rounded-xl text-white font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5" style="background:var(--primary);">${esc(st.step)}</div>
-              <div>
-                <h4 class="text-sm font-extrabold text-slate-900 mb-1">${esc(st.title)}</h4>
-                <p class="text-xs sm:text-sm leading-relaxed" style="color:var(--muted);">${esc(st.desc)}</p>
+      ${showThreeStepGuide ? `
+        <div class="lg:col-span-6 bg-white rounded-3xl border border-slate-200/80 p-7 md:p-8 shadow-xs">
+          <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] mb-2" style="color:var(--primary);">How We Serve You</div>
+          <h3 class="text-xl font-bold mb-6" style="font-family:var(--font-head);">Simple 3-Step Experience</h3>
+          <div class="space-y-5">
+            ${content.process.map((st) => `
+              <div class="flex items-start gap-4">
+                <div class="w-9 h-9 rounded-xl text-white font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5" style="background:var(--primary);">${esc(st.step)}</div>
+                <div>
+                  <h4 class="text-sm font-extrabold text-slate-900 mb-1">${esc(st.title)}</h4>
+                  <p class="text-xs sm:text-sm leading-relaxed" style="color:var(--muted);">${esc(st.desc)}</p>
+                </div>
               </div>
-            </div>
-          `).join('')}
+            `).join('')}
+          </div>
         </div>
-      </div>
+      ` : `
+        <div class="lg:col-span-5 rounded-3xl overflow-hidden border border-slate-200/80 shadow-lg bg-slate-100 aspect-[4/3] relative">
+          ${(heroBgSlides[1] || heroBgSlides[0]) ? `<img src="${esc((heroBgSlides[1] || heroBgSlides[0]).url)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover object-[50%_20%]" />` : ''}
+          <div class="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent"></div>
+          <div class="absolute bottom-4 left-4 right-4 text-white text-xs font-bold">${esc(lead.businessName)} • ${esc(cityShort)}</div>
+        </div>
+      `}
     </div>
 
     <!-- Verified Customer Reviews (Compact 2026 Editorial Cards — Zero Dead Whitespace!) -->
@@ -2226,6 +2279,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       </div>
     </div>
   </section>
+  ${lead._archetypeSlotAfterAbout || ''}
 
   <!-- PAGE SECTION: CONTACT, LIVE EMBEDDED INTERACTIVE MAP & WORKING SQLITE FORM -->
   <section id="contact" data-page-sec="home contact" class="max-w-7xl mx-auto px-5 sm:px-8 pb-14 gsap-reveal">
