@@ -1502,8 +1502,11 @@ window.openSeniorAgentAuditModal = function openSeniorAgentAuditModal() {
   };
 
   const m = ensureJudgeSeoModalElement();
+  const isStrictlyApproved = Boolean(sr.approvedBySeniorAgent) && Number(sr.qualityScore) >= 100 && (!Array.isArray(sr.checks) || sr.checks.every(c => c.pass));
   document.getElementById('jmodal-eyebrow').textContent = '10-YEAR SENIOR FULL-STACK ARCHITECT AGENT • PRE-SHOW QA GATE';
-  document.getElementById('jmodal-title').textContent = `${lead.businessName} — Senior Agent Approval (${sr.qualityScore}/100)`;
+  document.getElementById('jmodal-title').textContent = isStrictlyApproved
+    ? `${lead.businessName} — Senior Agent Approved (100/100)`
+    : `${lead.businessName} — HELD BY SENIOR AGENT (${sr.qualityScore}/100 · Needs Auto-Fix)`;
 
   const fixesHtml = (Array.isArray(sr.fixesApplied) && sr.fixesApplied.length > 0)
     ? `
@@ -1548,15 +1551,18 @@ window.openSeniorAgentAuditModal = function openSeniorAgentAuditModal() {
   document.getElementById('jmodal-body').innerHTML = `
     <div style="font-family:Inter,system-ui,sans-serif;">
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:11px;font-size:0.73rem;">
-        <span class="flat-tag tag-emerald">✓ Senior Agent Approved (${sr.qualityScore}/100)</span>
-        <span class="flat-tag tag-indigo">Skills Loaded: ${escapeHtml(sr.skillsBreakdown || '102 Skills')}</span>
+        <span class="flat-tag ${isStrictlyApproved ? 'tag-emerald' : 'tag-amber'}">${isStrictlyApproved ? `✓ Senior Agent Approved (${sr.qualityScore}/100)` : `✗ HELD BACK (${sr.qualityScore}/100 — Fix Required)`}</span>
+        <span class="flat-tag tag-indigo">Skills Loaded: ${escapeHtml(sr.skillsBreakdown || '106 Skills')}</span>
         ${sr.activeVertical ? `<span class="flat-tag tag-amber">Vertical: ${escapeHtml(sr.activeVertical)}</span>` : ''}
       </div>
       ${fixesHtml}
       ${checksHtml}
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
         <button type="button" class="btn-ghost sm" onclick="closeJudgeSeoModal()">Close</button>
-        ${(!lead.userReviewedOk && !lead.approvedOk) ? `<button type="button" class="btn-green" onclick="closeJudgeSeoModal();confirmUserWebsiteOkGate()">✓ OK — Approve for Email</button>` : ''}
+        ${!isStrictlyApproved
+          ? `<button type="button" class="btn-green" onclick="closeJudgeSeoModal();developSingleLead('${escapeHtml(lead.id)}')">🛠️ Auto-Fix &amp; Re-Verify (100/100)</button>`
+          : ((!lead.userReviewedOk && !lead.approvedOk) ? `<button type="button" class="btn-green" onclick="closeJudgeSeoModal();confirmUserWebsiteOkGate()">✓ OK — Approve for Email</button>` : '')
+        }
       </div>
     </div>
   `;
@@ -2541,11 +2547,39 @@ function renderInspectorContent() {
 
   if (activeInspectorTab === 'website') {
     const sr = lead.seniorAgentReview || null;
+    const seniorBlocked = Boolean(sr && (!sr.approvedBySeniorAgent || Number(sr.qualityScore) < 100 || (Array.isArray(sr.checks) && sr.checks.some(c => !c.pass))));
+    const failedChecksList = seniorBlocked && Array.isArray(sr.checks) ? sr.checks.filter(c => !c.pass) : [];
+
+    // STRICT PRE-SHOW GATE: If Senior Agent has ANY ✗ FIX item, DO NOT show the website preview or send controls!
+    if (currentStep >= 10 && seniorBlocked) {
+      lastRenderedIframeKey = '';
+      panel.innerHTML = `
+        <div style="padding:26px 22px;border-radius:14px;border:1.5px solid rgba(239,68,68,0.45);background:rgba(239,68,68,0.06);text-align:center;">
+          <div style="font-size:1.6rem;margin-bottom:8px;">🛡️</div>
+          <div style="font-size:0.72rem;font-weight:800;letter-spacing:0.06em;color:#ef4444;text-transform:uppercase;">SENIOR ARCHITECT PRE-SHOW GATE — HELD BACK (${sr.qualityScore}/100)</div>
+          <h3 style="margin:6px 0 8px;font-size:1.05rem;font-weight:800;color:var(--ink);">${escapeHtml(lead.businessName)} is hidden until all checks pass 100/100</h3>
+          <p style="margin:0 auto 14px;max-width:520px;font-size:0.8rem;color:var(--ink-sec);line-height:1.5;">
+            The 10-Year Senior Architect Agent found ${failedChecksList.length} unresolved issue(s) and blocked this website from being shown or emailed:
+          </p>
+          <div style="max-width:560px;margin:0 auto 16px;text-align:left;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 14px;font-size:0.76rem;">
+            ${failedChecksList.map(fc => `<div style="padding:4px 0;color:#ef4444;font-weight:700;">✗ [${escapeHtml(fc.id)}] ${escapeHtml(fc.label)}</div>`).join('')}
+          </div>
+          <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+            <button type="button" class="btn-green" style="padding:8px 18px;font-weight:800;" onclick="developSingleLead('${escapeHtml(lead.id)}')">
+              🛠️ Auto-Fix &amp; Re-Verify (100/100)
+            </button>
+            <button type="button" class="btn-ghost sm" onclick="openSeniorAgentAuditModal()">
+              👨‍💻 View Full Audit Report
+            </button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
     const activeStepTitle = currentStep < 10 && steps[currentStep - 1]
       ? `Step ${currentStep}/${steps.length}: ${steps[currentStep - 1].title}`
-      : (sr && !sr.approvedBySeniorAgent)
-        ? `⚠ Senior Agent Hold (${sr.qualityScore}/100 — Review Audit) · ${lead.businessName}`
-        : `✓ Senior Agent Approved (${sr ? sr.qualityScore : 100}/100) · ${lead.businessName}`;
+      : `✓ Senior Agent Approved (100/100) · ${lead.businessName}`;
 
     const cleanSlugForLive = lead.slug || lead.shortSubdomain || lead.id;
     const publicLiveShareUrl = `https://web.vimsenterprise.com/hosted/${cleanSlugForLive}`;

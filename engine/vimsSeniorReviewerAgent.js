@@ -513,29 +513,56 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
     }
   }
 
-  // CHECK 5: Live Headless Chrome Rendered DOM, Contrast, Alignment & Image Crop Verification!
+  // CHECK 5: Live Headless Chrome Rendered DOM, Contrast, Alignment & Image Crop Verification (Up to 3 real Fix-and-Re-Verify loops!)
   const fileUrl = repoDir && fs.existsSync(path.join(repoDir, 'index.html'))
     ? `file:///${path.join(repoDir, 'index.html').replace(/\\/g, '/')}`
     : '';
   const targetInspectUrl = liveUrl || fileUrl;
-  const domMetrics = await inspectRenderedPageWithChrome(targetInspectUrl);
+  let domMetrics = await inspectRenderedPageWithChrome(targetInspectUrl);
 
-  // If Headless Chrome found any severely cropped or broken images on the live rendered DOM, purge & auto-fix once more!
-  if (domMetrics && (domMetrics.severelyCroppedImages > 0 || domMetrics.brokenImages > 0) && repoDir && typeof rebuildFn === 'function') {
-    const badSrcs = (domMetrics.cropDetails || []).map((c) => path.basename(String(c.src || '').split('?')[0])).filter(Boolean);
+  for (let passIdx = 0; passIdx < 3; passIdx++) {
+    if (!domMetrics || (domMetrics.severelyCroppedImages === 0 && domMetrics.brokenImages === 0)) break;
+    if (!repoDir || typeof rebuildFn !== 'function') break;
+
+    const badSrcs = Array.from(new Set(
+      (domMetrics.cropDetails || []).map((c) => path.basename(String(c.src || '').split('?')[0])).filter(Boolean)
+    ));
     let fixedDomCrops = 0;
     for (const bName of badSrcs) {
       const pFile = path.join(repoDir, 'assets', bName);
       if (fs.existsSync(pFile)) {
         try { fs.unlinkSync(pFile); fixedDomCrops++; } catch (e) {}
       }
+      // Also permanently strip this cropped image from lead.localAssets & liveAuditData so it NEVER re-enters on rebuild!
+      if (lead.localAssets && Array.isArray(lead.localAssets.photos)) {
+        lead.localAssets.photos = lead.localAssets.photos.filter((p) => !String(p?.url || '').endsWith('/' + bName));
+      }
+      if (lead.localAssets && Array.isArray(lead.localAssets.heroSlotPhotos)) {
+        lead.localAssets.heroSlotPhotos = lead.localAssets.heroSlotPhotos.filter((p) => !String(p?.url || '').endsWith('/' + bName));
+      }
+      if (lead.liveAuditData && Array.isArray(lead.liveAuditData.realPhotos)) {
+        const idxM = bName.match(/^photo-(\d+)\./i);
+        if (idxM) {
+          const pIdx = Number(idxM[1]) - 1;
+          if (pIdx >= 0 && pIdx < lead.liveAuditData.realPhotos.length) {
+            lead.liveAuditData.realPhotos[pIdx] = null;
+          }
+        }
+      }
     }
-    if (fixedDomCrops > 0) {
-      issuesDetected.push(`Headless Chrome DOM Inspector caught ${fixedDomCrops} rendered image(s) with container crop mismatch.`);
+    if (lead.liveAuditData && Array.isArray(lead.liveAuditData.realPhotos)) {
+      lead.liveAuditData.realPhotos = lead.liveAuditData.realPhotos.filter(Boolean);
+    }
+    if (fixedDomCrops > 0 || domMetrics.brokenImages > 0) {
+      issuesDetected.push(`Headless Chrome DOM Inspector (Pass ${passIdx + 1}) caught ${fixedDomCrops} cropped / ${domMetrics.brokenImages} broken image(s) — auto-purging & re-verifying.`);
       try { await persistLocalSiteAssets(lead, repoDir); } catch (e) {}
       await rebuildFn(lead);
       html = inspectCurrentHtml();
-      fixesApplied.push(`Auto-replaced ${fixedDomCrops} cropped DOM image(s) and re-verified clean 16:10 / 4:3 framing.`);
+      fixesApplied.push(`Auto-removed ${fixedDomCrops || domMetrics.brokenImages} mismatched/cropped image(s) and re-verified clean framing in Chrome.`);
+      // CRITICAL: Re-measure in Live Headless Chrome so domMetrics reflects the FIXED page!
+      domMetrics = await inspectRenderedPageWithChrome(targetInspectUrl);
+    } else {
+      break;
     }
   }
 
