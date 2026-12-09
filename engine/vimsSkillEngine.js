@@ -1512,6 +1512,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
   const recipe = selectFrontendMicroserviceRecipe(lead);
   const audit = lead.liveAuditData || {};
   const assetsDir = path.join(repoDir, 'assets');
+  const assetVer = Date.now();
   fs.mkdirSync(assetsDir, { recursive: true });
 
   let localLogoUrl = '';
@@ -1562,7 +1563,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
       const fileName = `photo-${localPhotos.length + 1}${ext}`;
       fs.writeFileSync(path.join(assetsDir, fileName), asset.buffer);
       localPhotos.push({
-        url: `/hosted/${lead.slug}/assets/${fileName}`,
+        url: `/hosted/${lead.slug}/assets/${fileName}?v=${assetVer}`,
         alt: ph.alt || lead.businessName,
         source: 'official-site'
       });
@@ -1587,7 +1588,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
           try {
             const hBuf = fs.readFileSync(heroFile);
             if (isQualityProductOrShowcaseBuffer(hBuf)) {
-              heroSlotPhotos[hIdx] = { url: `/hosted/${lead.slug}/assets/${fname}`, alt: `${lead.businessName} Showcase`, source: 'hero-curated' };
+              heroSlotPhotos[hIdx] = { url: `/hosted/${lead.slug}/assets/${fname}?v=${assetVer}`, alt: `${lead.businessName} Showcase`, source: 'hero-curated' };
               nextManifest[fname] = cleanUrl;
               return;
             }
@@ -1597,7 +1598,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
         if (dl && dl.buffer && isQualityProductOrShowcaseBuffer(dl.buffer)) {
           fs.writeFileSync(heroFile, dl.buffer);
           nextManifest[fname] = cleanUrl;
-          heroSlotPhotos[hIdx] = { url: `/hosted/${lead.slug}/assets/${fname}`, alt: `${lead.businessName} Showcase`, source: 'hero-curated' };
+          heroSlotPhotos[hIdx] = { url: `/hosted/${lead.slug}/assets/${fname}?v=${assetVer}`, alt: `${lead.businessName} Showcase`, source: 'hero-curated' };
         }
       })
     );
@@ -1612,7 +1613,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
             const eBuf = fs.readFileSync(existingJpg);
             if (isQualityProductOrShowcaseBuffer(eBuf)) {
               itemSlotPhotos[idx] = {
-                url: `/hosted/${lead.slug}/assets/${fname}`,
+                url: `/hosted/${lead.slug}/assets/${fname}?v=${assetVer}`,
                 alt: spec.title,
                 source: 'item-curated'
               };
@@ -1631,7 +1632,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
             fs.writeFileSync(path.join(assetsDir, fname), downloaded.buffer);
             nextManifest[fname] = cUrl;
             itemSlotPhotos[idx] = {
-              url: `/hosted/${lead.slug}/assets/${fname}`,
+              url: `/hosted/${lead.slug}/assets/${fname}?v=${assetVer}`,
               alt: spec.title,
               source: 'item-curated'
             };
