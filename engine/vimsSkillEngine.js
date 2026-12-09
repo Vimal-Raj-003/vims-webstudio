@@ -873,7 +873,7 @@ function matchVerticalFromText(txt = '') {
   if (/\b(hotel|hotels|residency|resort|resorts|inn|lodge|mahal|banquet|banquets|woodlands|motel|palace\s*stay)\b|ஹோட்டல்/i.test(txt)) return 'hospitality';
   if (/\b(bakery|bakeries|cake|cakes|pastry|pastries|patisserie|pasticceria|puffs|croissant|sourdough|biscuit|cookie|cookies|confectionery|pies)\b|பேக்கரி/i.test(txt)) return 'bakery';
   if (/\b(restaurant|restaurants|biryani|chettinad|mess|bhavan|catering|cafe|coffee|bistro|steakhouse|grill|grills|dine|dining|kitchen|shawarma|mandi)\b|உணவகம்|பிரியாணி/i.test(txt)) return 'restaurant';
-  if (/\b(wellness|holistic|mindfulness|lifestyle\s*advisory|nutritionist|dietitian|dietician|naturopathy|rehab|counselling|counseling|psycholog|therapy\s*desk|advisory\s*desk)\b/i.test(txt)) return 'wellness_advisory';
+  if (/(wellness|holistic|mindfulness|naturopathy|nutritionist|dietitian|dietician)/i.test(txt) || /\b(lifestyle\s*advisory|rehab|counselling|counseling|psycholog|therapy\s*desk|advisory\s*desk)\b/i.test(txt)) return 'wellness_advisory';
   if (/\b(musical|music\s*store|veena|violin|guitar|piano|harmonium|mridangam|tabla|drums|instruments?\s*palace|luthier)\b/i.test(txt)) return 'musical_instruments';
   if (/\b(handicraft|handicrafts|crochet|handmade|gift\s*shop|gifts?\s*boutique|curio|souvenir|toy\s*store|fireworks|crackers|pyrotechnic)\b/i.test(txt)) return 'handicrafts_gifts';
   if (/\b(gym|fitness|crossfit|yoga|pilates|martial\s*arts|karate|turf|badminton|sports\s*academy|health\s*club)\b/i.test(txt)) return 'fitness_sports';

@@ -2589,7 +2589,7 @@ const server = http.createServer(async (req, res) => {
         const isPrivate = subPath === 'admin' || subPath.includes('uploads/');
         res.writeHead(200, {
           'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-          'Cache-Control': isPrivate ? 'private, no-store' : (subPath.startsWith('assets/') ? 'public, max-age=86400' : 'no-store'),
+          'Cache-Control': isPrivate ? 'private, no-store' : (subPath.startsWith('assets/') ? 'public, max-age=0, must-revalidate' : 'no-store'),
           ...sec.getSecurityHeaders({ isPrivate })
         });
         return res.end(fs.readFileSync(targetFile));
