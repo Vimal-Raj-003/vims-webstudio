@@ -104,7 +104,7 @@ function getCountryLocaleProfile(lead, ind) {
   return {
     currency: '₹',
     hoursLabel: is24x7 ? 'Open 24×7 Desk' : 'Open Today · 9:00 AM – 9:30 PM IST',
-    trustBadge: 'Verified Establishment • Direct Official Desk',
+    trustBadge: 'Direct Official Desk • Transparent Process',
     schemaCountry: 'IN',
     waPrefix: '91',
     reviewerNames: ['Karthik Subramanian', 'Priya Venkatesh', 'Senthil Nathan']
@@ -742,13 +742,18 @@ function buildHumanBrandContent(lead, recipe, cityShort, loc, cleanPhoneOverride
     };
   });
 
-  const defaultReviews = [
-    { author: loc.reviewerNames[0], role: 'Verified Customer', text: `Excellent quality and polite service at ${biz}. Everything we ordered in ${cityShort} matched expectations.` },
-    { author: loc.reviewerNames[1], role: 'Regular Patron', text: `Transparent pricing and prompt response on phone/WhatsApp. Our family's trusted choice in ${cityShort}.` },
-    { author: loc.reviewerNames[2], role: 'Local Client', text: `Clean presentation, genuine products, and very helpful staff who guide you patiently.` }
-  ];
-
   const isAdvisoryConsultation = ['wellness_advisory', 'healthcare', 'dental_optical', 'legal_finance', 'education', 'salon', 'fitness_sports', 'real_estate_interior'].includes(recipe.vertical);
+  const defaultReviews = isAdvisoryConsultation
+    ? [
+        { author: loc.reviewerNames[0], role: 'Verified Client', text: `Calm, thorough 1-on-1 consultation at ${biz}. The personalized guidance and follow-up in ${cityShort} made a real difference.` },
+        { author: loc.reviewerNames[1], role: 'Returning Client', text: `Clear upfront program structure and attentive specialists on phone/WhatsApp. Trusted wellness support in ${cityShort}.` },
+        { author: loc.reviewerNames[2], role: 'Private Member', text: `Thoughtful lifestyle assessment, practical weekly steps, and supportive specialist care without rushing.` }
+      ]
+    : [
+        { author: loc.reviewerNames[0], role: 'Verified Customer', text: `Excellent quality and polite service at ${biz}. Everything we chose in ${cityShort} matched expectations.` },
+        { author: loc.reviewerNames[1], role: 'Regular Patron', text: `Transparent pricing and prompt response on phone/WhatsApp. Our family's trusted choice in ${cityShort}.` },
+        { author: loc.reviewerNames[2], role: 'Local Client', text: `Clean presentation, authentic selection, and very helpful staff who guide you patiently.` }
+      ];
   const defaultFaqs = [
     isAdvisoryConsultation
       ? { q: `How do I book a consultation, check programs, or connect with ${biz}?`, a: `Use the quick booking desk above or call ${phoneFirst} directly to schedule a 1-on-1 session.` }
@@ -1808,7 +1813,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           </div>
           <div>
             <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">${esc(p.navServiceWord)}</label>
-            <select id="qb-item" class="w-full h-[44px] px-3 py-0 leading-[44px] rounded-xl border border-slate-200 text-sm bg-white text-slate-900">
+            <select id="qb-item" class="w-full h-[44px] px-3 py-0 leading-normal truncate rounded-xl border border-slate-200 text-sm bg-white text-slate-900">
               ${offerings.map((o) => `<option value="${esc(o.title)}">${esc(o.title)}</option>`).join('')}
             </select>
           </div>
@@ -1819,7 +1824,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           ${lead._activeBackend.hasSlotBooking ? `
             <div>
               <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Time Slot</label>
-              <select id="qb-slot" class="w-full h-[44px] px-3 py-0 leading-[44px] rounded-xl border border-slate-200 text-sm bg-white text-slate-900">
+              <select id="qb-slot" class="w-full h-[44px] px-3 py-0 leading-normal truncate rounded-xl border border-slate-200 text-sm bg-white text-slate-900">
                 ${lead._activeBackend.timeSlots.map((sl) => `<option value="${esc(sl)}">${esc(sl)}</option>`).join('')}
               </select>
             </div>
