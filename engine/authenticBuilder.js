@@ -748,10 +748,15 @@ function buildHumanBrandContent(lead, recipe, cityShort, loc, cleanPhoneOverride
     { author: loc.reviewerNames[2], role: 'Local Client', text: `Clean presentation, genuine products, and very helpful staff who guide you patiently.` }
   ];
 
+  const isAdvisoryConsultation = ['wellness_advisory', 'healthcare', 'dental_optical', 'legal_finance', 'education', 'salon', 'fitness_sports', 'real_estate_interior'].includes(recipe.vertical);
   const defaultFaqs = [
-    { q: `How do I place an order, check price, or book with ${biz}?`, a: `Use the quick form on this page or call ${phoneFirst} directly for immediate assistance and official rates.` },
-    { q: `Do you handle custom, bulk, or occasion orders in ${cityShort}?`, a: `Yes! ${biz} provides tailored packages, bulk/event supply, and scheduled delivery across ${cityShort}.` },
-    { q: `Where is ${biz} located and what are the working hours?`, a: `We are located at ${lead.city} (${loc.hoursLabel}). Open the Contact tab for the live interactive Google Map.` }
+    isAdvisoryConsultation
+      ? { q: `How do I book a consultation, check programs, or connect with ${biz}?`, a: `Use the quick booking desk above or call ${phoneFirst} directly to schedule a 1-on-1 session.` }
+      : { q: `How do I place an order, check price, or book with ${biz}?`, a: `Use the quick form on this page or call ${phoneFirst} directly for immediate assistance and official rates.` },
+    isAdvisoryConsultation
+      ? { q: `Do you offer tailored 1-on-1 or corporate programs in ${cityShort}?`, a: `Yes — ${biz} designs personalized roadmaps and executive sessions across ${cityShort}.` }
+      : { q: `Do you handle custom, bulk, or occasion orders in ${cityShort}?`, a: `Yes! ${biz} provides tailored packages, bulk/event supply, and scheduled delivery across ${cityShort}.` },
+    { q: `Where is ${biz} located and what are the working hours?`, a: `We are located at ${lead.city && !/tamil\s*nadu,\s*india/i.test(lead.city) ? lead.city : cityShort} (${loc.hoursLabel}). Open the Contact tab for the live Google Map.` }
   ];
 
   if (bp) {
@@ -949,7 +954,9 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   content.headline = extractRealWebsiteHeadline(lead, audit, content.headline);
   const customEdits = (lead.siteCustomEdits && typeof lead.siteCustomEdits === 'object') ? lead.siteCustomEdits : {};
   const applyWordSwaps = (txt) => {
-    let out = String(txt || '');
+    let out = String(txt || '')
+      .replace(/\bin\s+Tamil\s+Nadu,\s*India\b/gi, `in ${cityShort}`)
+      .replace(/\bTamil\s+Nadu,\s*India\b/gi, normalizedCity);
     if (Array.isArray(customEdits.wordReplacements)) {
       for (const wr of customEdits.wordReplacements) {
         if (wr && wr.from && String(wr.from).trim()) {
@@ -999,11 +1006,12 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
 
   // UI-46 + Senior Developer Anti-Repetition Rule:
   // Partition Hero vs Offerings Cards vs Visual Gallery so the visitor does NOT see the exact same 3 photos repeated 3 times!
-  const hasAuthenticClientPhotoSet = cleanScrapedPhotos.length >= 4;
-  const heroDedicatedPool = hasAuthenticClientPhotoSet
-    ? cleanScrapedPhotos.slice(0, Math.min(4, cleanScrapedPhotos.length))
-    : (heroSlotPhotos.length
-      ? heroSlotPhotos
+  const authenticSiteOnlyPhotos = cleanScrapedPhotos.filter((ph) => /\/assets\/photo-\d+\./i.test(String(ph?.url || '')));
+  const hasAuthenticClientPhotoSet = authenticSiteOnlyPhotos.length >= 4;
+  const heroDedicatedPool = heroSlotPhotos.length
+    ? heroSlotPhotos
+    : (hasAuthenticClientPhotoSet
+      ? authenticSiteOnlyPhotos.slice(0, Math.min(4, authenticSiteOnlyPhotos.length))
       : (cleanScrapedPhotos.length >= 2 ? cleanScrapedPhotos : (itemSlotPhotos.length >= 4 ? [itemSlotPhotos[4] || itemSlotPhotos[0], itemSlotPhotos[5] || itemSlotPhotos[1]].filter(Boolean) : specFallbackPhotos.slice(0, 2))));
 
   const cardPhotoOffset = cleanScrapedPhotos.length >= 8 ? 2 : (cleanScrapedPhotos.length >= 6 ? 1 : 0);
@@ -1220,37 +1228,57 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       </div>`;
   };
 
-  // MS1: Strictly Isolated Hero Architecture per Business Vertical!
-  let heroSectionHtml = '';
-  if (p.layoutStyle === 'banner' && firstHeroImg) {
-    // Hospitality / Restaurant Immersive Atmospheric Banner
-    heroSectionHtml = `
-      <section class="relative min-h-[500px] md:min-h-[560px] flex items-center py-16 md:py-24 px-5 sm:px-8 overflow-hidden" style="background:linear-gradient(102deg, rgba(10,15,28,0.90) 0%, rgba(10,15,28,0.68) 54%, rgba(10,15,28,0.30) 100%), url('${esc(firstHeroImg)}') center/cover no-repeat;">
-        <div class="max-w-7xl mx-auto w-full relative z-10">
-          <div class="max-w-2xl text-white">
-            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-[0.15em] bg-white/15 backdrop-blur-md border border-white/20 mb-5">
-              ${SVG.check} <span>${esc(lead.yearsRunning || 'Established')} • ${esc(cityShort)}</span>
+  // Clean category subtitle for cards/hero (strip any trailing 'in Tamil Nadu, India')
+  const heroBgSlides = heroSlotPhotos.length
+    ? heroSlotPhotos
+    : (heroPhotos.length ? heroPhotos : specFallbackPhotos.slice(0, 3));
+
+  // Full-Bleed Edge-to-Edge Hero Background Slider (Modern 2026 Agency Standard — Zero Clunky Side Boxes!)
+  const renderFullBleedHeroSlider = () => `
+    <section data-hero-mode="full-bleed-bg-slider" class="relative w-full min-h-[470px] sm:min-h-[520px] lg:min-h-[560px] flex items-center py-14 sm:py-20 px-5 sm:px-8 overflow-hidden bg-slate-950">
+      <!-- Full-Bleed Edge-to-Edge Background Image Slider -->
+      <div class="swiper heroBgSwiper absolute inset-0 w-full h-full z-0">
+        <div class="swiper-wrapper">
+          ${heroBgSlides.map((ph, idx) => `
+            <div class="swiper-slide relative w-full h-full overflow-hidden">
+              <img src="${esc(ph.url)}" alt="${esc(ph.alt || lead.businessName)}" class="w-full h-full object-cover object-[50%_22%] scale-[1.03]" onerror="this.style.display='none'" />
             </div>
-            <h1 class="text-3xl sm:text-4xl md:text-[3.1rem] font-bold leading-[1.12] tracking-tight mb-4" style="font-family:var(--font-head);">${esc(content.headline)}</h1>
-            <p class="text-white/85 text-base md:text-[17px] leading-relaxed mb-8 max-w-xl">${esc(heroLeadCopy)}</p>
-            <div class="flex flex-wrap gap-3.5">
-              <button type="button" onclick="switchSitePage('services')" class="shimmer-cta px-6 py-3.5 rounded-xl font-bold text-sm text-white shadow-xl transition hover:opacity-95 inline-flex items-center gap-2" style="background:var(--primary);">
-                <span data-i18n-ta="சேவைகளைப் பார்க்க">Explore ${esc(p.navServiceWord)}</span> ${SVG.arrow}
-              </button>
-              <button type="button" onclick="switchSitePage('contact')" class="px-6 py-3.5 rounded-xl font-bold text-sm bg-white text-slate-900 shadow-xl hover:bg-slate-100 transition inline-flex items-center gap-2">
-                ${SVG.phone} <span>${esc(primaryPhoneClean)}</span>
-              </button>
-            </div>
+          `).join('')}
+        </div>
+        <div class="swiper-pagination !bottom-5 !right-6 !left-auto !w-auto"></div>
+      </div>
+      <!-- Rich Editorial Directional Scrim Overlay (Guarantees 11:1+ Text Contrast Over Any Photography!) -->
+      <div class="absolute inset-0 z-[1] pointer-events-none" style="background:linear-gradient(100deg, color-mix(in srgb, ${p.dark} 92%, #050811) 0%, color-mix(in srgb, ${p.dark} 74%, #050811) 46%, rgba(10,15,28,0.28) 100%), linear-gradient(180deg, rgba(5,8,17,0.20) 0%, transparent 35%, rgba(5,8,17,0.55) 100%);"></div>
+
+      <div class="max-w-7xl mx-auto w-full relative z-10">
+        <div class="max-w-2xl text-white">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-[0.14em] bg-white/12 backdrop-blur-md border border-white/20 text-white/95 mb-5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span>${esc(cityShort)} • ${esc(lead.yearsRunning || 'Direct Studio')} • ★ ${esc(ratingNoStar)}</span>
+          </div>
+          <h1 class="text-3xl sm:text-4xl lg:text-[3.05rem] font-bold leading-[1.12] tracking-tight mb-4 text-white drop-shadow-sm" style="font-family:var(--font-head);">${esc(content.headline)}</h1>
+          <p class="text-white/88 text-sm sm:text-base lg:text-[17px] leading-relaxed mb-7 max-w-xl">${esc(heroLeadCopy)}</p>
+          <div class="flex flex-wrap items-center gap-3.5">
+            <button type="button" onclick="switchSitePage('services')" class="shimmer-cta px-6 py-3.5 rounded-xl font-bold text-sm text-white shadow-xl transition hover:opacity-95 inline-flex items-center gap-2" style="background:var(--primary);">
+              <span data-i18n-ta="சேவைகளைப் பார்க்க">Explore ${esc(p.navServiceWord)}</span> ${SVG.arrow}
+            </button>
+            <button type="button" onclick="switchSitePage('contact')" class="px-5 py-3.5 rounded-xl font-bold text-sm bg-white/95 text-slate-900 shadow-xl hover:bg-white transition inline-flex items-center gap-2">
+              ${SVG.phone} <span>${esc(primaryPhoneClean)}</span>
+            </button>
           </div>
         </div>
-      </section>`;
-  } else if (p.layoutStyle === 'bento') {
-    // Boutique Lookbook / Heritage Store / Tech Studio Matched-Height Bento Grid Hero (UI-47 Zero Bottom Hole & Distinct Hero vs Card Images!)
+      </div>
+    </section>`;
+
+  // MS1: Strictly Isolated Hero Architecture per Business Vertical (Full-Bleed Background Slider Default!)
+  let heroSectionHtml = '';
+  if (p.layoutStyle === 'bento' && cleanScrapedPhotos.length >= 4) {
+    // Authentic Showroom Multi-Photo Mosaic ONLY when client has 4+ real photos
     const bImg1 = heroPhotos[0]?.url || offerings[0]?.photo || firstHeroImg;
     const bImg2 = heroPhotos[1]?.url || offerings[4]?.photo || offerings[1]?.photo || firstHeroImg;
     const bImg3 = heroPhotos[2]?.url || offerings[5]?.photo || offerings[2]?.photo || firstHeroImg;
     heroSectionHtml = `
-      <section class="relative overflow-hidden py-10 md:py-14 px-5 sm:px-8 ${recipe.enable3dCanvas ? 'text-white' : ''}" style="${recipe.enable3dCanvas ? `background:radial-gradient(circle at 20% 20%, rgba(67,56,202,0.35), transparent 48%), linear-gradient(135deg, ${p.dark} 0%, #111827 100%);` : ''}">
+      <section data-hero-mode="bento-showcase" class="relative overflow-hidden py-10 md:py-14 px-5 sm:px-8 ${recipe.enable3dCanvas ? 'text-white' : ''}" style="${recipe.enable3dCanvas ? `background:radial-gradient(circle at 20% 20%, rgba(67,56,202,0.35), transparent 48%), linear-gradient(135deg, ${p.dark} 0%, #111827 100%);` : ''}">
         ${recipe.enable3dCanvas ? `<canvas id="hero-3d-canvas" class="absolute inset-0 w-full h-full pointer-events-none opacity-65"></canvas>` : ''}
         <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
           <div class="lg:col-span-6">
@@ -1295,152 +1323,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           </div>
         </div>
       </section>`;
-  } else if (p.layoutStyle === 'ecommerce') {
-    // Grocery / Supermarket Clean E-Commerce Storefront Hero
-    heroSectionHtml = `
-      <section class="max-w-7xl mx-auto px-5 sm:px-8 pt-7 md:pt-10 pb-9 md:pb-12">
-        <div class="rounded-3xl border border-emerald-900/10 p-6 sm:p-9 md:p-11 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center shadow-sm" style="background:linear-gradient(125deg, #ffffff 0%, color-mix(in srgb, var(--primary) 8%, #ffffff) 100%);">
-          <div class="lg:col-span-7">
-            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-[0.09em] mb-3.5 text-white shadow-sm" style="background:linear-gradient(90deg, var(--primary), color-mix(in srgb, var(--primary) 78%, var(--accent)));">
-              ${SVG.check} <span>${['grocery', 'seafood_agro_food', 'florist', 'bakery', 'indian_sweets_mithai'].includes(recipe.vertical) ? 'Fresh Daily Stock • Direct Store' : `${esc(lead.yearsRunning || 'Verified Brand')}`} • ${esc(cityShort)}</span>
-            </div>
-            <h1 class="text-2xl sm:text-4xl md:text-[2.65rem] font-extrabold leading-[1.12] tracking-tight mb-3.5 text-slate-950" style="font-family:var(--font-head);">${esc(content.headline)}</h1>
-            <p class="text-sm sm:text-base leading-relaxed mb-6 text-slate-600">${esc(heroLeadCopy)}</p>
-            <div class="flex flex-wrap gap-3">
-              <a href="#services" onclick="document.getElementById('catalog-search')?.focus();" class="px-6 py-3.5 rounded-full font-bold text-sm text-white shadow-md hover:-translate-y-0.5 hover:opacity-95 transition inline-flex items-center gap-2" style="background:var(--primary);">
-                <span>Explore ${esc(p.navServiceWord)}</span> ${SVG.arrow}
-              </a>
-              <a href="tel:${esc(dialDigits)}" class="px-5 py-3.5 rounded-full font-bold text-sm bg-white border border-slate-200 text-slate-900 hover:bg-slate-50 transition inline-flex items-center gap-2">
-                ${SVG.phone} <span>${esc(primaryPhoneClean)}</span>
-              </a>
-            </div>
-          </div>
-          <div class="lg:col-span-5">${renderHeroMedia('aspect-[4/3]')}</div>
-        </div>
-      </section>`;
-  } else if (p.layoutStyle === 'editorial-luxury') {
-    // Magazine Luxury Centered Editorial Hero (Jewellery / Oud / Fine Boutique / Resort)
-    heroSectionHtml = `
-      <section class="max-w-7xl mx-auto px-5 sm:px-8 pt-10 md:pt-12 pb-11 text-center">
-        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-[0.2em] mb-4 border" style="border-color:color-mix(in srgb, var(--primary) 35%, transparent); color:var(--primary); background:color-mix(in srgb, var(--primary) 9%, var(--surface));">
-          <span>★ ${esc(ratingNoStar)} • ${esc(lead.yearsRunning || 'Heritage')} • ${esc(cityShort)}</span>
-        </div>
-        <h1 class="max-w-4xl mx-auto text-2xl sm:text-4xl md:text-[2.85rem] font-bold leading-[1.13] tracking-tight mb-4" style="font-family:var(--font-head); color:var(--text);">${esc(content.headline)}</h1>
-        <p class="max-w-2xl mx-auto text-sm sm:text-base leading-relaxed mb-7" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
-        <div class="flex flex-wrap justify-center gap-3.5 mb-8">
-          <button type="button" onclick="switchSitePage('services')" class="px-7 py-3.5 rounded-full font-bold text-sm text-white shadow-xl hover:opacity-95 transition inline-flex items-center gap-2" style="background:var(--primary);">
-            <span>Explore ${esc(p.navServiceWord)}</span> ${SVG.arrow}
-          </button>
-          <button type="button" onclick="openRazorpayPayModal()" class="px-6 py-3.5 rounded-full font-bold text-sm border transition inline-flex items-center gap-2" style="border-color:color-mix(in srgb, var(--text) 20%, transparent); color:var(--text);">
-            <span>💳 Online Booking / Pay</span>
-          </button>
-        </div>
-        <div class="max-w-4xl mx-auto">${renderHeroMedia('aspect-[16/9]')}</div>
-      </section>`;
-  } else if (p.layoutStyle === 'culinary-split') {
-    // Artisan Culinary / Heritage Mithai / Deli / Bakery Split Hero
-    heroSectionHtml = `
-      <section class="max-w-7xl mx-auto px-5 sm:px-8 pt-8 md:pt-12 pb-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-        <div class="lg:col-span-6">
-          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-[0.15em] mb-4" style="background:color-mix(in srgb, var(--primary) 12%, var(--surface)); color:var(--primary);">
-            ${SVG.check} <span>${esc(lead.yearsRunning || 'Fresh Daily')} • ${esc(cityShort)}</span>
-          </div>
-          <h1 class="text-2xl sm:text-4xl md:text-[2.6rem] font-bold leading-[1.14] tracking-tight mb-3.5" style="font-family:var(--font-head); color:var(--text);">${esc(content.headline)}</h1>
-          <p class="text-sm sm:text-base leading-relaxed mb-6" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
-          <div class="flex flex-wrap gap-3">
-            <a href="#services" class="px-6 py-3.5 rounded-2xl font-bold text-sm text-white shadow-lg hover:opacity-95 transition inline-flex items-center gap-2" style="background:var(--primary);">
-              <span>Explore ${esc(p.navServiceWord)}</span> ${SVG.arrow}
-            </a>
-            <a href="tel:${esc(dialDigits)}" class="px-5 py-3.5 rounded-2xl font-bold text-sm border transition inline-flex items-center gap-2" style="background:var(--surface); color:var(--text); border-color:color-mix(in srgb, var(--text) 16%, transparent);">
-              ${SVG.phone} <span>${esc(primaryPhoneClean)}</span>
-            </a>
-          </div>
-        </div>
-        <div class="lg:col-span-6">${renderHeroMedia('aspect-[4/3]')}</div>
-      </section>`;
-  } else if (p.layoutStyle === 'clinical-split-portal') {
-    // Medical / Dental / Professional Trust Split Hero
-    heroSectionHtml = `
-      <section class="max-w-7xl mx-auto px-5 sm:px-8 pt-10 md:pt-14 pb-12 grid grid-cols-1 lg:grid-cols-12 gap-9 items-center">
-        <div class="lg:col-span-7">
-          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-[11px] font-extrabold uppercase tracking-wider mb-4" style="background:color-mix(in srgb, var(--primary) 11%, white); color:var(--primary);">
-            ${SVG.shield} <span>${esc(loc.hoursLabel)} • ${esc(cityShort)}</span>
-          </div>
-          <h1 class="text-3xl sm:text-4xl md:text-[2.95rem] font-extrabold leading-[1.13] tracking-tight mb-4" style="font-family:var(--font-head); color:var(--text);">${esc(content.headline)}</h1>
-          <p class="text-base leading-relaxed mb-7" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-7">
-            <div class="p-3.5 rounded-2xl border" style="background:var(--surface); border-color:color-mix(in srgb, var(--primary) 18%, transparent);">
-              <div class="text-sm font-extrabold" style="color:var(--primary);">${esc(lead.rating || '4.6 ★')}</div>
-              <div class="text-xs" style="color:var(--muted);">Patient / Client Rating</div>
-            </div>
-            <div class="p-3.5 rounded-2xl border" style="background:var(--surface); border-color:color-mix(in srgb, var(--primary) 18%, transparent);">
-              <div class="text-sm font-extrabold" style="color:var(--primary);">${esc(lead.yearsRunning || 'Trusted Care')}</div>
-              <div class="text-xs" style="color:var(--muted);">Established Track Record</div>
-            </div>
-            <div class="p-3.5 rounded-2xl border" style="background:var(--surface); border-color:color-mix(in srgb, var(--primary) 18%, transparent);">
-              <div class="text-sm font-extrabold" style="color:var(--primary);">Same-Day Slot</div>
-              <div class="text-xs" style="color:var(--muted);">Direct Priority Desk</div>
-            </div>
-          </div>
-          <div class="flex flex-wrap gap-3">
-            <button type="button" onclick="switchSitePage('contact')" class="px-6 py-3.5 rounded-xl font-bold text-sm text-white shadow-md inline-flex items-center gap-2" style="background:var(--primary);">
-              <span>Book Priority Appointment</span> ${SVG.arrow}
-            </button>
-            <a href="tel:${esc(dialDigits)}" class="px-5 py-3.5 rounded-xl font-bold text-sm bg-white border border-slate-200 text-slate-800 inline-flex items-center gap-2">
-              ${SVG.phone} <span>Helpline: ${esc(primaryPhoneClean)}</span>
-            </a>
-          </div>
-        </div>
-        <div class="lg:col-span-5">${renderHeroMedia('aspect-[4/3]')}</div>
-      </section>`;
-  } else if (p.layoutStyle === 'industrial-metrics' || p.layoutStyle === 'industrial') {
-    heroSectionHtml = `
-      <section class="py-14 md:py-20 px-5 sm:px-8 text-white" style="background:linear-gradient(135deg, ${p.dark} 0%, #1e293b 100%);">
-        <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-          <div class="lg:col-span-7">
-            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-[0.15em] bg-white/10 text-sky-200 border border-white/15 mb-5">
-              ${SVG.check} <span>${esc(loc.trustBadge)}</span>
-            </div>
-            <h1 class="text-3xl sm:text-4xl md:text-[3rem] font-bold leading-[1.12] tracking-tight mb-4" style="font-family:var(--font-head);">${esc(content.headline)}</h1>
-            <p class="text-slate-300 text-base md:text-[17px] leading-relaxed mb-8 max-w-2xl">${esc(heroLeadCopy)}</p>
-            <div class="flex flex-wrap gap-3.5">
-              <button type="button" onclick="switchSitePage('services')" class="px-6 py-3.5 rounded-xl font-bold text-sm text-white shadow-lg inline-flex items-center gap-2" style="background:var(--primary);">
-                <span data-i18n-ta="தயாரிப்புகள் & சேவைகள்">View ${esc(p.navServiceWord)}</span> ${SVG.arrow}
-              </button>
-              <button type="button" onclick="switchSitePage('contact')" class="px-6 py-3.5 rounded-xl font-bold text-sm bg-white/10 border border-white/20 text-white hover:bg-white/15 transition inline-flex items-center gap-2">
-                ${SVG.pin} <span>Contact &amp; Directions</span>
-              </button>
-            </div>
-          </div>
-          <div class="lg:col-span-5">${renderHeroMedia('aspect-[4/3]')}</div>
-        </div>
-      </section>`;
   } else {
-    // Editorial / Botanical / Artisan / Clinical Clean Split Hero
-    heroSectionHtml = `
-      <section class="max-w-7xl mx-auto px-5 sm:px-8 pt-8 md:pt-12 pb-10 md:pb-14 grid grid-cols-1 lg:grid-cols-12 gap-9 items-center">
-        <div class="lg:col-span-6">
-          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-[0.15em] mb-4" style="background:color-mix(in srgb, var(--primary) 10%, var(--surface)); color:var(--primary);">
-            ${SVG.check} <span>${esc(lead.yearsRunning || 'Verified')} • ${esc(cityShort)}</span>
-          </div>
-          <h1 class="text-2xl sm:text-4xl md:text-[2.6rem] font-bold leading-[1.14] tracking-tight mb-3.5" style="font-family:var(--font-head); color:var(--text);">${esc(content.headline)}</h1>
-          <p class="text-sm sm:text-base leading-relaxed mb-6" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
-          <div class="flex flex-wrap gap-3.5 mb-7">
-            <button type="button" onclick="switchSitePage('services')" class="shimmer-cta px-6 py-3.5 rounded-xl font-bold text-sm text-white shadow-md hover:opacity-95 transition inline-flex items-center gap-2" style="background:var(--primary);">
-              <span data-i18n-ta="முழு விவரம் பார்க்க">Explore ${esc(p.navServiceWord)}</span> ${SVG.arrow}
-            </button>
-            <a href="tel:${esc(dialDigits)}" class="px-5 py-3.5 rounded-xl font-bold text-sm bg-white border border-slate-200 text-slate-900 shadow-sm hover:bg-slate-50 transition inline-flex items-center gap-2">
-              ${SVG.phone} <span>${esc(primaryPhoneClean)}</span>
-            </a>
-          </div>
-          <div class="grid grid-cols-3 gap-4 pt-4 border-t border-slate-200/80 text-xs">
-            <div><strong class="block text-sm font-extrabold" style="color:var(--primary);">${esc(lead.rating || '4.6 ★')}</strong><span style="color:var(--muted);">Customer Trust</span></div>
-            <div><strong class="block text-sm font-extrabold" style="color:var(--primary);">${esc(cityShort)}</strong><span style="color:var(--muted);">Official Location</span></div>
-            <div><strong class="block text-sm font-extrabold" style="color:var(--primary);">Direct Desk</strong><span style="color:var(--muted);">Fast Response</span></div>
-          </div>
-        </div>
-        <div class="lg:col-span-6">${renderHeroMedia('aspect-[4/3]')}</div>
-      </section>`;
+    heroSectionHtml = renderFullBleedHeroSlider();
   }
 
   // MS3: Magic UI Specialty Marquee Strip (ONLY rendered for sensory/fashion/tech verticals where recipe.enableMarquee === true!)
@@ -1610,15 +1494,14 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     'Sora': 'Sora:wght@600;700',
     'Space Grotesk': 'Space+Grotesk:wght@500;600;700'
   };
-  const neededFontFamilies = new Set(['Plus Jakarta Sans']);
-  if (isTN) neededFontFamilies.add('Noto Sans Tamil');
+  const neededFontFamilies = new Set();
   for (const rawFontStr of [p.fontHead, p.fontBody]) {
-    String(rawFontStr || '').split(',').forEach((tok) => {
-      const cleanF = tok.replace(/['"]/g, '').trim();
-      if (GOOGLE_FONT_QUERY_MAP[cleanF]) neededFontFamilies.add(cleanF);
-    });
+    const firstMatch = String(rawFontStr || '').split(',').map((t) => t.replace(/['"]/g, '').trim()).find((cleanF) => GOOGLE_FONT_QUERY_MAP[cleanF]);
+    if (firstMatch) neededFontFamilies.add(firstMatch);
   }
-  const googleFontsHref = `https://fonts.googleapis.com/css2?${Array.from(neededFontFamilies).map((fn) => `family=${GOOGLE_FONT_QUERY_MAP[fn]}`).join('&')}&display=swap`;
+  if (!neededFontFamilies.size) neededFontFamilies.add('Plus Jakarta Sans');
+  if (isTN && neededFontFamilies.size < 3) neededFontFamilies.add('Noto Sans Tamil');
+  const googleFontsHref = `https://fonts.googleapis.com/css2?${Array.from(neededFontFamilies).slice(0, 3).map((fn) => `family=${GOOGLE_FONT_QUERY_MAP[fn]}`).join('&')}&display=swap`;
   const isFoodOrBakery = ['indian_sweets_mithai', 'bakery', 'restaurant', 'deli_sub_cafe', 'grocery', 'seafood_agro_food'].includes(recipe.vertical);
   const cardDetailLabel = isFoodOrBakery ? 'Ingredients &amp; Details' : (lead._activeBackend.hasSlotBooking ? 'Program &amp; Session Details' : 'Specifications &amp; Details');
   const formNotesPlaceholder = isFoodOrBakery
@@ -1908,7 +1791,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       lead._activeBackend = bk;
       return '';
     })()}
-    <section class="no-print max-w-7xl mx-auto px-5 sm:px-8 ${p.layoutStyle === 'banner' ? '-mt-7' : 'mt-6'} relative z-20 gsap-reveal" data-backend-skills="${esc((lead._activeBackend.activeSkillCodes || []).join(','))}">
+    <section class="no-print max-w-7xl mx-auto px-5 sm:px-8 -mt-7 relative z-20 gsap-reveal" data-backend-skills="${esc((lead._activeBackend.activeSkillCodes || []).join(','))}">
       <div class="bg-white rounded-2xl shadow-[0_18px_45px_rgba(15,23,42,0.08)] border border-slate-200/85 p-5 md:p-6">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
           <span class="text-[11px] font-extrabold uppercase tracking-[0.15em]" style="color:var(--primary);" data-i18n-ta="உடனடி முன்பதிவு & ஆர்டர் டெஸ்க்">${lead._activeBackend.hasSlotBooking ? `Live Slot & Reservation Desk (${esc(loc.currency)})` : lead._activeBackend.hasQuoteCrm ? `Instant Project Quotation Desk (${esc(loc.currency)})` : `Quick Order & Callback Desk (${esc(loc.currency)})`}</span>
@@ -2267,12 +2150,12 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         <div class="space-y-4 text-sm md:text-[15.5px] leading-relaxed mb-6" style="color:var(--muted);">
           ${aboutParas.map((par) => `<p>${esc(par)}</p>`).join('')}
         </div>
-        <div class="inline-flex flex-wrap items-center gap-3 p-4 rounded-2xl bg-white border border-slate-200/80 text-xs font-bold text-slate-700">
-          <span style="color:var(--primary);">✓ ${esc(lead.yearsRunning || 'Established')}</span>
-          <span>•</span>
-          <span>${esc(displayRating)}</span>
-          <span>•</span>
-          <span>${esc(loc.trustBadge)}</span>
+        <div class="inline-flex flex-wrap items-center gap-3 px-4 py-2.5 rounded-xl bg-white border border-slate-200/80 text-xs font-bold text-slate-700 shadow-2xs">
+          <span style="color:var(--primary);">✓ ${esc(lead.yearsRunning || 'Established Studio')}</span>
+          <span class="text-slate-300">|</span>
+          <span>★ ${esc(ratingNoStar)}</span>
+          <span class="text-slate-300">|</span>
+          <span>${esc(cityShort)} Direct Desk</span>
         </div>
       </div>
 
@@ -2293,20 +2176,28 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       </div>
     </div>
 
-    <!-- Verified Customer Reviews -->
+    <!-- Verified Customer Reviews (Compact 2026 Editorial Cards — Zero Dead Whitespace!) -->
     <div>
-      <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] mb-1.5" style="color:var(--primary);">Customer Trust &amp; Feedback</div>
-      <h3 class="text-2xl sm:text-3xl font-bold tracking-tight mb-7" style="font-family:var(--font-head);">What Customers Appreciate</h3>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div class="flex items-end justify-between gap-4 mb-4">
+        <div>
+          <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] mb-1" style="color:var(--primary);">Client Feedback</div>
+          <h3 class="text-xl sm:text-2xl font-bold tracking-tight" style="font-family:var(--font-head);">What Clients Say</h3>
+        </div>
+        <span class="text-xs font-extrabold px-3 py-1 rounded-full border border-slate-200 bg-white text-slate-700">★ ${esc(ratingNoStar)}</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         ${content.reviews.slice(0, 3).map((rv) => `
-          <div class="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs flex flex-col justify-between h-full">
-            <div>
-              <div class="flex items-center gap-0.5 mb-3">${SVG.star}${SVG.star}${SVG.star}${SVG.star}${SVG.star}</div>
-              <p class="text-sm leading-relaxed mb-5 text-slate-700">"${esc(rv.text)}"</p>
-            </div>
-            <div class="pt-3 border-t border-slate-100">
-              <div class="text-xs font-extrabold text-slate-900">${esc(rv.author)}</div>
-              <div class="text-[11px] text-slate-500">${esc(rv.role)} • ${esc(cityShort)}</div>
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs flex flex-col justify-between gap-3">
+            <p class="text-[13px] leading-snug text-slate-700">"${esc(rv.text)}"</p>
+            <div class="flex items-center justify-between pt-2.5 border-t border-slate-100">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-6 h-6 rounded-full text-white text-[10px] font-extrabold flex items-center justify-center shrink-0" style="background:var(--primary);">${esc(String(rv.author || 'C')[0].toUpperCase())}</span>
+                <div class="min-w-0">
+                  <div class="text-xs font-extrabold text-slate-900 truncate">${esc(rv.author)}</div>
+                  <div class="text-[10.5px] text-slate-500 truncate">${esc(rv.role)} • ${esc(cityShort)}</div>
+                </div>
+              </div>
+              <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/70 shrink-0">★ 5.0</span>
             </div>
           </div>
         `).join('')}
@@ -2315,16 +2206,16 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
 
     <!-- FAQ Accordion -->
     <div class="max-w-4xl">
-      <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] mb-1.5" style="color:var(--primary);">Frequently Asked Questions</div>
-      <h3 class="text-2xl font-bold mb-6" style="font-family:var(--font-head);">Helpful Information</h3>
-      <div class="space-y-3">
+      <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] mb-1" style="color:var(--primary);">Helpful Information</div>
+      <h3 class="text-xl sm:text-2xl font-bold mb-4" style="font-family:var(--font-head);">Quick Answers</h3>
+      <div class="space-y-2.5">
         ${content.faqs.map((f, i) => `
-          <details class="group bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs" ${i === 0 ? 'open' : ''}>
-            <summary class="cursor-pointer font-bold text-sm sm:text-[15px] text-slate-900 flex items-center justify-between gap-4">
+          <details class="group bg-white rounded-xl border border-slate-200/80 px-4 py-3.5 shadow-2xs" ${i === 0 ? 'open' : ''}>
+            <summary class="cursor-pointer font-bold text-sm text-slate-900 flex items-center justify-between gap-4">
               <span>${esc(f.q)}</span>
               <span class="w-6 h-6 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-xs font-bold group-open:rotate-45 transition shrink-0">+</span>
             </summary>
-            <p class="mt-3 pt-3 border-t border-slate-100 text-sm leading-relaxed" style="color:var(--muted);">${esc(f.a)}</p>
+            <p class="mt-2.5 pt-2.5 border-t border-slate-100 text-xs sm:text-sm leading-relaxed" style="color:var(--muted);">${esc(f.a)}</p>
           </details>
         `).join('')}
       </div>
@@ -2619,21 +2510,15 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     </div>
   </div>
 
-  <!-- UI-47 Slim Vertical Edge Dock (42px wide — NEVER overlaps Catalog Filter Buttons, Confirm Now, or Footer!) -->
-  <div class="floating-cta no-print fixed bottom-4 right-3 z-30 flex flex-col items-end gap-2">
-    ${lead._activeBackend.hasCommerceCart ? `
-      <button type="button" onclick="toggleCartDrawer(true)" title="Open Order Cart" class="w-11 h-11 rounded-full bg-slate-950 text-white text-[11px] font-extrabold shadow-lg border border-white/15 flex items-center justify-center relative transition hover:scale-105">
-        <span>🛒</span>
-        <span id="cart-badge-count" class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold text-white flex items-center justify-center" style="background:var(--primary);">0</span>
-      </button>
-    ` : ''}
+  <!-- UI-47 Modern Sleek Glass Floating Concierge Pill (Zero Dated Stacked Circle Blobs!) -->
+  <div class="floating-cta no-print fixed bottom-4 right-4 z-30 inline-flex items-center gap-1.5 p-1.5 rounded-full bg-slate-950/90 backdrop-blur-md border border-white/15 shadow-[0_14px_34px_rgba(15,23,42,0.28)]" data-floating-dock="modern-glass-pill">
     ${waDigits.length >= 10 ? `
-      <a href="https://wa.me/${esc(waDigits)}?text=${encodeURIComponent(`Hello ${lead.businessName}, I visited your website and would like to enquire.`)}" target="_blank" rel="noopener" title="Chat on WhatsApp" class="w-11 h-11 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg flex items-center justify-center transition hover:scale-105">
-        ${SVG.wa}
+      <a href="https://wa.me/${esc(waDigits)}?text=${encodeURIComponent(`Hello ${lead.businessName}, I visited your website and would like to enquire.`)}" target="_blank" rel="noopener" title="Chat on WhatsApp" class="px-3 py-2 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 text-[11px] font-bold inline-flex items-center gap-1.5 transition">
+        ${SVG.wa} <span>WhatsApp</span>
       </a>
     ` : ''}
-    <a href="tel:${esc(dialDigits)}" title="Call Direct Desk" class="w-11 h-11 rounded-full text-white shadow-lg flex items-center justify-center transition hover:scale-105" style="background:var(--primary);">
-      ${SVG.phone}
+    <a href="tel:${esc(dialDigits)}" title="Call Direct Desk" class="px-3.5 py-2 rounded-full text-white text-[11px] font-bold inline-flex items-center gap-1.5 transition hover:opacity-95 shadow-sm" style="background:var(--primary);">
+      ${SVG.phone} <span>Call Desk</span>
     </a>
   </div>
 
@@ -3344,6 +3229,17 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     })();
 
     if (typeof Swiper !== 'undefined') {
+      if (document.querySelector('.heroBgSwiper')) {
+        new Swiper('.heroBgSwiper', {
+          effect: 'fade',
+          fadeEffect: { crossFade: true },
+          loop: ${heroBgSlides.length > 1 ? 'true' : 'false'},
+          speed: 1100,
+          passiveListeners: true,
+          autoplay: { delay: 4200, disableOnInteraction: false },
+          pagination: { el: '.heroBgSwiper .swiper-pagination', clickable: true }
+        });
+      }
       if (document.querySelector('.heroSwiper')) {
         new Swiper('.heroSwiper', {
           loop: ${heroPhotos.length > 1 ? 'true' : 'false'},

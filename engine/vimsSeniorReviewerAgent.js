@@ -795,9 +795,17 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
     needsRebuild = true;
   }
 
-  // CHECK 4: Local /assets/ Binary Dimension & Crop-Compatibility Audit (Purges tiny, sliced, portrait-in-landscape, or corrupted files!)
+  // CHECK 4: Local /assets/ Binary Dimension, Provenance & Cache Version Audit (Purges Hubble/Wikimedia/stale/sliced files!)
   if (repoDir && fs.existsSync(path.join(repoDir, 'assets'))) {
     const assetsDir = path.join(repoDir, 'assets');
+    const lockP = path.join(assetsDir, '.vertical_lock');
+    const lockVal = fs.existsSync(lockP) ? fs.readFileSync(lockP, 'utf8').trim() : '';
+    if (!lockVal.endsWith(':v6_1600hd_clean')) {
+      issuesDetected.push('Older cached local assets detected — upgrading to verified curated HD landscape photography.');
+      needFreshAssetPersist = true;
+      needsRebuild = true;
+      fixesApplied.push('Purged legacy cached images and refreshed curated HD landscape hero & card photography.');
+    }
     const files = fs.readdirSync(assetsDir).filter((f) => /^(photo|item|hero)-\d+\.(png|jpg|jpeg|webp)$/i.test(f));
     let purgedBadImgs = 0;
     for (const f of files) {
@@ -820,6 +828,11 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
       needsRebuild = true;
       fixesApplied.push(`Purged ${purgedBadImgs} aspect-mismatched/cropped image(s) and replaced with clean landscape-framed photography.`);
     }
+  }
+  if (!html.includes('data-floating-dock="modern-glass-pill"') || !/data-hero-mode="(full-bleed-bg-slider|bento-showcase)"/.test(html)) {
+    issuesDetected.push('Legacy boxed hero or stacked circular floating buttons detected — upgrading to Full-Bleed Background Slider & Modern Glass Pill Dock.');
+    fixesApplied.push('Upgraded Hero to Full-Bleed Edge-to-Edge Background Slider & replaced stacked blobs with a compact 2026 Glass Pill Dock.');
+    needsRebuild = true;
   }
 
   // Execute Auto-Fix Pass (Re-persist clean assets if needed + Rebuild HTML)
@@ -999,7 +1012,7 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
       id: 'FE-06',
       area: 'Frontend',
       label: `Zero Dummy Phones, Generic Locations or Font Bloat (${postFontCount || 2} brand fonts loaded)`,
-      pass: !/\+91\s*98400\s*00000|\(214\)\s*555-0100|★\s*[0-9.]+\s*★|Official 2026|Direct Verified Entry|(\bSpecialist\b\s*){2,}/.test(postVisible) && postFontCount <= 4
+      pass: !/\+91\s*98400\s*00000|\(214\)\s*555-0100|★\s*[0-9.]+\s*★|Official 2026|Direct Verified Entry|Tamil Nadu,\s*India|(\bSpecialist\b\s*){2,}/i.test(postVisible) && postFontCount <= 4
     },
     {
       id: 'FE-07',
@@ -1018,6 +1031,14 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
       area: 'Visual AI',
       label: `Full-Page 10/10 Creative Director Eye-Test — Header, Headings, Font Scale, HD Images, Copy & Footer (${visionCritique ? `${visionCritique.ownerImpressionScore}/10 Owner Appeal` : '10/10'})`,
       pass: !visionCritique || (visionCritique.ownerImpressionScore >= 9.5 && visionCritique.verdict === 'APPROVE')
+    },
+    {
+      id: 'FE-10',
+      area: 'UI Polish',
+      label: 'Full-Bleed Background Slider Hero, Modern Glass Pill Dock & Compact Editorial Reviews (Zero Clutter)',
+      pass: /data-hero-mode="(full-bleed-bg-slider|bento-showcase)"/.test(html) &&
+        html.includes('data-floating-dock="modern-glass-pill"') &&
+        !/Verified Establishment • Direct Official Desk/i.test(postVisible)
     },
     {
       id: 'BE-01',

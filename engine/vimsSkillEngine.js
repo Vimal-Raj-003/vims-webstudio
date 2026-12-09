@@ -1493,6 +1493,14 @@ function enforceLandscapeCropUrl(rawUrl = '') {
   out += '&h=640&fit=crop&crop=faces,entropy';
   return out;
 }
+function enforceHeroBannerCropUrl(rawUrl) {
+  const u = String(rawUrl || '').trim();
+  if (!u || !/images\.unsplash\.com/i.test(u)) return u;
+  // Force true Full-Bleed 1600x900 (16:9 UHD) with face/entropy-aware crop for edge-to-edge Hero Background Sliders!
+  const clean = u.replace(/&?(w|h|fit|crop|q|auto)=[^&]*/gi, '').replace(/[?&]+$/, '');
+  const sep = clean.includes('?') ? '&' : '?';
+  return `${clean}${sep}auto=format&fit=crop&w=1600&h=900&crop=faces,entropy&q=84`;
+}
 function extFromMime(contentType = '', rawUrl = '') {
   if (/svg/i.test(contentType) || /\.svg(\?|$)/i.test(rawUrl)) return '.svg';
   if (/png/i.test(contentType) || /\.png(\?|$)/i.test(rawUrl)) return '.png';
@@ -1518,18 +1526,31 @@ async function persistLocalSiteAssets(lead, repoDir) {
   }
 
   const localPhotos = [];
-  const realPhotos = Array.isArray(audit.realPhotos) ? audit.realPhotos : [];
-  // Clean stale /assets/photo-* and /assets/item-* / hero-* when vertical changed so polluted Wikimedia or portrait 0.67 images NEVER survive on disk!
+  const rawRealPhotos = Array.isArray(audit.realPhotos) ? audit.realPhotos : [];
+  const realPhotos = rawRealPhotos.filter((ph) => {
+    const u = String(ph?.rawUrl || '');
+    const alt = String(ph?.alt || '');
+    return u && !/wikimedia|wikipedia|nasa\.gov|hubble|anniversary|favicon|sprite|badge/i.test(u + ' ' + alt);
+  });
+  // Clean stale /assets/photo-* and /assets/item-* / hero-* when vertical or asset version changes so polluted Wikimedia/Hubble or portrait images NEVER survive on disk!
   const markerFile = path.join(assetsDir, '.vertical_lock');
+  const manifestFile = path.join(assetsDir, '.asset_manifest.json');
   const prevVertical = fs.existsSync(markerFile) ? fs.readFileSync(markerFile, 'utf8').trim() : '';
-  const verticalChanged = prevVertical !== `${recipe.vertical}:v3_landscape`;
+  const verticalOrVersionChanged = prevVertical !== `${recipe.vertical}:v6_1600hd_clean`;
+  let prevManifest = {};
+  try {
+    if (!verticalOrVersionChanged && fs.existsSync(manifestFile)) {
+      prevManifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8') || '{}');
+    }
+  } catch (e) { prevManifest = {}; }
+  const nextManifest = {};
   try {
     for (const existingF of fs.readdirSync(assetsDir)) {
-      if (/^photo-\d+\./i.test(existingF) || (verticalChanged && /^(item|hero)-\d+\./i.test(existingF))) {
+      if (/^photo-\d+\./i.test(existingF) || (verticalOrVersionChanged && /^(item|hero)-\d+\./i.test(existingF))) {
         fs.unlinkSync(path.join(assetsDir, existingF));
       }
     }
-    fs.writeFileSync(markerFile, `${recipe.vertical}:v3_landscape`, 'utf8');
+    fs.writeFileSync(markerFile, `${recipe.vertical}:v6_1600hd_clean`, 'utf8');
   } catch (e) {}
 
   for (let i = 0; i < realPhotos.length; i++) {
@@ -1551,57 +1572,66 @@ async function persistLocalSiteAssets(lead, repoDir) {
   const itemSlotPhotos = [];
   const heroSlotPhotos = [];
   // UI-46 Zero Stock-Pollution & Zero Wikimedia Junk Lock:
-  // Only backfill curated, aspect-verified high-res vertical photography when the client's own site yielded < 4 authentic photos!
-  // NEVER pull random Wikimedia Commons archive scans, posters, or film negatives!
+  // Always ensure dedicated 1600x900 UHD Hero Background Slider assets + landscape item photography when client photos < 4!
   if (localPhotos.length < 4) {
-    const heroUrls = Array.isArray(recipe.heroFallbackUrls) ? recipe.heroFallbackUrls : [];
+    const heroUrlsRaw = [
+      ...(Array.isArray(recipe.heroFallbackUrls) ? recipe.heroFallbackUrls : []),
+      ...((recipe.itemSpecs || []).map((s) => s && s.fallbackUrl).filter(Boolean))
+    ].filter((u, idx, arr) => u && arr.indexOf(u) === idx);
     await Promise.all(
-      heroUrls.slice(0, 2).map(async (hUrl, hIdx) => {
-        const heroFile = path.join(assetsDir, `hero-${hIdx + 1}.jpg`);
-        if (fs.existsSync(heroFile)) {
+      heroUrlsRaw.slice(0, 3).map(async (hUrl, hIdx) => {
+        const fname = `hero-${hIdx + 1}.jpg`;
+        const heroFile = path.join(assetsDir, fname);
+        const cleanUrl = enforceHeroBannerCropUrl(hUrl);
+        if (fs.existsSync(heroFile) && prevManifest[fname] === cleanUrl) {
           try {
             const hBuf = fs.readFileSync(heroFile);
             if (isQualityProductOrShowcaseBuffer(hBuf)) {
-              heroSlotPhotos[hIdx] = { url: `/hosted/${lead.slug}/assets/hero-${hIdx + 1}.jpg`, alt: `${lead.businessName} Showcase`, source: 'hero-curated' };
+              heroSlotPhotos[hIdx] = { url: `/hosted/${lead.slug}/assets/${fname}`, alt: `${lead.businessName} Showcase`, source: 'hero-curated' };
+              nextManifest[fname] = cleanUrl;
               return;
             }
           } catch (e) {}
         }
-        const dl = await proxyBusinessAsset(enforceLandscapeCropUrl(hUrl), 'https://unsplash.com/').catch(() => null);
+        const dl = await proxyBusinessAsset(cleanUrl, 'https://unsplash.com/').catch(() => null);
         if (dl && dl.buffer && isQualityProductOrShowcaseBuffer(dl.buffer)) {
           fs.writeFileSync(heroFile, dl.buffer);
-          heroSlotPhotos[hIdx] = { url: `/hosted/${lead.slug}/assets/hero-${hIdx + 1}.jpg`, alt: `${lead.businessName} Showcase`, source: 'hero-curated' };
+          nextManifest[fname] = cleanUrl;
+          heroSlotPhotos[hIdx] = { url: `/hosted/${lead.slug}/assets/${fname}`, alt: `${lead.businessName} Showcase`, source: 'hero-curated' };
         }
       })
     );
     const specs = recipe.itemSpecs || [];
     await Promise.all(
       specs.map(async (spec, idx) => {
-        const existingJpg = path.join(assetsDir, `item-${idx + 1}.jpg`);
-        if (fs.existsSync(existingJpg)) {
+        const fname = `item-${idx + 1}.jpg`;
+        const existingJpg = path.join(assetsDir, fname);
+        const cleanSpecUrl = spec.fallbackUrl ? enforceLandscapeCropUrl(spec.fallbackUrl) : '';
+        if (fs.existsSync(existingJpg) && cleanSpecUrl && prevManifest[fname] === cleanSpecUrl) {
           try {
             const eBuf = fs.readFileSync(existingJpg);
             if (isQualityProductOrShowcaseBuffer(eBuf)) {
               itemSlotPhotos[idx] = {
-                url: `/hosted/${lead.slug}/assets/item-${idx + 1}.jpg`,
+                url: `/hosted/${lead.slug}/assets/${fname}`,
                 alt: spec.title,
                 source: 'item-curated'
               };
+              nextManifest[fname] = cleanSpecUrl;
               return;
             }
           } catch (e) {}
         }
 
         const candidateUrls = [];
-        if (spec.fallbackUrl) candidateUrls.push(enforceLandscapeCropUrl(spec.fallbackUrl));
+        if (cleanSpecUrl) candidateUrls.push(cleanSpecUrl);
 
         for (const cUrl of candidateUrls) {
           const downloaded = await proxyBusinessAsset(cUrl, 'https://unsplash.com/').catch(() => null);
           if (downloaded && downloaded.buffer && isQualityProductOrShowcaseBuffer(downloaded.buffer)) {
-            const fileName = `item-${idx + 1}.jpg`;
-            fs.writeFileSync(path.join(assetsDir, fileName), downloaded.buffer);
+            fs.writeFileSync(path.join(assetsDir, fname), downloaded.buffer);
+            nextManifest[fname] = cUrl;
             itemSlotPhotos[idx] = {
-              url: `/hosted/${lead.slug}/assets/${fileName}`,
+              url: `/hosted/${lead.slug}/assets/${fname}`,
               alt: spec.title,
               source: 'item-curated'
             };
@@ -1610,6 +1640,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
         }
       })
     );
+    try { fs.writeFileSync(manifestFile, JSON.stringify(nextManifest, null, 2), 'utf8'); } catch (e) {}
 
     for (let i = 0; i < itemSlotPhotos.length; i++) {
       if (itemSlotPhotos[i] && localPhotos.length < 8) {
