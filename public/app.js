@@ -2713,10 +2713,11 @@ function renderInspectorContent() {
         <button
           type="button"
           class="btn-ghost sm"
-          style="height:28px;padding:0 11px;font-size:0.72rem;font-weight:700;flex-shrink:0;white-space:nowrap;border-color:var(--green-border);color:var(--green);"
-          onclick="copyTextHelper('${escapeHtml(publicLiveShareUrl)}')"
-          title="Copy Live Website Link"
-        >📋 Copy Link</button>
+          style="width:30px;height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;border:none;background:transparent;color:var(--ink-muted);"
+          onclick="copyTextHelper('${escapeHtml(publicLiveShareUrl)}');this.innerHTML='<svg width=&quot;15&quot; height=&quot;15&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;#10b981&quot; stroke-width=&quot;2.4&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;><polyline points=&quot;20 6 9 17 4 12&quot;/></svg>';setTimeout(()=>{this.innerHTML='<svg width=&quot;15&quot; height=&quot;15&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;><rect x=&quot;9&quot; y=&quot;9&quot; width=&quot;13&quot; height=&quot;13&quot; rx=&quot;2&quot; ry=&quot;2&quot;/><path d=&quot;M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1&quot;/></svg>';},1400);"
+          title="Copy link"
+          aria-label="Copy link"
+        ><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
       </div>
       <iframe
         id="live-website-iframe"
@@ -2784,10 +2785,11 @@ function renderInspectorContent() {
             <button
               type="button"
               class="btn-ghost sm"
-              style="height:36px;padding:0 9px;font-size:0.72rem;font-weight:700;flex-shrink:0;"
-              onclick="copyTextHelper(document.getElementById('direct-share-link-input').value)"
-              title="Copy Website Link"
-            >📋</button>
+              style="width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;border:none;background:transparent;color:var(--ink-muted);"
+              onclick="copyTextHelper(document.getElementById('direct-share-link-input').value);this.innerHTML='<svg width=&quot;15&quot; height=&quot;15&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;#10b981&quot; stroke-width=&quot;2.4&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;><polyline points=&quot;20 6 9 17 4 12&quot;/></svg>';setTimeout(()=>{this.innerHTML='<svg width=&quot;15&quot; height=&quot;15&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;><rect x=&quot;9&quot; y=&quot;9&quot; width=&quot;13&quot; height=&quot;13&quot; rx=&quot;2&quot; ry=&quot;2&quot;/><path d=&quot;M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1&quot;/></svg>';},1400);"
+              title="Copy link"
+              aria-label="Copy link"
+            ><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
           </div>
           <input
             type="email"
@@ -2845,11 +2847,18 @@ function renderInspectorContent() {
         </div>
       </div>
       <div class="field-block">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
-          <label class="mini-label" style="margin:0;">LIVE WEBSITE LINK INCLUDED IN THIS EMAIL</label>
-          <button type="button" class="btn-ghost sm" style="font-size:0.7rem;padding:2px 9px;color:var(--green);border-color:var(--green-border);" onclick="copyTextHelper('${escapeHtml(cleanLiveUrl)}')">📋 Copy Live Link</button>
+        <label class="mini-label">LIVE WEBSITE LINK INCLUDED IN THIS EMAIL</label>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <input type="text" class="field-input" readonly value="${escapeHtml(cleanLiveUrl)}" onclick="this.select();copyTextHelper(this.value);" style="margin:0;flex:1;color:var(--green);font-weight:700;cursor:pointer;" />
+          <button
+            type="button"
+            class="btn-ghost sm"
+            style="width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;border:none;background:transparent;color:var(--ink-muted);"
+            onclick="copyTextHelper('${escapeHtml(cleanLiveUrl)}');this.innerHTML='<svg width=&quot;15&quot; height=&quot;15&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;#10b981&quot; stroke-width=&quot;2.4&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;><polyline points=&quot;20 6 9 17 4 12&quot;/></svg>';setTimeout(()=>{this.innerHTML='<svg width=&quot;15&quot; height=&quot;15&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;><rect x=&quot;9&quot; y=&quot;9&quot; width=&quot;13&quot; height=&quot;13&quot; rx=&quot;2&quot; ry=&quot;2&quot;/><path d=&quot;M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1&quot;/></svg>';},1400);"
+            title="Copy link"
+            aria-label="Copy link"
+          ><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
         </div>
-        <input type="text" class="field-input" readonly value="${escapeHtml(cleanLiveUrl)}" onclick="this.select();copyTextHelper(this.value);" style="margin:0;color:var(--green);font-weight:700;cursor:pointer;" />
       </div>
       <div class="field-block">
         <label class="mini-label">SUBJECT</label>
