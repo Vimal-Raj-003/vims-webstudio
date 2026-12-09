@@ -1599,13 +1599,23 @@ window.openSeniorAgentAuditModal = function openSeniorAgentAuditModal() {
     <div style="margin-bottom:12px;padding:12px 14px;border-radius:12px;border:1px solid rgba(16,185,129,0.35);background:linear-gradient(135deg,rgba(16,185,129,0.06),rgba(124,58,237,0.05));">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
         <div>
-          <div style="font-size:0.72rem;font-weight:800;color:#059669;letter-spacing:0.35px;">👁️ SENIOR CREATIVE DIRECTOR VISUAL EYE-TEST</div>
-          <div style="font-size:0.68rem;color:var(--ink-muted);margin-top:2px;">${escapeHtml(vc.mode || 'Chrome 1440×900 Visual Review')}</div>
+          <div style="font-size:0.72rem;font-weight:800;color:#059669;letter-spacing:0.35px;">👁️ SENIOR CREATIVE DIRECTOR FULL-PAGE VISUAL EYE-TEST (10/10 GATE)</div>
+          <div style="font-size:0.68rem;color:var(--ink-muted);margin-top:2px;">${escapeHtml(vc.mode || 'Full-Page Scroll Chrome 1440×900 Review')}</div>
         </div>
         <div style="display:flex;align-items:center;gap:6px;">
-          <span style="padding:4px 10px;border-radius:999px;background:#059669;color:#ffffff;font-size:0.75rem;font-weight:800;">★ ${escapeHtml(String(vc.ownerImpressionScore))}/10 Owner Appeal</span>
+          <span style="padding:4px 10px;border-radius:999px;background:${Number(vc.ownerImpressionScore) >= 9.5 ? '#059669' : '#d97706'};color:#ffffff;font-size:0.75rem;font-weight:800;">★ ${escapeHtml(String(vc.ownerImpressionScore))}/10 Owner Appeal</span>
         </div>
       </div>
+      ${(Array.isArray(vc.pillars) && vc.pillars.length) ? `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:6px;margin-bottom:10px;">
+          ${vc.pillars.map(pl => `
+            <div style="padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.85);border:1px solid ${pl.pass ? 'rgba(16,185,129,0.35)' : 'rgba(239,68,68,0.4)'};font-size:0.7rem;line-height:1.35;">
+              <div style="font-weight:800;color:${pl.pass ? '#059669' : '#dc2626'};">${pl.pass ? '✓' : '✗'} ${escapeHtml(pl.name || '')}</div>
+              <div style="color:var(--ink-sec);margin-top:2px;">${escapeHtml(pl.note || '')}</div>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
       <div style="display:grid;grid-template-columns:${sr.qaScreenshotUrl ? 'minmax(160px,220px) 1fr' : '1fr'};gap:12px;align-items:start;">
         ${sr.qaScreenshotUrl ? `
           <div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#0f172a;">

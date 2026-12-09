@@ -964,17 +964,23 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     content.headline = customEdits.headline;
   }
   content.headline = applyWordSwaps(content.headline);
+  if (customEdits.normalizeTypography) {
+    const hWords = String(content.headline || '').trim().split(/\s+/).filter(Boolean);
+    if (hWords.length > 10) {
+      content.headline = hWords.slice(0, 10).join(' ').replace(/[,;:\-]+$/, '');
+    }
+  }
   if (customEdits.compactCopy) {
     const trimWords = (str, maxW) => {
       const words = String(str || '').trim().split(/\s+/).filter(Boolean);
       if (words.length <= maxW) return words.join(' ');
       return words.slice(0, maxW).join(' ').replace(/[,;:\-]+$/, '') + '.';
     };
-    content.intro = trimWords(content.intro, 22);
+    content.intro = trimWords(content.intro, 20);
     if (Array.isArray(content.offerings)) {
       content.offerings = content.offerings.map((o) => ({
         ...o,
-        desc: trimWords(o.desc, 15)
+        desc: trimWords(o.desc, 13)
       }));
     }
   }
@@ -1678,6 +1684,22 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     input::placeholder, textarea::placeholder {
       color: #94a3b8;
     }
+    ${customEdits.polishHeader ? `
+    /* Senior Creative Director Auto-Fix: Crisp 72px 1-Row Header Lock */
+    header.sticky { height: 72px !important; min-height: 72px !important; max-height: 72px !important; }
+    header nav button { white-space: nowrap !important; font-size: 0.84rem !important; line-height: 1.2 !important; }
+    ` : ''}
+    ${customEdits.normalizeTypography ? `
+    /* Senior Creative Director Auto-Fix: Balanced Editorial Heading & Font Scale */
+    h1 { font-size: clamp(2rem, 3.2vw, 3.15rem) !important; line-height: 1.14 !important; letter-spacing: -0.02em !important; }
+    h2 { font-size: clamp(1.45rem, 2.3vw, 2.2rem) !important; line-height: 1.2 !important; }
+    ` : ''}
+    ${customEdits.polishFooter ? `
+    /* Senior Creative Director Auto-Fix: High-Contrast Luxury Brand Footer Lock */
+    footer { background: linear-gradient(180deg, #0f172a 0%, #090d16 100%) !important; color: #e2e8f0 !important; border-top: 1px solid rgba(255,255,255,0.14) !important; }
+    footer p, footer li, footer div, footer span, footer a { color: #e2e8f0 !important; }
+    footer h3, footer h4, footer strong { color: #ffffff !important; }
+    ` : ''}
     .nav-tab.active {
       color: var(--primary);
       font-weight: 800;
