@@ -1306,10 +1306,84 @@ window.sendWebsiteToTypedEmail = async function sendWebsiteToTypedEmail() {
   await approveAndSendActiveEmail(typed);
 };
 
-window.sendWebsiteFromEmailTab = async function sendWebsiteFromEmailTab() {
-  const toEl = document.getElementById('insp-email-to');
-  const typed = toEl ? toEl.value.trim() : '';
-  await approveAndSendActiveEmail(typed);
+window.sendWebsiteFromEmailTab = async function sendWebsiteFromEmailTab(mode = 'both') {
+  const lead = getActiveLead();
+  if (!lead) return;
+  const em1 = (document.getElementById('insp-email-to')?.value || '').trim();
+  const em2 = (document.getElementById('insp-email-to-2')?.value || '').trim();
+  const subj = (document.getElementById('insp-email-subject')?.value || '').trim();
+  const body = (document.getElementById('insp-email-body')?.value || '').trim();
+
+  let targets = [];
+  if (mode === 'personal_only') {
+    targets = [em2].filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+    if (!targets.length) {
+      showToast('Please type the Personal / Private Email ID in Box 2 first.');
+      const e2 = document.getElementById('insp-email-to-2');
+      if (e2) e2.focus();
+      return;
+    }
+  } else if (mode === 'business_only') {
+    targets = [em1].filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+    if (!targets.length) {
+      showToast('Please type a valid Business Email ID in Box 1 first.');
+      const e1 = document.getElementById('insp-email-to');
+      if (e1) e1.focus();
+      return;
+    }
+  } else {
+    targets = Array.from(new Set([em1, em2].filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))));
+    if (!targets.length) {
+      showToast('Please enter at least 1 valid Email ID in Box 1 or Box 2.');
+      const e1 = document.getElementById('insp-email-to');
+      if (e1) e1.focus();
+      return;
+    }
+  }
+
+  const btns = document.querySelectorAll('[data-email-tab-send-btn]');
+  btns.forEach((b) => { b.disabled = true; });
+  showTopLoader(true);
+  try {
+    const cleanLiveUrl = `https://web.vimsenterprise.com/hosted/${lead.slug || lead.shortSubdomain || lead.id}`;
+    let finalBody = body || (lead.emailPitch && lead.emailPitch.body) || '';
+    finalBody = finalBody
+      .replace(/https?:\/\/[0-9a-z-]+\.instabox\.tech\/hosted\/[a-z0-9_-]+/gi, cleanLiveUrl)
+      .replace(/https?:\/\/web\.vimsenterprise\.com\/hosted\/[a-z0-9_-]+/gi, cleanLiveUrl);
+
+    const sentOk = [];
+    const failedList = [];
+    for (const targetEmail of targets) {
+      const res = await fetch('/api/git-push-deploy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: lead.id,
+          shortSubdomain: lead.shortSubdomain || lead.slug,
+          recipientEmail: targetEmail,
+          customEmailSubject: subj,
+          customEmailBody: finalBody,
+          isAutoMode: false
+        })
+      });
+      const data = await res.json();
+      if (data && data.ok) sentOk.push(targetEmail);
+      else failedList.push(`${targetEmail} (${(data && data.error) || 'error'})`);
+    }
+
+    if (sentOk.length) {
+      showToast(`✉️ Sent full email & website link to: ${sentOk.join(' & ')}!`);
+      await fetchState();
+    } else {
+      showToast(`⚠️ Could not send: ${failedList.join(', ')}`);
+    }
+  } catch (err) {
+    console.error(err);
+    showToast('⚠️ Network error while sending email.');
+  } finally {
+    btns.forEach((b) => { b.disabled = false; });
+    showTopLoader(false);
+  }
 };
 
 window.sendDirectWebsiteLinkToEmails = async function sendDirectWebsiteLinkToEmails() {
@@ -2750,13 +2824,32 @@ function renderInspectorContent() {
   if (activeInspectorTab === 'email') {
     const pitch = lead.emailPitch || { subject: '', body: '' };
     const ownerEm = (lead.ownerEmail || lead.email || '').trim();
+    const cleanLiveUrl = `https://web.vimsenterprise.com/hosted/${lead.slug || lead.shortSubdomain || lead.id}`;
+    const syncedPitchBody = String(pitch.body || '')
+      .replace(/https?:\/\/[0-9a-z-]+\.instabox\.tech\/hosted\/[a-z0-9_-]+/gi, cleanLiveUrl);
     panel.innerHTML = `
-      <div class="field-block">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <label class="mini-label">TO (TYPE ANY EMAIL ID OR USE BUSINESS OWNER EMAIL)</label>
-          ${ownerEm ? `<button type="button" class="btn-ghost sm" style="font-size:0.7rem;padding:2px 8px;" onclick="document.getElementById('insp-email-to').value='${escapeHtml(ownerEm.replace(/'/g, "\\'"))}'">🏢 Use Owner: ${escapeHtml(ownerEm)}</button>` : ''}
+      <div class="field-block" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+            <label class="mini-label" style="margin:0;">1. BUSINESS EMAIL ID (OPTIONAL)</label>
+            ${ownerEm ? `<button type="button" class="btn-ghost sm" style="font-size:0.68rem;padding:2px 7px;" onclick="document.getElementById('insp-email-to').value='${escapeHtml(ownerEm.replace(/'/g, "\\'"))}'">🏢 Fill Owner</button>` : ''}
+          </div>
+          <input type="email" id="insp-email-to" class="field-input" style="margin:0;" placeholder="Business email (or leave empty to skip)" value="${escapeHtml(ownerEm)}" />
         </div>
-        <input type="email" id="insp-email-to" class="field-input" placeholder="Type any email ID..." value="${escapeHtml(lead.lastSentEmail || ownerEm)}" />
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+            <label class="mini-label" style="margin:0;color:var(--green);">2. PERSONAL / PRIVATE EMAIL ID</label>
+            <button type="button" class="btn-ghost sm" style="font-size:0.68rem;padding:2px 7px;" onclick="document.getElementById('insp-email-to').value='';document.getElementById('insp-email-to-2').focus();">Use Personal Only</button>
+          </div>
+          <input type="email" id="insp-email-to-2" class="field-input" style="margin:0;border-color:var(--green-border);" placeholder="Type personal / private email ID here..." value="" />
+        </div>
+      </div>
+      <div class="field-block">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+          <label class="mini-label" style="margin:0;">LIVE WEBSITE LINK INCLUDED IN THIS EMAIL</label>
+          <button type="button" class="btn-ghost sm" style="font-size:0.7rem;padding:2px 9px;color:var(--green);border-color:var(--green-border);" onclick="copyTextHelper('${escapeHtml(cleanLiveUrl)}')">📋 Copy Live Link</button>
+        </div>
+        <input type="text" class="field-input" readonly value="${escapeHtml(cleanLiveUrl)}" onclick="this.select();copyTextHelper(this.value);" style="margin:0;color:var(--green);font-weight:700;cursor:pointer;" />
       </div>
       <div class="field-block">
         <label class="mini-label">SUBJECT</label>
@@ -2764,9 +2857,12 @@ function renderInspectorContent() {
       </div>
       <div class="field-block">
         <label class="mini-label">POSITIVE PITCH EMAIL BODY (FROM vimal@vimsenterprise.com • BillionMail)</label>
-        <textarea id="insp-email-body" class="field-textarea">${escapeHtml(pitch.body || '')}</textarea>
+        <textarea id="insp-email-body" class="field-textarea">${escapeHtml(syncedPitchBody)}</textarea>
       </div>
-      <button type="button" class="btn-green" onclick="sendWebsiteFromEmailTab()">✓ Send Website Link to Above Email</button>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <button type="button" data-email-tab-send-btn class="btn-green" style="font-weight:800;" onclick="sendWebsiteFromEmailTab('both')">✉️ Send to Entered Email(s) (1 or Both)</button>
+        <button type="button" data-email-tab-send-btn class="btn-ghost sm" style="height:38px;padding:0 14px;border-color:var(--green-border);color:var(--green);font-weight:800;" onclick="sendWebsiteFromEmailTab('personal_only')">👤 Send ONLY to Personal Email (Box 2)</button>
+      </div>
     `;
     return;
   }
