@@ -1587,8 +1587,8 @@ function renderDirectShareBar(lead, publicLiveShareUrl = '') {
           <button type="button" class="btn-ghost sm" style="height:22px;padding:0 7px;font-size:0.65rem;" onclick="resetDirectShareDefaults('${jsId}','${jsDefUrl}','${jsDefEm}')" title="Reset link and email back to this business defaults">↺ Reset</button>
         </span>
       </div>
-      <div style="display:grid;grid-template-columns:minmax(200px,1.35fr) minmax(150px,1fr) minmax(150px,1fr) auto;gap:8px;align-items:center;">
-        <div style="display:flex;align-items:center;gap:4px;min-width:0;">
+      <div style="display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr) auto;gap:6px;align-items:center;width:100%;max-width:100%;box-sizing:border-box;">
+        <div style="display:flex;align-items:center;gap:3px;min-width:0;">
           <input
             type="text"
             inputmode="url"
@@ -1620,43 +1620,43 @@ function renderDirectShareBar(lead, publicLiveShareUrl = '') {
             aria-label="Copy link"
           ><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
         </div>
-        <div style="display:flex;align-items:center;gap:4px;">
+        <div style="display:flex;align-items:center;gap:3px;min-width:0;">
           <input
             type="email"
             autocomplete="off"
             id="direct-share-email-1"
             class="field-input"
-            placeholder="Enter email ID 1..."
+            placeholder="Email ID 1..."
             value="${escapeHtml(savedEmail1)}"
             oninput="saveDirectShareField('${jsId}','email1',this.value)"
             onchange="saveDirectShareField('${jsId}','email1',this.value)"
             onpaste="setTimeout(()=>{var el=document.getElementById('direct-share-email-1');if(el)saveDirectShareField('${jsId}','email1',el.value);},0)"
             onkeydown="if(event.key==='Enter'){event.preventDefault();sendDirectWebsiteLinkToEmails();}"
-            style="margin:0;flex:1;height:36px;padding:0 10px;font-size:0.78rem;"
+            style="margin:0;flex:1;min-width:0;height:36px;padding:0 8px;font-size:0.76rem;"
           />
-          <button type="button" class="btn-ghost sm" title="Clear Email 1" style="height:36px;padding:0 8px;font-size:0.7rem;" onclick="clearDirectShareField('${jsId}','email1','direct-share-email-1')">✕</button>
+          <button type="button" class="btn-ghost sm" title="Clear Email 1" style="height:36px;padding:0 6px;font-size:0.68rem;flex-shrink:0;" onclick="clearDirectShareField('${jsId}','email1','direct-share-email-1')">✕</button>
         </div>
-        <div style="display:flex;align-items:center;gap:4px;">
+        <div style="display:flex;align-items:center;gap:3px;min-width:0;">
           <input
             type="email"
             autocomplete="off"
             id="direct-share-email-2"
             class="field-input"
-            placeholder="Email ID 2 (optional)"
+            placeholder="Email ID 2 (opt)"
             value="${escapeHtml(savedEmail2)}"
             oninput="saveDirectShareField('${jsId}','email2',this.value)"
             onchange="saveDirectShareField('${jsId}','email2',this.value)"
             onpaste="setTimeout(()=>{var el=document.getElementById('direct-share-email-2');if(el)saveDirectShareField('${jsId}','email2',el.value);},0)"
             onkeydown="if(event.key==='Enter'){event.preventDefault();sendDirectWebsiteLinkToEmails();}"
-            style="margin:0;flex:1;height:36px;padding:0 10px;font-size:0.78rem;"
+            style="margin:0;flex:1;min-width:0;height:36px;padding:0 8px;font-size:0.76rem;"
           />
-          <button type="button" class="btn-ghost sm" title="Clear Email 2" style="height:36px;padding:0 8px;font-size:0.7rem;" onclick="clearDirectShareField('${jsId}','email2','direct-share-email-2')">✕</button>
+          <button type="button" class="btn-ghost sm" title="Clear Email 2" style="height:36px;padding:0 6px;font-size:0.68rem;flex-shrink:0;" onclick="clearDirectShareField('${jsId}','email2','direct-share-email-2')">✕</button>
         </div>
         <button
           type="button"
           id="btn-direct-share-send"
           class="btn-green"
-          style="height:36px;padding:0 16px;white-space:nowrap;flex-shrink:0;font-weight:800;"
+          style="height:36px;padding:0 12px;white-space:nowrap;flex-shrink:0;font-weight:800;"
           onclick="sendDirectWebsiteLinkToEmails()"
         >
           ✉ Send
