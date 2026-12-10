@@ -2862,17 +2862,23 @@ const server = http.createServer(async (req, res) => {
 
     const lead = getAllTrackedLeads().find(l => l.slug === slug || l.shortSubdomain === slug || l.id === slug);
 
-    // Track real email recipient opens when someone clicks the preview link from an email (?lid=...)
+    // Track real email recipient opens when a recipient clicks the emailed website link (either via ?lid=... or direct non-studio browser open!)
     if (!subPath && lead && lead.emailStatus && lead.emailStatus !== 'not_sent') {
       try {
         const reqUrlObj = new URL(req.url, 'http://localhost');
         const qLid = (reqUrlObj.searchParams.get('lid') || reqUrlObj.searchParams.get('track') || '').trim();
-        if (qLid && (qLid === lead.id || qLid === lead.slug)) {
+        const isStudioPreview = reqUrlObj.searchParams.get('studioPreview') === '1' || reqUrlObj.searchParams.get('stage') !== null;
+        const ua = String(req.headers['user-agent'] || '');
+        const fetchDest = String(req.headers['sec-fetch-dest'] || '').toLowerCase();
+        const isAutomatedProbe = /HeadlessChrome|bot|crawler|spider|curl|wget|node/i.test(ua);
+        const matchesExplicitLid = Boolean(qLid && (qLid === lead.id || qLid === lead.slug));
+        const isDirectCustomerVisit = !isStudioPreview && !isAutomatedProbe && fetchDest !== 'iframe';
+        if (matchesExplicitLid || (lead.emailStatus === 'sent' && isDirectCustomerVisit)) {
           if (lead.emailStatus === 'sent') lead.emailStatus = 'viewed';
           if (!lead.emailViewedAt) lead.emailViewedAt = formatIstTimeLabel();
           lead.emailViewCount = (Number(lead.emailViewCount) || 0) + 1;
           engineDb.upsertBusiness(lead);
-          engineDb.logTrackingEvent(lead.id, 'email_link_opened', { ua: req.headers['user-agent'] || '', ip: sec.getClientIp(req) });
+          engineDb.logTrackingEvent(lead.id, 'email_link_opened', { ua, ip: sec.getClientIp(req), via: matchesExplicitLid ? 'lid' : 'direct' });
         }
       } catch (e) {}
     }
@@ -3760,11 +3766,11 @@ const server = http.createServer(async (req, res) => {
         ? body.customEmailBody.trim()
         : (lead.emailPitch ? lead.emailPitch.body : '');
 
-    // Always ensure any old vimsenterprise.com subdomain or localhost preview inside the email body uses the live InstaBox URL!
+    // Always ensure links inside the email body point to clean branded https://web.vimsenterprise.com/hosted/...!
     rawBodyTxt = rawBodyTxt
-      .replace(/https?:\/\/[a-z0-9-]+\.vimsenterprise\.com(?![a-z])/gi, (m) => (/billionmail|www/i.test(m) ? m : lead.deployedLiveUrl))
-      .replace(/https?:\/\/[0-9a-z-]+\.instabox\.tech\/hosted\/[a-z0-9_-]+/gi, lead.deployedLiveUrl)
-      .replace(/http:\/\/localhost:\d+\/hosted\/[a-z0-9_-]+/gi, lead.deployedLiveUrl);
+      .replace(/https?:\/\/[a-z0-9-]+\.vimsenterprise\.com(?![a-z\/])/gi, (m) => (/billionmail|www|web/i.test(m) ? m : publicShareUrl))
+      .replace(/https?:\/\/[0-9a-z-]+\.instabox\.tech\/hosted\/[a-z0-9_-]+/gi, publicShareUrl)
+      .replace(/http:\/\/localhost:\d+\/hosted\/[a-z0-9_-]+/gi, publicShareUrl);
 
     const finalBody = rawBodyTxt;
 

@@ -2420,6 +2420,14 @@ function collectAllSentDispatches() {
   return rows;
 }
 
+// Live Auto-Refresh Poll when viewing Email Outcome tab or BillionMail Dispatch modal (updates Viewed count automatically!)
+setInterval(() => {
+  const modalOpen = Boolean(document.getElementById('sent-emails-proof-modal') && !document.getElementById('sent-emails-proof-modal').classList.contains('hidden'));
+  if ((typeof activeInspectorTab !== 'undefined' && activeInspectorTab === 'outcome') || modalOpen) {
+    if (typeof fetchState === 'function') fetchState();
+  }
+}, 12000);
+
 window.openSentEmailsProofModal = async function openSentEmailsProofModal() {
   let modal = document.getElementById('sent-emails-proof-modal');
   if (!modal) {
@@ -3034,7 +3042,7 @@ function renderInspectorContent() {
             <button type="button" id="vp-desktop-btn" class="util-seg-btn ${previewViewport === 'desktop' ? 'active' : ''}" onclick="setPreviewViewport('desktop')">Desktop</button>
             <button type="button" id="vp-mobile-btn" class="util-seg-btn ${previewViewport === 'mobile' ? 'active' : ''}" onclick="setPreviewViewport('mobile')">Mobile</button>
           </div>
-          <a href="${escapeHtml(publicLiveShareUrl)}" target="_blank" rel="noopener" class="btn-green" style="padding:5px 12px;font-size:0.73rem;text-decoration:none;">Open Live ↗</a>
+          <a href="${escapeHtml(publicLiveShareUrl)}?studioPreview=1" target="_blank" rel="noopener" class="btn-green" style="padding:5px 12px;font-size:0.73rem;text-decoration:none;">Open Live ↗</a>
         </div>
       </div>
       <div class="preview-browser-bar" style="display:flex;align-items:center;gap:8px;">
