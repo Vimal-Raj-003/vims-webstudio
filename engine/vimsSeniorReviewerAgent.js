@@ -85,15 +85,18 @@ async function inspectRenderedPageWithChrome(targetUrl, { screenshotPath } = {})
     await send('Page.navigate', { url: targetUrl });
     await new Promise((r) => setTimeout(r, 1400));
 
-    // Full-Page Scroll Walk (Top -> 35% -> 70% -> 100% Footer -> Top) so EVERY section & image renders and decodes!
+    // Full-Page Scroll Walk using instant jumps (prevents smooth-scroll from leaving Hero off-viewport at y>0!)
     await send('Runtime.evaluate', {
       awaitPromise: true,
       expression: `(async () => {
+        document.documentElement.style.scrollBehavior = 'auto';
         const h = document.body.scrollHeight || 2000;
         for (const frac of [0.35, 0.7, 1.0, 0]) {
-          window.scrollTo(0, Math.round(h * frac));
-          await new Promise(r => setTimeout(r, 180));
+          window.scrollTo({ top: Math.round(h * frac), behavior: 'instant' });
+          await new Promise(r => setTimeout(r, 150));
         }
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        await new Promise(r => setTimeout(r, 160));
         await Promise.all(Array.from(document.querySelectorAll('img')).map(im => {
           if (im.complete) return Promise.resolve();
           return new Promise(res => { im.addEventListener('load', res, { once: true }); im.addEventListener('error', res, { once: true }); setTimeout(res, 1500); });
@@ -290,7 +293,7 @@ async function inspectRenderedPageWithChrome(targetUrl, { screenshotPath } = {})
     // Capture real 1440x900 desktop above-the-fold screenshot for Vision Creative Director review & Audit Modal preview!
     let screenshotBase64 = '';
     try {
-      await send('Runtime.evaluate', { expression: 'window.scrollTo(0, 0)' });
+      await send('Runtime.evaluate', { expression: "window.scrollTo({ top: 0, behavior: 'instant' })" });
       await new Promise((r) => setTimeout(r, 180));
       const shot = await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 });
       if (shot && shot.data) {
