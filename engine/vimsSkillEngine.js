@@ -1520,10 +1520,13 @@ async function persistLocalSiteAssets(lead, repoDir) {
   if (audit.logoRawUrl) {
     const logoAsset = await proxyBusinessAsset(audit.logoRawUrl, audit.finalUrl || lead.oldWebsiteUrl || '');
     if (logoAsset && logoAsset.buffer && logoAsset.buffer.length >= 200) {
-      const ext = extFromMime(logoAsset.contentType, audit.logoRawUrl);
-      const fileName = `logo${ext}`;
-      fs.writeFileSync(path.join(assetsDir, fileName), logoAsset.buffer);
-      localLogoUrl = `/hosted/${lead.slug}/assets/${fileName}`;
+      const headTxt = logoAsset.buffer.slice(0, 200).toString('utf8');
+      if (!/^\s*<(?:!doctype|html)\b/i.test(headTxt)) {
+        const ext = extFromMime(logoAsset.contentType, audit.logoRawUrl);
+        const fileName = `logo${ext}`;
+        fs.writeFileSync(path.join(assetsDir, fileName), logoAsset.buffer);
+        localLogoUrl = `/hosted/${lead.slug}/assets/${fileName}?v=${assetVer}`;
+      }
     }
   }
 
@@ -1532,7 +1535,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
   const realPhotos = rawRealPhotos.filter((ph) => {
     const u = String(ph?.rawUrl || '');
     const alt = String(ph?.alt || '');
-    return u && !/wikimedia|wikipedia|nasa\.gov|hubble|anniversary|favicon|sprite|badge/i.test(u + ' ' + alt);
+    return u && !/wikimedia|wikipedia|nasa\.gov|hubble|galaxy|nebula|anniversary|favicon|sprite|badge|sedoparking|hugedomains|godaddy|qrcode|qr-code|barcode|captcha/i.test(u + ' ' + alt);
   });
   // Clean stale /assets/photo-* and /assets/item-* / hero-* when vertical or asset version changes so polluted Wikimedia/Hubble or portrait images NEVER survive on disk!
   const markerFile = path.join(assetsDir, '.vertical_lock');

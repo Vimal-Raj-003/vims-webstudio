@@ -307,7 +307,7 @@ function extractPhotoCandidatesFromHtml(html, baseUrl, logoUrls = []) {
   const addPhoto = (rawUrl, altText = '') => {
     const abs = resolveAbsUrl(rawUrl, baseUrl);
     if (!abs || logoSet.has(abs)) return;
-    if (/(logo|favicon|icon|sprite|spacer|blank|pixel|loader|spinner|arrow|btn|button|badge|flag|star|rating|facebook|twitter|instagram|whatsapp|linkedin|youtube|map-pin|captcha|slice|wordmark|text-img|divider|ribbon|payment|upi|fssai|visa|mastercard|\.svg(\?|$)|\.ico(\?|$)|\.gif(\?|$))/i.test(abs)) {
+    if (/(logo|favicon|icon|sprite|spacer|blank|pixel|loader|spinner|arrow|btn|button|badge|flag|star|rating|facebook|twitter|instagram|whatsapp|linkedin|youtube|map-pin|captcha|slice|wordmark|text-img|divider|ribbon|payment|upi|fssai|visa|mastercard|wikimedia|wikipedia|nasa\.gov|hubble|galaxy|nebula|anniversary|sedoparking|hugedomains|godaddy|qrcode|qr-code|barcode|ssl-seal|trustpilot|google-review|\.svg(\?|$)|\.ico(\?|$)|\.gif(\?|$))/i.test(abs + ' ' + altText)) {
       return;
     }
     if (!found.some(p => p.url === abs)) {
@@ -473,10 +473,12 @@ async function collectFullBrandData(lead, { hostingerIp, baseDomain, useHeadless
   let verifiedLogoRawUrl = '';
   const bizLowerCheck = String(lead.businessName || '').toLowerCase();
   for (const candUrl of logoCandidates.slice(0, 6)) {
-    // Reject mismatched cross-brand logos (e.g., "Pickle Logo.png" on a Sweets business)
-    if (/pickle/i.test(decodeURIComponent(candUrl)) && !/pickle/i.test(bizLowerCheck)) continue;
+    // Reject mismatched cross-brand logos or parked-domain icons
+    if (/pickle|sedoparking|hugedomains|godaddy|hubble|nasa/i.test(decodeURIComponent(candUrl)) && !/pickle/i.test(bizLowerCheck)) continue;
     const asset = await proxyBusinessAsset(candUrl, baseUrl);
-    if (asset && asset.buffer.length >= 250) {
+    if (asset && asset.buffer && asset.buffer.length >= 250) {
+      const headTxt = asset.buffer.slice(0, 200).toString('utf8');
+      if (/^\s*<(?:!doctype|html)\b/i.test(headTxt)) continue;
       verifiedLogoRawUrl = candUrl;
       break;
     }

@@ -602,7 +602,7 @@ async function setWorkflowMode(mode) {
 
   if (mode === 'auto') {
     autoSessionBuiltCount = 0;
-    showToast('⚡ Auto Mode ON: Automatically building websites & sending via BillionMail...');
+    showToast('⚡ Auto Mode ON: Builds with Customer Data + Logo + 18-Point Senior Auditor (100/100 Gate) BEFORE sending any email!');
     await runNextAutoBusiness();
   } else {
     if (liveBuildTimer) {
@@ -1058,11 +1058,18 @@ async function auditBusinessStep(leadId, autoGenerateAfter = false) {
       } else {
         setTimerStatus('IDLE');
       }
+    } else if (workflowMode === 'auto') {
+      autoSkippedIds.add(leadId);
+      setTimeout(() => runNextAutoBusiness(), 900);
     }
   } catch (err) {
     auditingLeadId = null;
     console.error(err);
     setTimerStatus('IDLE');
+    if (workflowMode === 'auto') {
+      autoSkippedIds.add(leadId);
+      setTimeout(() => runNextAutoBusiness(), 1200);
+    }
   } finally {
     showTopLoader(false);
   }
@@ -1140,10 +1147,17 @@ function stepPipelineForward(leadId, stepIdx) {
     setTimerStatus('READY');
     renderSidebarPulse();
     if (workflowMode === 'auto') {
-      // Strictly send ONLY to this specific business owner's email (never read manual typed input box & never repeat!)
+      // Auto Mode Strict Pre-Send Gate: Verify Senior Agent scored 100/100 (Data + Logo + Images + Header + Footer + Security) BEFORE sending!
       setTimeout(() => {
         if (workflowMode === 'auto') {
           const autoLead = findLeadAny(leadId) || getActiveLead();
+          const srAuto = autoLead && autoLead.seniorAgentReview;
+          if (!srAuto || !srAuto.approvedBySeniorAgent || Number(srAuto.qualityScore) < 100) {
+            autoSkippedIds.add(leadId);
+            showToast(`🛡️ Auto Mode Held Back: Senior Auditor blocked ${(autoLead && autoLead.businessName) || 'site'} (${srAuto ? srAuto.qualityScore : 0}/100) — Not Sent!`);
+            setTimeout(() => runNextAutoBusiness(), 1100);
+            return;
+          }
           const autoOwnerEm = ((autoLead && (autoLead.ownerEmail || autoLead.email)) || '').trim();
           approveAndSendActiveEmail(autoOwnerEm, true);
         }

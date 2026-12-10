@@ -4,6 +4,10 @@ const os = require('os');
 const { spawn } = require('child_process');
 
 const BROWSER_CANDIDATES = [
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+  '/usr/bin/google-chrome',
+  '/snap/bin/chromium',
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
@@ -129,6 +133,8 @@ async function inspectWebsiteWithHeadlessChrome(targetUrl, slug = 'site', audits
       const args = [
         '--headless=new',
         '--disable-gpu',
+        '--no-sandbox',
+        '--disable-dev-shm-usage',
         '--no-first-run',
         '--no-default-browser-check',
         '--disable-extensions',
