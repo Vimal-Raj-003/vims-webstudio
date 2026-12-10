@@ -70,7 +70,19 @@ const GMAIL_SMTP_ACCOUNTS = [
   { user: PRIMARY_COMPANY_EMAIL, pass: BILLIONMAIL_PASS, senderName: PRIMARY_SENDER_NAME, replyTo: PRIMARY_COMPANY_EMAIL }
 ];
 
-function buildMimeWithHtmlAndTracking({ fromName, fromEmail, recipient, subject, bodyText, leadId }) {
+function formatIstTimeLabel(dateInput) {
+  const d = dateInput ? new Date(dateInput) : new Date();
+  return d.toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  });
+}
+
+function buildMimeWithHtmlAndTracking({ fromName, fromEmail, recipient, subject, bodyText, leadId, forSmtp = true }) {
   const encodedSubject = `=?UTF-8?B?${Buffer.from(subject || 'New 2026 Website Ready', 'utf8').toString('base64')}?=`;
   const boundary = `----=_VimsPart_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`;
   const cleanPlain = String(bodyText || '').replace(/\r?\n/g, '\r\n').replace(/^\./gm, '..');
@@ -81,10 +93,16 @@ function buildMimeWithHtmlAndTracking({ fromName, fromEmail, recipient, subject,
     .replace(/>/g, '&gt;');
 
   const htmlParagraphs = escHtml(bodyText || '')
-    .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#6d28d9;font-weight:700;text-decoration:underline;">$1</a>')
+    .replace(/(https?:\/\/[^\s<]+)/g, (rawUrl) => {
+      let href = rawUrl;
+      if (leadId && /\/hosted\/[a-z0-9_-]+$/i.test(rawUrl)) {
+        href = `${rawUrl}?lid=${encodeURIComponent(leadId)}`;
+      }
+      return `<a href="${href}" style="color:#6d28d9;font-weight:700;text-decoration:underline;">${rawUrl}</a>`;
+    })
     .replace(/\r?\n/g, '<br/>');
 
-  const trackHost = INSTABOX_PUBLIC_URL;
+  const trackHost = 'https://web.vimsenterprise.com';
   const pixelTag = leadId
     ? `<img src="${trackHost}/api/track/open/${encodeURIComponent(leadId)}.gif" width="1" height="1" alt="" style="display:none;border:0;" />`
     : '';
@@ -96,10 +114,10 @@ function buildMimeWithHtmlAndTracking({ fromName, fromEmail, recipient, subject,
     '</body></html>'
   ].join('');
 
-  const safeHtml = htmlBody.replace(/\r?\n/g, '\r\n').replace(/^\./gm, '..');
+  const safeHtml = forSmtp ? htmlBody.replace(/\r?\n/g, '\r\n').replace(/^\./gm, '..') : htmlBody.replace(/\r?\n/g, '\r\n');
   const msgId = `<${Date.now()}.${Math.random().toString(16).slice(2, 10)}@vimsenterprise.com>`;
 
-  return [
+  const lines = [
     `From: "${fromName}" <${fromEmail}>`,
     `Reply-To: "${fromName}" <${fromEmail}>`,
     `To: <${recipient}>`,
@@ -121,10 +139,11 @@ function buildMimeWithHtmlAndTracking({ fromName, fromEmail, recipient, subject,
     '',
     safeHtml,
     '',
-    `--${boundary}--`,
-    '.',
-    ''
-  ].join('\r\n');
+    `--${boundary}--`
+  ];
+  if (forSmtp) lines.push('.', '');
+  else lines.push('');
+  return lines.join('\r\n');
 }
 
 function sendViaBillionMailSmtps465({ to, subject, bodyText, leadId }) {
@@ -309,7 +328,13 @@ function sendViaBillionMailHttpsApi({ to, subject, bodyText, leadId }) {
 
     const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const htmlBody = escHtml(bodyText || '')
-      .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#6d28d9;font-weight:700;text-decoration:underline;">$1</a>')
+      .replace(/(https?:\/\/[^\s<]+)/g, (rawUrl) => {
+        let href = rawUrl;
+        if (leadId && /\/hosted\/[a-z0-9_-]+$/i.test(rawUrl)) {
+          href = `${rawUrl}?lid=${encodeURIComponent(leadId)}`;
+        }
+        return `<a href="${href}" style="color:#6d28d9;font-weight:700;text-decoration:underline;">${rawUrl}</a>`;
+      })
       .replace(/\r?\n/g, '<br/>') +
       (leadId ? `<img src="https://web.vimsenterprise.com/api/track/open/${encodeURIComponent(leadId)}.gif" width="1" height="1" alt="" style="display:none;" />` : '');
 
@@ -357,21 +382,100 @@ function sendViaBillionMailHttpsApi({ to, subject, bodyText, leadId }) {
   });
 }
 
-async function sendRealEmailViaGmail(payload) {
-  const resHttps = await sendViaBillionMailHttpsApi(payload);
-  if (resHttps.ok) return resHttps;
-  const res465 = await sendViaBillionMailSmtps465(payload);
-  if (res465.ok) return res465;
-  const res587 = await sendViaBillionMailStartTls587(payload);
-  if (res587.ok) return res587;
-  if (!resHttps.skipped && resHttps.error) return resHttps;
-  if (/ECONNREFUSED/i.test(res587.error || '')) {
-    return {
-      ok: false,
-      error: 'Cloud SMTP port blocked — paste BillionMail Send API Key (HTTPS 443) in ⚙ Settings'
+function appendToBillionMailSentFolder({ to, subject, bodyText, leadId }) {
+  return new Promise((resolve) => {
+    const pass = (process.env.BILLIONMAIL_PASS || BILLIONMAIL_PASS || '').trim();
+    if (!pass) return resolve({ ok: false, skipped: true, error: 'Missing BILLIONMAIL_PASS for IMAP Sent sync' });
+    const recipient = (to || '').trim();
+    if (!recipient || !recipient.includes('@')) return resolve({ ok: false, error: 'Invalid recipient' });
+
+    const rawMime = buildMimeWithHtmlAndTracking({
+      fromName: PRIMARY_SENDER_NAME,
+      fromEmail: PRIMARY_COMPANY_EMAIL,
+      recipient,
+      subject,
+      bodyText,
+      leadId,
+      forSmtp: false
+    });
+    const mimeBuf = Buffer.from(rawMime, 'utf8');
+
+    const sock = tls.connect(993, BILLIONMAIL_HOST, {
+      servername: BILLIONMAIL_HOST,
+      rejectUnauthorized: false
+    });
+    let step = 0;
+    let buf = '';
+    let finished = false;
+    const finish = (res) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      try { sock.end(); } catch (e) {}
+      resolve(res);
     };
+    const timer = setTimeout(() => {
+      try { sock.destroy(); } catch (e) {}
+      finish({ ok: false, error: 'BillionMail IMAPS timeout' });
+    }, 10000);
+
+    sock.on('error', (err) => finish({ ok: false, error: err.message }));
+    sock.on('data', (chunk) => {
+      buf += chunk.toString('utf8');
+      if (step === 0 && /\* OK/i.test(buf)) {
+        step = 1;
+        buf = '';
+        const quotedPass = '"' + pass.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+        sock.write(`a1 LOGIN "${PRIMARY_COMPANY_EMAIL}" ${quotedPass}\r\n`);
+      } else if (step === 1 && /a1 OK/i.test(buf)) {
+        step = 2;
+        buf = '';
+        sock.write(`a2 APPEND "Sent" (\\Seen) {${mimeBuf.length}}\r\n`);
+      } else if (step === 1 && /a1 (NO|BAD)/i.test(buf)) {
+        finish({ ok: false, error: 'BillionMail IMAPS auth rejected' });
+      } else if (step === 2 && /^\+/m.test(buf)) {
+        step = 3;
+        buf = '';
+        sock.write(mimeBuf);
+        sock.write('\r\n');
+      } else if (step === 2 && /a2 (NO|BAD)/i.test(buf)) {
+        finish({ ok: false, error: 'BillionMail Sent folder append rejected' });
+      } else if (step === 3 && /a2 OK/i.test(buf)) {
+        step = 4;
+        try { sock.write('a3 LOGOUT\r\n'); } catch (e) {}
+        finish({ ok: true, folder: 'Sent' });
+      } else if (step === 3 && /a2 (NO|BAD)/i.test(buf)) {
+        finish({ ok: false, error: 'BillionMail Sent APPEND failed' });
+      }
+    });
+  });
+}
+
+async function sendRealEmailViaGmail(payload) {
+  let sentRes = await sendViaBillionMailHttpsApi(payload);
+  if (!sentRes.ok) {
+    const res465 = await sendViaBillionMailSmtps465(payload);
+    if (res465.ok) sentRes = res465;
+    else {
+      const res587 = await sendViaBillionMailStartTls587(payload);
+      if (res587.ok) sentRes = res587;
+      else if (!sentRes.skipped && sentRes.error) {
+        // keep HTTPS API error
+      } else if (/ECONNREFUSED/i.test(res587.error || '')) {
+        return {
+          ok: false,
+          error: 'Cloud SMTP port blocked — paste BillionMail Send API Key (HTTPS 443) in ⚙ Settings'
+        };
+      } else {
+        sentRes = res587;
+      }
+    }
   }
-  return res587;
+  if (sentRes.ok) {
+    const sentSync = await appendToBillionMailSentFolder(payload).catch(() => ({ ok: false }));
+    sentRes.billionMailSentSynced = !!sentSync.ok;
+  }
+  return sentRes;
 }
 
 try {
@@ -2073,6 +2177,12 @@ function hydrateBusinessesFromSqlite() {
     if (REGION_LISTS[lead.region]) {
       REGION_LISTS[lead.region].push(lead);
     }
+    const hasVerifiedSend = !!(lead.emailSentAt || lead.realSmtpDelivered || (Array.isArray(lead.emailSendHistory) && lead.emailSendHistory.length));
+    if (lead.emailStatus && lead.emailStatus !== 'not_sent' && !hasVerifiedSend) {
+      lead.emailStatus = 'not_sent';
+      lead.emailViewedAt = null;
+      engineDb.upsertBusiness(lead);
+    }
     if (lead.approvedOk || (lead.emailStatus && lead.emailStatus !== 'not_sent')) {
       engineDb.lockEmailedBusiness(lead, lead.lastSentEmail || lead.ownerEmail || lead.email || '', false);
     }
@@ -2466,9 +2576,10 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && pathname.startsWith('/api/track/open/')) {
     const leadId = pathname.replace('/api/track/open/', '').replace(/\.gif$/i, '').trim();
     const lead = ALL_CATALOG_MAP.get(leadId);
-    if (lead && lead.emailStatus === 'sent') {
-      lead.emailStatus = 'viewed';
-      lead.emailViewedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    if (lead && lead.emailStatus && lead.emailStatus !== 'not_sent') {
+      if (lead.emailStatus === 'sent') lead.emailStatus = 'viewed';
+      if (!lead.emailViewedAt) lead.emailViewedAt = formatIstTimeLabel();
+      lead.emailViewCount = (Number(lead.emailViewCount) || 0) + 1;
       engineDb.upsertBusiness(lead);
       engineDb.logTrackingEvent(leadId, 'email_opened', { ua: req.headers['user-agent'] || '' });
     }
@@ -2481,9 +2592,10 @@ const server = http.createServer(async (req, res) => {
     const leadId = pathname.replace('/api/track/click/', '').trim();
     const lead = ALL_CATALOG_MAP.get(leadId);
     if (lead) {
-      if (lead.emailStatus === 'sent') {
-        lead.emailStatus = 'viewed';
-        lead.emailViewedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      if (lead.emailStatus && lead.emailStatus !== 'not_sent') {
+        if (lead.emailStatus === 'sent') lead.emailStatus = 'viewed';
+        if (!lead.emailViewedAt) lead.emailViewedAt = formatIstTimeLabel();
+        lead.emailViewCount = (Number(lead.emailViewCount) || 0) + 1;
         engineDb.upsertBusiness(lead);
       }
       engineDb.logTrackingEvent(leadId, 'preview_clicked', { ua: req.headers['user-agent'] || '' });
@@ -2573,6 +2685,21 @@ const server = http.createServer(async (req, res) => {
     }
 
     const lead = getAllTrackedLeads().find(l => l.slug === slug || l.shortSubdomain === slug || l.id === slug);
+
+    // Track real email recipient opens when someone clicks the preview link from an email (?lid=...)
+    if (!subPath && lead && lead.emailStatus && lead.emailStatus !== 'not_sent') {
+      try {
+        const reqUrlObj = new URL(req.url, 'http://localhost');
+        const qLid = (reqUrlObj.searchParams.get('lid') || reqUrlObj.searchParams.get('track') || '').trim();
+        if (qLid && (qLid === lead.id || qLid === lead.slug)) {
+          if (lead.emailStatus === 'sent') lead.emailStatus = 'viewed';
+          if (!lead.emailViewedAt) lead.emailViewedAt = formatIstTimeLabel();
+          lead.emailViewCount = (Number(lead.emailViewCount) || 0) + 1;
+          engineDb.upsertBusiness(lead);
+          engineDb.logTrackingEvent(lead.id, 'email_link_opened', { ua: req.headers['user-agent'] || '', ip: sec.getClientIp(req) });
+        }
+      } catch (e) {}
+    }
 
     // Serve local persisted assets (/hosted/:slug/assets/*), /admin, /sitemap.xml, /robots.txt
     if (subPath) {
@@ -3323,12 +3450,23 @@ const server = http.createServer(async (req, res) => {
       leadId: lead.id
     });
 
-    const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const nowStr = formatIstTimeLabel();
     lead.approvedOk = true;
     lead.emailStatus = 'sent';
     lead.emailSentAt = `${nowStr} (Design #${designNum})`;
     lead.realSmtpDelivered = !!smtpResult.ok;
+    lead.billionMailSentSynced = !!smtpResult.billionMailSentSynced;
     lead.smtpSenderUsed = PRIMARY_COMPANY_EMAIL;
+    lead.emailSendHistory = Array.isArray(lead.emailSendHistory) ? lead.emailSendHistory : [];
+    lead.emailSendHistory.unshift({
+      to: lead.email,
+      sentAt: nowStr,
+      liveUrl: `https://web.vimsenterprise.com/hosted/${lead.slug || lead.shortSubdomain || lead.id}`,
+      smtpOk: !!smtpResult.ok,
+      billionMailSentSynced: !!smtpResult.billionMailSentSynced,
+      subject: newSubject
+    });
+    if (lead.emailSendHistory.length > 20) lead.emailSendHistory = lead.emailSendHistory.slice(0, 20);
     engineDb.upsertBusiness(lead);
     engineDb.logTrackingEvent(lead.id, 'alternative_website_emailed', {
       to: lead.email,
@@ -3466,6 +3604,7 @@ const server = http.createServer(async (req, res) => {
     lead.emailStatus = 'sent';
     lead.emailSentAt = nowStr;
     lead.realSmtpDelivered = !!smtpResult.ok;
+    lead.billionMailSentSynced = !!smtpResult.billionMailSentSynced;
     lead.smtpSenderUsed = PRIMARY_COMPANY_EMAIL;
     lead.emailSendHistory = Array.isArray(lead.emailSendHistory) ? lead.emailSendHistory : [];
     lead.emailSendHistory.unshift({
@@ -3473,6 +3612,7 @@ const server = http.createServer(async (req, res) => {
       sentAt: nowStr,
       liveUrl: publicShareUrl,
       smtpOk: !!smtpResult.ok,
+      billionMailSentSynced: !!smtpResult.billionMailSentSynced,
       subject: finalSubject
     });
     if (lead.emailSendHistory.length > 20) lead.emailSendHistory = lead.emailSendHistory.slice(0, 20);
@@ -3486,17 +3626,19 @@ const server = http.createServer(async (req, res) => {
       sender: PRIMARY_COMPANY_EMAIL,
       mailServer: BILLIONMAIL_HOST,
       smtpOk: !!smtpResult.ok,
+      billionMailSentSynced: !!smtpResult.billionMailSentSynced,
       vercelDnsLive: !!dnsRes.ok
     });
 
     return sendJson(res, 200, {
       ok: true,
       realSmtpDelivered: !!smtpResult.ok,
+      billionMailSentSynced: !!smtpResult.billionMailSentSynced,
       vercelDnsLive: !!dnsRes.ok,
       smtpSender: lead.smtpSenderUsed,
       mailServer: BILLIONMAIL_HOST,
       notification: smtpResult.ok
-        ? `✉️ Sent via BillionMail (${PRIMARY_COMPANY_EMAIL}) to ${targetRecipientEmail}!`
+        ? `✉️ Sent via BillionMail (${PRIMARY_COMPANY_EMAIL}) to ${targetRecipientEmail}${smtpResult.billionMailSentSynced ? ' & Saved to BillionMail Sent ✓' : ''}!`
         : `⚠️ BillionMail Notice: ${smtpResult.error || 'check credentials'}`,
       lead
     });

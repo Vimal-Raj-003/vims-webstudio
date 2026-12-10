@@ -2589,14 +2589,14 @@ function renderInspectorContent() {
                   if (l.emailStatus === 'replied') {
                     statusBadge = `<span style="color:#10b981;font-weight:700;font-size:0.74rem;">💬 Replied</span>`;
                   } else if (l.emailStatus === 'viewed') {
-                    statusBadge = `<span style="color:#10b981;font-weight:700;font-size:0.74rem;">👁️ Viewed ${l.emailViewedAt ? '(' + escapeHtml(l.emailViewedAt) + ')' : ''}</span>`;
+                    statusBadge = `<span style="color:#10b981;font-weight:700;font-size:0.74rem;">👁️ Viewed ${l.emailViewedAt ? '(' + escapeHtml(l.emailViewedAt) + ')' : ''}${l.emailViewCount > 1 ? ' · ' + l.emailViewCount + 'x' : ''}</span>`;
                   } else if (l.emailStatus !== 'not_sent') {
-                    statusBadge = `<span style="color:#f59e0b;font-weight:700;font-size:0.74rem;">⏳ Sent · ${escapeHtml(l.emailSentAt || 'Dispatched')}</span>`;
+                    statusBadge = `<span style="color:#f59e0b;font-weight:700;font-size:0.74rem;">⏳ Not Viewed · ${escapeHtml(l.emailSentAt || 'Sent')}</span>`;
                   }
                   const emailsCellHtml = hist.length
                     ? hist.slice(0, 5).map(h => `
-                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:3px 7px;margin-bottom:3px;border-radius:6px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.22);font-size:0.73rem;">
-                          <span style="font-weight:700;color:var(--ink);word-break:break-all;">${h.smtpOk === false ? '⚠️' : '✓'} ${escapeHtml(h.to)}</span>
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 8px;margin-bottom:4px;border-radius:6px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.22);font-size:0.73rem;">
+                          <span style="font-weight:700;color:var(--ink);word-break:break-all;">${h.smtpOk === false ? '⚠️' : '✓'} ${escapeHtml(h.to)}${h.billionMailSentSynced ? ' <span style="font-size:0.62rem;padding:1px 5px;border-radius:4px;background:rgba(109,40,217,0.12);color:#5b21b6;font-weight:700;">BillionMail Sent</span>' : ''}</span>
                           <span style="font-size:0.66rem;color:var(--ink-muted);white-space:nowrap;">${escapeHtml(h.sentAt || '')}</span>
                         </div>
                       `).join('')
