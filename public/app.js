@@ -1493,13 +1493,196 @@ window.sendWebsiteFromEmailTab = async function sendWebsiteFromEmailTab(mode = '
   }
 };
 
+window.saveDirectShareField = function saveDirectShareField(leadId, field, value) {
+  if (!leadId) return;
+  const valStr = String(value == null ? '' : value);
+  if (field === 'link') {
+    window.customDirectShareLinks = window.customDirectShareLinks || {};
+    window.customDirectShareLinks[leadId] = valStr;
+    try { localStorage.setItem('vims_custom_share_links', JSON.stringify(window.customDirectShareLinks)); } catch (e) {}
+  } else if (field === 'email1') {
+    window.customBox1EmailValues = window.customBox1EmailValues || {};
+    window.customBox1EmailValues[leadId] = valStr;
+    try { localStorage.setItem('vims_custom_share_e1', JSON.stringify(window.customBox1EmailValues)); } catch (e) {}
+    if (typeof window.handleBox1EmailInput === 'function') window.handleBox1EmailInput(leadId, valStr);
+  } else if (field === 'email2') {
+    window.customBox2EmailValues = window.customBox2EmailValues || {};
+    window.customBox2EmailValues[leadId] = valStr;
+    try { localStorage.setItem('vims_custom_share_e2', JSON.stringify(window.customBox2EmailValues)); } catch (e) {}
+  }
+};
+
+window.clearDirectShareField = function clearDirectShareField(leadId, field, inputId) {
+  window.saveDirectShareField(leadId, field, '');
+  const el = document.getElementById(inputId);
+  if (el) {
+    el.value = '';
+    el.focus();
+  }
+};
+
+window.resetDirectShareDefaults = function resetDirectShareDefaults(leadId, defaultLink, defaultEmail) {
+  if (!leadId) return;
+  window.saveDirectShareField(leadId, 'link', defaultLink);
+  window.saveDirectShareField(leadId, 'email1', defaultEmail);
+  window.saveDirectShareField(leadId, 'email2', '');
+  const lEl = document.getElementById('direct-share-link-input');
+  const e1El = document.getElementById('direct-share-email-1');
+  const e2El = document.getElementById('direct-share-email-2');
+  if (lEl) lEl.value = defaultLink;
+  if (e1El) e1El.value = defaultEmail;
+  if (e2El) e2El.value = '';
+};
+
+function renderDirectShareBar(lead, publicLiveShareUrl = '') {
+  const host = document.getElementById('website-direct-share-bar-host');
+  if (!host) return;
+  if (!lead || !lead.websiteDeveloped || activeInspectorTab !== 'website') {
+    if (host.dataset.leadId || host.innerHTML) {
+      host.dataset.leadId = '';
+      host.innerHTML = '';
+    }
+    return;
+  }
+
+  // Never destroy/recreate the share bar DOM while user stays on the same business!
+  // This guarantees 6s/12s background polls NEVER clear pasted links or email inputs.
+  if (host.dataset.leadId === String(lead.id) && document.getElementById('direct-share-link-input')) {
+    return;
+  }
+
+  try {
+    if (!window.customDirectShareLinks) window.customDirectShareLinks = JSON.parse(localStorage.getItem('vims_custom_share_links') || '{}');
+    if (!window.customBox1EmailValues) window.customBox1EmailValues = JSON.parse(localStorage.getItem('vims_custom_share_e1') || '{}');
+    if (!window.customBox2EmailValues) window.customBox2EmailValues = JSON.parse(localStorage.getItem('vims_custom_share_e2') || '{}');
+  } catch (e) {}
+
+  const slug = lead.slug || lead.shortSubdomain || lead.id;
+  const fallbackUrl = publicLiveShareUrl || `https://web.vimsenterprise.com/hosted/${slug}`;
+  const fallbackOwnerEmail = (lead.ownerEmail || lead.email || '').trim();
+  const savedLink = (window.customDirectShareLinks && window.customDirectShareLinks[lead.id] !== undefined)
+    ? window.customDirectShareLinks[lead.id]
+    : fallbackUrl;
+  const savedEmail1 = (window.customBox1EmailValues && window.customBox1EmailValues[lead.id] !== undefined)
+    ? window.customBox1EmailValues[lead.id]
+    : (clearedBox1LeadIds.has(lead.id) ? '' : fallbackOwnerEmail);
+  const savedEmail2 = (window.customBox2EmailValues && window.customBox2EmailValues[lead.id] !== undefined)
+    ? window.customBox2EmailValues[lead.id]
+    : '';
+
+  const safeId = escapeHtml(lead.id);
+  const jsId = escapeHtml(String(lead.id).replace(/'/g, "\\'"));
+  const jsDefUrl = escapeHtml(String(fallbackUrl).replace(/'/g, "\\'"));
+  const jsDefEm = escapeHtml(String(fallbackOwnerEmail).replace(/'/g, "\\'"));
+
+  host.dataset.leadId = String(lead.id);
+  host.innerHTML = `
+    <div id="website-direct-share-bar" style="margin-top:10px;padding:11px 13px;border-radius:12px;border:1px solid var(--green-border);background:var(--card);">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <span style="font-size:0.71rem;font-weight:800;letter-spacing:0.04em;color:var(--green);display:inline-flex;align-items:center;gap:6px;">
+          <span>✉️ SEND ANY WEBSITE LINK TO EMAIL (1 OR 2 EMAIL IDs)</span>
+        </span>
+        <span style="font-size:0.69rem;color:var(--ink-muted);display:inline-flex;align-items:center;gap:8px;">
+          <span>Paste any link &amp; enter any 1 or 2 email IDs → Send</span>
+          <button type="button" class="btn-ghost sm" style="height:22px;padding:0 7px;font-size:0.65rem;" onclick="resetDirectShareDefaults('${jsId}','${jsDefUrl}','${jsDefEm}')" title="Reset link and email back to this business defaults">↺ Reset</button>
+        </span>
+      </div>
+      <div style="display:grid;grid-template-columns:minmax(200px,1.35fr) minmax(150px,1fr) minmax(150px,1fr) auto;gap:8px;align-items:center;">
+        <div style="display:flex;align-items:center;gap:4px;min-width:0;">
+          <input
+            type="text"
+            inputmode="url"
+            autocomplete="off"
+            spellcheck="false"
+            id="direct-share-link-input"
+            class="field-input"
+            value="${escapeHtml(savedLink)}"
+            placeholder="Paste any website link here..."
+            oninput="saveDirectShareField('${jsId}','link',this.value)"
+            onchange="saveDirectShareField('${jsId}','link',this.value)"
+            onpaste="setTimeout(()=>{var el=document.getElementById('direct-share-link-input');if(el)saveDirectShareField('${jsId}','link',el.value);},0)"
+            title="Paste or edit any website link to send"
+            style="margin:0;flex:1;min-width:0;height:36px;padding:0 10px;font-size:0.75rem;color:var(--green);font-weight:700;"
+          />
+          <button
+            type="button"
+            class="btn-ghost sm"
+            style="height:36px;padding:0 7px;font-size:0.69rem;flex-shrink:0;"
+            onclick="clearDirectShareField('${jsId}','link','direct-share-link-input')"
+            title="Clear link so you can paste any new URL"
+          >✕</button>
+          <button
+            type="button"
+            class="btn-ghost sm"
+            style="width:30px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;border:none;background:transparent;color:var(--ink-muted);"
+            onclick="copyTextHelper(document.getElementById('direct-share-link-input').value);this.innerHTML='<svg width=&quot;15&quot; height=&quot;15&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;#10b981&quot; stroke-width=&quot;2.4&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;><polyline points=&quot;20 6 9 17 4 12&quot;/></svg>';setTimeout(()=>{this.innerHTML='<svg width=&quot;15&quot; height=&quot;15&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;><rect x=&quot;9&quot; y=&quot;9&quot; width=&quot;13&quot; height=&quot;13&quot; rx=&quot;2&quot; ry=&quot;2&quot;/><path d=&quot;M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1&quot;/></svg>';},1400);"
+            title="Copy link"
+            aria-label="Copy link"
+          ><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+        </div>
+        <div style="display:flex;align-items:center;gap:4px;">
+          <input
+            type="email"
+            autocomplete="off"
+            id="direct-share-email-1"
+            class="field-input"
+            placeholder="Enter email ID 1..."
+            value="${escapeHtml(savedEmail1)}"
+            oninput="saveDirectShareField('${jsId}','email1',this.value)"
+            onchange="saveDirectShareField('${jsId}','email1',this.value)"
+            onpaste="setTimeout(()=>{var el=document.getElementById('direct-share-email-1');if(el)saveDirectShareField('${jsId}','email1',el.value);},0)"
+            onkeydown="if(event.key==='Enter'){event.preventDefault();sendDirectWebsiteLinkToEmails();}"
+            style="margin:0;flex:1;height:36px;padding:0 10px;font-size:0.78rem;"
+          />
+          <button type="button" class="btn-ghost sm" title="Clear Email 1" style="height:36px;padding:0 8px;font-size:0.7rem;" onclick="clearDirectShareField('${jsId}','email1','direct-share-email-1')">✕</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:4px;">
+          <input
+            type="email"
+            autocomplete="off"
+            id="direct-share-email-2"
+            class="field-input"
+            placeholder="Email ID 2 (optional)"
+            value="${escapeHtml(savedEmail2)}"
+            oninput="saveDirectShareField('${jsId}','email2',this.value)"
+            onchange="saveDirectShareField('${jsId}','email2',this.value)"
+            onpaste="setTimeout(()=>{var el=document.getElementById('direct-share-email-2');if(el)saveDirectShareField('${jsId}','email2',el.value);},0)"
+            onkeydown="if(event.key==='Enter'){event.preventDefault();sendDirectWebsiteLinkToEmails();}"
+            style="margin:0;flex:1;height:36px;padding:0 10px;font-size:0.78rem;"
+          />
+          <button type="button" class="btn-ghost sm" title="Clear Email 2" style="height:36px;padding:0 8px;font-size:0.7rem;" onclick="clearDirectShareField('${jsId}','email2','direct-share-email-2')">✕</button>
+        </div>
+        <button
+          type="button"
+          id="btn-direct-share-send"
+          class="btn-green"
+          style="height:36px;padding:0 16px;white-space:nowrap;flex-shrink:0;font-weight:800;"
+          onclick="sendDirectWebsiteLinkToEmails()"
+        >
+          ✉ Send
+        </button>
+      </div>
+    </div>
+  `;
+}
+
 window.sendDirectWebsiteLinkToEmails = async function sendDirectWebsiteLinkToEmails() {
   const lead = getActiveLead();
   if (!lead) return;
-  const linkVal = (document.getElementById('direct-share-link-input')?.value || '').trim();
+  const rawLinkVal = (document.getElementById('direct-share-link-input')?.value || '').trim();
+  const normalizedInputLink = rawLinkVal
+    ? (/^https?:\/\//i.test(rawLinkVal) ? rawLinkVal : `https://${rawLinkVal}`)
+    : '';
   const em1 = (document.getElementById('direct-share-email-1')?.value || '').trim();
   const em2 = (document.getElementById('direct-share-email-2')?.value || '').trim();
   const recipients = Array.from(new Set([em1, em2].filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))));
+
+  if (!normalizedInputLink) {
+    showToast('Please paste or enter a website link before clicking Send.');
+    const lEl = document.getElementById('direct-share-link-input');
+    if (lEl) lEl.focus();
+    return;
+  }
 
   if (!recipients.length) {
     showToast('Please enter at least 1 valid Email ID before clicking Send.');
@@ -1507,6 +1690,11 @@ window.sendDirectWebsiteLinkToEmails = async function sendDirectWebsiteLinkToEma
     if (e1) e1.focus();
     return;
   }
+
+  // Persist user values before async send
+  window.saveDirectShareField(lead.id, 'link', rawLinkVal);
+  window.saveDirectShareField(lead.id, 'email1', em1);
+  window.saveDirectShareField(lead.id, 'email2', em2);
 
   const btn = document.getElementById('btn-direct-share-send');
   const origTxt = btn ? btn.innerHTML : '✉ Send';
@@ -1516,17 +1704,25 @@ window.sendDirectWebsiteLinkToEmails = async function sendDirectWebsiteLinkToEma
   }
   showTopLoader(true);
   try {
-    const cleanLink = linkVal || `https://web.vimsenterprise.com/hosted/${lead.slug || lead.shortSubdomain || lead.id}`;
-    const subject = (lead.emailPitch && lead.emailPitch.subject) || `New 2026 Website Built for ${lead.businessName} — Live Preview Inside`;
-    let bodyText = (lead.emailPitch && lead.emailPitch.body)
-      ? String(lead.emailPitch.body)
-      : `Hello ${lead.businessName} Team,\n\nWe have designed and hosted a brand-new 2026 website preview for ${lead.businessName}.\n\n🔗 Live Website Preview:\n${cleanLink}\n\nPlease open the link above to view your new website and reply to let us know your feedback!\n\nWarm regards,\nVIMS Enterprise WebStudio`;
-    // Always guarantee the exact copied/displayed live link is inside the email body!
-    bodyText = bodyText
-      .replace(/https?:\/\/[0-9a-z-]+\.instabox\.tech\/hosted\/[a-z0-9_-]+/gi, cleanLink)
-      .replace(/https?:\/\/web\.vimsenterprise\.com\/hosted\/[a-z0-9_-]+/gi, cleanLink);
-    if (!bodyText.includes(cleanLink)) {
-      bodyText = `🔗 Live Website Preview: ${cleanLink}\n\n` + bodyText;
+    const leadSlug = String(lead.slug || lead.shortSubdomain || lead.id || '').toLowerCase();
+    const defaultUrl = `https://web.vimsenterprise.com/hosted/${lead.slug || lead.shortSubdomain || lead.id}`;
+    const cleanLink = normalizedInputLink;
+    const isSameLeadLink = cleanLink.toLowerCase() === defaultUrl.toLowerCase() || (leadSlug && cleanLink.toLowerCase().includes(leadSlug));
+
+    let subject = `Website Live Preview — Shared via VIMS Enterprise WebStudio`;
+    let bodyText = `Hello,\n\nPlease open the website link below to view the live preview:\n\n🔗 Website Link:\n${cleanLink}\n\nLet us know your feedback!\n\nWarm regards,\nVIMS Enterprise WebStudio`;
+
+    if (isSameLeadLink) {
+      subject = (lead.emailPitch && lead.emailPitch.subject) || `New 2026 Website Built for ${lead.businessName} — Live Preview Inside`;
+      bodyText = (lead.emailPitch && lead.emailPitch.body)
+        ? String(lead.emailPitch.body)
+        : `Hello ${lead.businessName} Team,\n\nWe have designed and hosted a brand-new 2026 website preview for ${lead.businessName}.\n\n🔗 Live Website Preview:\n${cleanLink}\n\nPlease open the link above to view your new website and reply to let us know your feedback!\n\nWarm regards,\nVIMS Enterprise WebStudio`;
+      bodyText = bodyText
+        .replace(/https?:\/\/[0-9a-z-]+\.instabox\.tech\/hosted\/[a-z0-9_-]+/gi, cleanLink)
+        .replace(/https?:\/\/web\.vimsenterprise\.com\/hosted\/[a-z0-9_-]+/gi, cleanLink);
+      if (!bodyText.includes(cleanLink)) {
+        bodyText = `🔗 Live Website Preview: ${cleanLink}\n\n` + bodyText;
+      }
     }
 
     const sentOk = [];
@@ -1539,7 +1735,7 @@ window.sendDirectWebsiteLinkToEmails = async function sendDirectWebsiteLinkToEma
           id: lead.id,
           shortSubdomain: lead.shortSubdomain || lead.slug,
           recipientEmail: targetEmail,
-          customShareLink: /^https?:\/\//i.test(linkVal) ? linkVal : '',
+          customShareLink: cleanLink,
           customEmailSubject: subject,
           customEmailBody: bodyText,
           isAutoMode: false
@@ -1551,7 +1747,7 @@ window.sendDirectWebsiteLinkToEmails = async function sendDirectWebsiteLinkToEma
     }
 
     if (sentOk.length) {
-      showToast(`✉️ Sent website link to ${sentOk.join(' & ')}!`);
+      showToast(`✉️ Sent link via BillionMail to ${sentOk.join(' & ')}!`);
       await fetchState();
     } else {
       showToast(`⚠️ Could not send: ${failedList.join(', ')}`);
@@ -2833,9 +3029,11 @@ function renderPipelineAndInspector() {
 function renderInspectorContent() {
   const panel = document.getElementById('inspector-panel');
   if (!panel) return;
+  if (activeInspectorTab !== 'website') renderDirectShareBar(null);
 
   // Email Outcome tab works even if no website is selected
   if (activeInspectorTab === 'outcome') {
+    renderDirectShareBar(null);
     lastRenderedIframeKey = '';
     const allTracked = (appState && appState.allLeads) || [];
     const trackedRows = allTracked.filter(l => l.websiteDeveloped || l.emailStatus !== 'not_sent');
@@ -2965,6 +3163,7 @@ function renderInspectorContent() {
 
   const lead = getActiveLead();
   if (!lead) {
+    renderDirectShareBar(null);
     lastRenderedIframeKey = '';
     panel.innerHTML = `
       <div class="inspector-empty">
@@ -2977,6 +3176,7 @@ function renderInspectorContent() {
 
   // If business is Audited Done (Step 1 complete) and waiting for Step 2 ("OK — Generate Website")
   if (lead.auditedDone && !lead.websiteDeveloped && activeInspectorTab === 'website') {
+    renderDirectShareBar(null);
     lastRenderedIframeKey = '';
     const audit = lead.liveAuditData || {};
     const flaws = audit.detectedFlaws || [lead.websiteAgeAndFlaws];
@@ -3193,75 +3393,9 @@ function renderInspectorContent() {
         </div>
       </div>
 
-      <!-- DIRECT SHARE LINK & MULTI-EMAIL SEND BAR (Below Modify Website — Freely Editable Link + Emails!) -->
-      <div id="website-direct-share-bar" style="margin-top:10px;padding:11px 13px;border-radius:12px;border:1px solid var(--green-border);background:var(--card);">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-          <span style="font-size:0.71rem;font-weight:800;letter-spacing:0.04em;color:var(--green);display:inline-flex;align-items:center;gap:6px;">
-            <span>✉️ SEND ANY WEBSITE LINK TO EMAIL (1 OR 2 EMAIL IDs)</span>
-          </span>
-          <span style="font-size:0.69rem;color:var(--ink-muted);">Paste any link &amp; enter any 1 or 2 email IDs → Send</span>
-        </div>
-        <div style="display:grid;grid-template-columns:minmax(200px,1.35fr) minmax(150px,1fr) minmax(150px,1fr) auto;gap:8px;align-items:center;">
-          <div style="display:flex;align-items:center;gap:4px;min-width:0;">
-            <input
-              type="url"
-              id="direct-share-link-input"
-              class="field-input"
-              value="${escapeHtml((window.customDirectShareLinks && window.customDirectShareLinks[lead.id] !== undefined) ? window.customDirectShareLinks[lead.id] : publicLiveShareUrl)}"
-              placeholder="Paste any website link here..."
-              oninput="window.customDirectShareLinks=window.customDirectShareLinks||{};window.customDirectShareLinks['${escapeHtml(lead.id)}']=this.value;"
-              title="Paste or edit any website link to send"
-              style="margin:0;flex:1;min-width:0;height:36px;padding:0 10px;font-size:0.75rem;color:var(--green);font-weight:700;"
-            />
-            <button
-              type="button"
-              class="btn-ghost sm"
-              style="height:36px;padding:0 7px;font-size:0.69rem;flex-shrink:0;"
-              onclick="window.customDirectShareLinks=window.customDirectShareLinks||{};window.customDirectShareLinks['${escapeHtml(lead.id)}']='';const el=document.getElementById('direct-share-link-input');if(el){el.value='';el.focus();}"
-              title="Clear link so you can paste any new URL"
-            >✕</button>
-            <button
-              type="button"
-              class="btn-ghost sm"
-              style="width:30px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;border:none;background:transparent;color:var(--ink-muted);"
-              onclick="copyTextHelper(document.getElementById('direct-share-link-input').value);this.innerHTML='<svg width=&quot;15&quot; height=&quot;15&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;#10b981&quot; stroke-width=&quot;2.4&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;><polyline points=&quot;20 6 9 17 4 12&quot;/></svg>';setTimeout(()=>{this.innerHTML='<svg width=&quot;15&quot; height=&quot;15&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;2&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;><rect x=&quot;9&quot; y=&quot;9&quot; width=&quot;13&quot; height=&quot;13&quot; rx=&quot;2&quot; ry=&quot;2&quot;/><path d=&quot;M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1&quot;/></svg>';},1400);"
-              title="Copy link"
-              aria-label="Copy link"
-            ><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
-          </div>
-          <div style="display:flex;align-items:center;gap:4px;">
-            <input
-              type="email"
-              id="direct-share-email-1"
-              class="field-input"
-              placeholder="Enter email ID 1..."
-              value="${escapeHtml((window.customBox1EmailValues && window.customBox1EmailValues[lead.id] !== undefined) ? window.customBox1EmailValues[lead.id] : (clearedBox1LeadIds.has(lead.id) ? '' : (lead.ownerEmail || lead.email || '')))}"
-              oninput="window.customBox1EmailValues=window.customBox1EmailValues||{};window.customBox1EmailValues['${escapeHtml(lead.id)}']=this.value;handleBox1EmailInput('${escapeHtml(lead.id)}', this.value)"
-              onkeydown="if(event.key==='Enter'){event.preventDefault();sendDirectWebsiteLinkToEmails();}"
-              style="margin:0;flex:1;height:36px;padding:0 10px;font-size:0.78rem;"
-            />
-            <button type="button" class="btn-ghost sm" title="Clear Email 1" style="height:36px;padding:0 8px;font-size:0.7rem;" onclick="window.customBox1EmailValues=window.customBox1EmailValues||{};window.customBox1EmailValues['${escapeHtml(lead.id)}']='';clearBox1Email('${escapeHtml(lead.id)}','direct-share-email-1')">✕</button>
-          </div>
-          <input
-            type="email"
-            id="direct-share-email-2"
-            class="field-input"
-            placeholder="Email ID 2 (optional)"
-            onkeydown="if(event.key==='Enter'){event.preventDefault();sendDirectWebsiteLinkToEmails();}"
-            style="margin:0;height:36px;padding:0 10px;font-size:0.78rem;"
-          />
-          <button
-            type="button"
-            id="btn-direct-share-send"
-            class="btn-green"
-            style="height:36px;padding:0 16px;white-space:nowrap;flex-shrink:0;font-weight:800;"
-            onclick="sendDirectWebsiteLinkToEmails()"
-          >
-            ✉ Send
-          </button>
-        </div>
       </div>
     `;
+    renderDirectShareBar(lead, publicLiveShareUrl);
     return;
   }
 
