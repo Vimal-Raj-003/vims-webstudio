@@ -2435,12 +2435,14 @@ window.openSentEmailsProofModal = async function openSentEmailsProofModal() {
   const renderModal = (proofData = null, isLoading = false) => {
     const imapMsgs = (proofData && Array.isArray(proofData.imapSentMessages)) ? proofData.imapSentMessages : [];
     const logs = (proofData && Array.isArray(proofData.trackingLogs)) ? proofData.trackingLogs : [];
+    const dns = proofData && proofData.dnsHealth;
+    const gmailBlockedByDns = dns && !dns.gmailDeliveryReady;
 
     modal.innerHTML = `
       <div class="studio-modal-card" style="max-width:940px;width:96%;max-height:88vh;overflow-y:auto;">
         <div class="studio-modal-head">
           <div>
-            <div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;color:#6d28d9;text-transform:uppercase;">BillionMail Dispatch Log &amp; Server Confirmation</div>
+            <div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;color:#6d28d9;text-transform:uppercase;">BillionMail Dispatch Log &amp; Delivery Audit</div>
             <h3 style="margin:2px 0 0;">📧 Total Emails Sent: ${dispatches.length} Dispatch${dispatches.length === 1 ? '' : 'es'}</h3>
           </div>
           <button type="button" class="btn-ghost sm" onclick="document.getElementById('sent-emails-proof-modal').classList.add('hidden')">✕ Close</button>
@@ -2451,17 +2453,28 @@ window.openSentEmailsProofModal = async function openSentEmailsProofModal() {
             <div><strong>Mail Server:</strong> <code>${escapeHtml((proofData && proofData.mailServer) || 'billionmail.vimsenterprise.com')}</code> • <strong>Sender:</strong> <code>${escapeHtml((proofData && proofData.sender) || 'vimal@vimsenterprise.com')}</code></div>
             <div style="color:var(--ink-sec);font-size:0.74rem;margin-top:2px;">
               ${isLoading
-                ? '⏳ Checking BillionMail IMAPS "Sent" folder live...'
+                ? '⏳ Checking BillionMail IMAPS "Sent" folder &amp; vimsenterprise.com DNS (SPF/DKIM) live...'
                 : proofData && proofData.imapConnected
-                  ? `✓ BillionMail IMAPS Live Connected — <strong>${proofData.imapSentFolderCount} message(s)</strong> currently in BillionMail <code>Sent</code> folder${proofData.imapSentFolderCount === 0 ? ' (older pre-10:05 AM sends went via BillionMail HTTPS API before Sent-folder IMAP sync was turned on; every new email auto-saves into BillionMail Sent ✓)' : ''}`
+                  ? `BillionMail IMAPS Connected — <strong>${proofData.imapSentFolderCount} message(s)</strong> currently saved inside BillionMail <code>Sent</code> folder${proofData.imapSentFolderCount === 0 ? ' (older sends before today’s Sent-sync only hit BillionMail API)' : ''}`
                   : `⚠️ BillionMail IMAPS status: ${escapeHtml((proofData && proofData.imapError) || 'Checked dispatch DB logs')}`}
             </div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn-ghost sm" onclick="openSentEmailsProofModal()">🔄 Re-Check BillionMail</button>
+            <button type="button" class="btn-ghost sm" onclick="openSentEmailsProofModal()">🔄 Re-Check Live</button>
             <a href="https://billionmail.vimsenterprise.com/" target="_blank" rel="noopener" class="btn-ghost sm" style="text-decoration:none;">📥 Open BillionMail ↗</a>
           </div>
         </div>
+
+        ${gmailBlockedByDns ? `
+          <div style="margin:0 0 12px;padding:12px 14px;border-radius:12px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.32);font-size:0.77rem;line-height:1.55;color:var(--ink);">
+            <div style="font-weight:800;color:#dc2626;margin-bottom:4px;">⚠️ WHY GMAIL DID NOT RECEIVE THESE EMAILS YET (Honest Live DNS Check):</div>
+            <div>WebStudio sent the API call to BillionMail (<code>HTTP 200 Queued</code>), <strong>NOT</strong> Gmail Inbox confirmation — because <code>${escapeHtml(dns.domain)}</code> DNS currently fails Gmail authentication:</div>
+            <ul style="margin:6px 0 6px 18px;padding:0;">
+              ${(dns.issues || []).map(iss => `<li>${escapeHtml(iss)}</li>`).join('')}
+            </ul>
+            <div style="font-size:0.73rem;color:var(--ink-sec);"><strong>Fix in Domain DNS:</strong> Keep <strong>only 1 merged SPF TXT</strong> (<code>v=spf1 +a +mx +ip4:194.164.148.104 include:zohomail.in include:email-smtp.ap-southeast-2.amazonaws.com ~all</code>) and add BillionMail’s <code>default._domainkey</code> DKIM TXT record from BillionMail Dashboard.</div>
+          </div>
+        ` : ''}
 
         <div style="overflow-x:auto;border:1px solid var(--border);border-radius:12px;">
           <table class="studio-table" style="margin:0;">
@@ -2471,8 +2484,8 @@ window.openSentEmailsProofModal = async function openSentEmailsProofModal() {
                 <th>Business &amp; Website Link</th>
                 <th>Sent To Email ID</th>
                 <th>Sent Time (IST)</th>
-                <th>BillionMail Server Proof</th>
-                <th>Status</th>
+                <th>Honest Server Status</th>
+                <th>Recipient Status</th>
               </tr>
             </thead>
             <tbody>
@@ -2482,10 +2495,12 @@ window.openSentEmailsProofModal = async function openSentEmailsProofModal() {
                     const matchedImap = imapMsgs.find(m => String(m.to || '').toLowerCase().includes(String(d.to || '').toLowerCase()));
                     const matchedLog = logs.find(lg => String(lg.to || '').toLowerCase() === String(d.to || '').toLowerCase() && lg.leadId === d.leadId);
                     const proofTxt = matchedImap
-                      ? `✓ Found in BillionMail Sent (${escapeHtml(matchedImap.messageId || 'IMAP')})`
+                      ? `<span style="color:#059669;">✓ In BillionMail Sent (${escapeHtml(matchedImap.messageId || 'IMAP')})</span>`
                       : (d.smtpOk
-                          ? `✓ Dispatched via ${escapeHtml(d.mailServer)} (${escapeHtml(d.sender)})${matchedLog && matchedLog.billionMailSentSynced ? ' + Sent Synced' : ''}`
-                          : '⚠️ SMTP error');
+                          ? (gmailBlockedByDns
+                              ? `<span style="color:#d97706;">⚠️ API Queued on ${escapeHtml(d.mailServer)} (Gmail blocked by DNS SPF/DKIM)</span>`
+                              : `<span style="color:#059669;">✓ API Accepted by ${escapeHtml(d.mailServer)}${matchedLog && matchedLog.billionMailSentSynced ? ' + Sent Synced' : ''}</span>`)
+                          : `<span style="color:#dc2626;">⚠️ API / SMTP error</span>`);
                     return `
                       <tr>
                         <td style="font-weight:700;color:var(--ink-muted);">${idx + 1}</td>
@@ -2497,7 +2512,7 @@ window.openSentEmailsProofModal = async function openSentEmailsProofModal() {
                         </td>
                         <td><span style="font-weight:700;color:var(--ink);">${escapeHtml(d.to)}</span></td>
                         <td style="white-space:nowrap;font-size:0.76rem;">${escapeHtml(d.sentAt || '—')}</td>
-                        <td style="font-size:0.72rem;color:#059669;font-weight:600;">${proofTxt}</td>
+                        <td style="font-size:0.72rem;font-weight:600;">${proofTxt}</td>
                         <td>${d.emailStatus === 'viewed' ? `<span style="color:#10b981;font-weight:700;font-size:0.74rem;">👁️ Viewed ${d.emailViewedAt ? '(' + escapeHtml(d.emailViewedAt) + ')' : ''}</span>` : `<span style="color:#f59e0b;font-weight:700;font-size:0.74rem;">⏳ Not Viewed</span>`}</td>
                       </tr>
                     `;

@@ -382,6 +382,50 @@ function sendViaBillionMailHttpsApi({ to, subject, bodyText, leadId }) {
   });
 }
 
+const dnsPromises = require('dns').promises;
+
+async function checkSenderMailDnsHealth() {
+  const domain = (PRIMARY_COMPANY_EMAIL.split('@')[1] || 'vimsenterprise.com').trim();
+  const out = {
+    domain,
+    spfCount: 0,
+    spfRecords: [],
+    spfPermError: false,
+    dkimFound: false,
+    dkimSelectors: [],
+    mxHosts: [],
+    gmailDeliveryReady: false,
+    issues: []
+  };
+  try {
+    const txts = await dnsPromises.resolveTxt(domain).catch(() => []);
+    const flat = txts.map((arr) => arr.join(''));
+    const spfs = flat.filter((t) => /^v=spf1\b/i.test(t));
+    out.spfRecords = spfs;
+    out.spfCount = spfs.length;
+    if (spfs.length > 1) {
+      out.spfPermError = true;
+      out.issues.push(`Found ${spfs.length} SPF (v=spf1) TXT records on ${domain} — Gmail rejects this as SPF PermError until merged into 1 record.`);
+    } else if (spfs.length === 0) {
+      out.issues.push(`No SPF (v=spf1) TXT record found on ${domain}.`);
+    }
+    const dk = [];
+    for (const sel of ['default', 'billionmail', 'mail', 'dkim', 's1']) {
+      const r = await dnsPromises.resolveTxt(`${sel}._domainkey.${domain}`).catch(() => null);
+      if (r && r.length) dk.push(sel);
+    }
+    out.dkimSelectors = dk;
+    out.dkimFound = dk.length > 0;
+    if (!out.dkimFound) {
+      out.issues.push(`No BillionMail DKIM TXT record found (checked default._domainkey.${domain}, billionmail._domainkey.${domain}) — required by Gmail to deliver to Inbox.`);
+    }
+    const mx = await dnsPromises.resolveMx(domain).catch(() => []);
+    out.mxHosts = mx.map((m) => m.exchange);
+    out.gmailDeliveryReady = out.spfCount === 1 && !out.spfPermError && out.dkimFound;
+  } catch (e) {}
+  return out;
+}
+
 function fetchBillionMailSentProof() {
   return new Promise((resolve) => {
     const pass = (process.env.BILLIONMAIL_PASS || BILLIONMAIL_PASS || '').trim();
@@ -2592,6 +2636,11 @@ const server = http.createServer(async (req, res) => {
       lead.emailViewedAt = null;
       lead.emailRepliedAt = null;
       lead.clientReplyText = null;
+      lead.emailSendHistory = [];
+      lead.sentRecipients = [];
+      lead.lastSentEmail = null;
+      lead.realSmtpDelivered = false;
+      lead.billionMailSentSynced = false;
       lead.auditedDone = false;
       lead.liveAuditData = null;
       lead.aiGeneratedHtml = null;
@@ -2638,7 +2687,10 @@ const server = http.createServer(async (req, res) => {
   // Option 1: POST /api/engine/deploy-dns — Real Vercel DNS API subdomain A-record creation
   // GET /api/billionmail/verify-sent — Live IMAPS Proof from BillionMail "Sent" Folder + DB Dispatch Logs
   if (req.method === 'GET' && pathname === '/api/billionmail/verify-sent') {
-    const imapProof = await fetchBillionMailSentProof();
+    const [imapProof, dnsHealth] = await Promise.all([
+      fetchBillionMailSentProof(),
+      checkSenderMailDnsHealth()
+    ]);
     let trackingLogs = [];
     try {
       const rows = engineDb.db
@@ -2670,6 +2722,7 @@ const server = http.createServer(async (req, res) => {
       imapSentFolderCount: Number(imapProof.sentCount) || 0,
       imapSentMessages: imapProof.messages || [],
       imapError: imapProof.error || null,
+      dnsHealth,
       trackingLogs
     });
   }
