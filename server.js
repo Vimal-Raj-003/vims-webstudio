@@ -3745,6 +3745,10 @@ const server = http.createServer(async (req, res) => {
     lead.gitStatus = 'pushed_and_deployed';
     lead.deployedLiveUrl = `${INSTABOX_PUBLIC_URL}/hosted/${lead.shortSubdomain || lead.slug}`;
     const publicShareUrl = `https://web.vimsenterprise.com/hosted/${lead.slug || lead.shortSubdomain || lead.id}`;
+    const customShareLink = (typeof body.customShareLink === 'string' && /^https?:\/\//i.test(body.customShareLink.trim()))
+      ? body.customShareLink.trim()
+      : '';
+    const effectiveLiveUrl = customShareLink || publicShareUrl;
     await writeWebsiteAndStageGitRepo(lead);
 
     const dnsRes = await createVercelSubdomainRecord({
@@ -3766,11 +3770,15 @@ const server = http.createServer(async (req, res) => {
         ? body.customEmailBody.trim()
         : (lead.emailPitch ? lead.emailPitch.body : '');
 
-    // Always ensure links inside the email body point to clean branded https://web.vimsenterprise.com/hosted/...!
-    rawBodyTxt = rawBodyTxt
-      .replace(/https?:\/\/[a-z0-9-]+\.vimsenterprise\.com(?![a-z\/])/gi, (m) => (/billionmail|www|web/i.test(m) ? m : publicShareUrl))
-      .replace(/https?:\/\/[0-9a-z-]+\.instabox\.tech\/hosted\/[a-z0-9_-]+/gi, publicShareUrl)
-      .replace(/http:\/\/localhost:\d+\/hosted\/[a-z0-9_-]+/gi, publicShareUrl);
+    // Keep user's custom pasted link verbatim if supplied; otherwise normalize to branded https://web.vimsenterprise.com/hosted/...!
+    if (!customShareLink) {
+      rawBodyTxt = rawBodyTxt
+        .replace(/https?:\/\/[a-z0-9-]+\.vimsenterprise\.com(?![a-z\/])/gi, (m) => (/billionmail|www|web/i.test(m) ? m : effectiveLiveUrl))
+        .replace(/https?:\/\/[0-9a-z-]+\.instabox\.tech\/hosted\/[a-z0-9_-]+/gi, effectiveLiveUrl)
+        .replace(/http:\/\/localhost:\d+\/hosted\/[a-z0-9_-]+/gi, effectiveLiveUrl);
+    } else if (!rawBodyTxt.includes(customShareLink)) {
+      rawBodyTxt = `🔗 Website Link:\n${customShareLink}\n\n` + rawBodyTxt;
+    }
 
     const finalBody = rawBodyTxt;
 
@@ -3794,7 +3802,7 @@ const server = http.createServer(async (req, res) => {
     lead.emailSendHistory.unshift({
       to: targetRecipientEmail,
       sentAt: nowStr,
-      liveUrl: publicShareUrl,
+      liveUrl: effectiveLiveUrl,
       smtpOk: !!smtpResult.ok,
       billionMailSentSynced: !!smtpResult.billionMailSentSynced,
       sender: PRIMARY_COMPANY_EMAIL,
