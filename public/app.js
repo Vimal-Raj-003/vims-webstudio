@@ -13,6 +13,17 @@ let clockInterval = null;
 let buildStartTime = 0;
 let recognition = null;
 let isRecordingVoice = false;
+const clearedBox1LeadIds = new Set();
+window.handleBox1EmailInput = function handleBox1EmailInput(leadId, val) {
+  if (!leadId) return;
+  if (String(val || '').trim() === '') clearedBox1LeadIds.add(leadId);
+  else clearedBox1LeadIds.delete(leadId);
+};
+window.clearBox1Email = function clearBox1Email(leadId, inputId) {
+  if (leadId) clearedBox1LeadIds.add(leadId);
+  const el = document.getElementById(inputId);
+  if (el) { el.value = ''; el.focus(); }
+};
 
 function setStudioTheme(theme) {
   const valid = theme === 'light' ? 'light' : 'matte';
@@ -2514,8 +2525,20 @@ function renderInspectorContent() {
     const allTracked = (appState && appState.allLeads) || [];
     const trackedRows = allTracked.filter(l => l.websiteDeveloped || l.emailStatus !== 'not_sent');
     const sentRows = trackedRows.filter(l => l.emailStatus !== 'not_sent');
+    const totalDispatches = trackedRows.reduce((sum, l) => {
+      if (Array.isArray(l.emailSendHistory) && l.emailSendHistory.length) return sum + l.emailSendHistory.length;
+      if (Array.isArray(l.sentRecipients) && l.sentRecipients.length) return sum + l.sentRecipients.length;
+      return sum + (l.emailStatus !== 'not_sent' ? 1 : 0);
+    }, 0);
     const viewedRows = sentRows.filter(l => l.emailStatus === 'viewed' || l.emailStatus === 'replied');
     const notViewedRows = sentRows.filter(l => l.emailStatus !== 'viewed' && l.emailStatus !== 'replied');
+
+    // Sort emailed businesses first (most recently sent at top), then built businesses
+    const orderedRows = [...trackedRows].sort((a, b) => {
+      const aSent = a.emailStatus !== 'not_sent' ? 1 : 0;
+      const bSent = b.emailStatus !== 'not_sent' ? 1 : 0;
+      return bSent - aSent;
+    });
 
     panel.innerHTML = `
       <div class="outcome-metrics" style="grid-template-columns:repeat(4,minmax(0,1fr));">
@@ -2525,7 +2548,7 @@ function renderInspectorContent() {
         </div>
         <div class="outcome-metric-box">
           <span class="mini-label">EMAILS SENT</span>
-          <strong>${sentRows.length}</strong>
+          <strong>${totalDispatches} <span style="font-size:0.7rem;color:var(--ink-muted);font-weight:600;">(${sentRows.length} sites)</span></strong>
         </div>
         <div class="outcome-metric-box">
           <span class="mini-label">👁️ VIEWED</span>
@@ -2540,46 +2563,59 @@ function renderInspectorContent() {
         <thead>
           <tr>
             <th>#</th>
-            <th>Business &amp; Website</th>
+            <th>Business &amp; Sent Website Link</th>
             <th>Skills</th>
-            <th>Email</th>
+            <th>Sent To Email ID(s) &amp; Time</th>
             <th>Status</th>
             <th>Actions</th>
           </tr>
         </thead>
         <tbody>
           ${
-            trackedRows.length === 0
+            orderedRows.length === 0
               ? `<tr><td colspan="6" style="text-align:center;color:var(--ink-muted);padding:28px;">No websites built or emailed yet.</td></tr>`
-              : trackedRows.map((l, idx) => {
+              : orderedRows.map((l, idx) => {
                   const skProf = l.skillOverrides || (appState && appState.activeSkillProfile) || {};
                   const feCount = (skProf.frontendCodes || []).length || 9;
                   const beCount = (skProf.backendCodes || []).length || 5;
                   const secCount = (skProf.securityCodes || []).length || 10;
-                  let statusBadge = `<span style="color:#a78bfa;font-weight:700;font-size:0.74rem;">📦 Ready (BillionMail Pending)</span>`;
+                  const livePublicUrl = `https://web.vimsenterprise.com/hosted/${l.slug || l.shortSubdomain || l.id}`;
+                  const hist = Array.isArray(l.emailSendHistory) && l.emailSendHistory.length
+                    ? l.emailSendHistory
+                    : (Array.isArray(l.sentRecipients) && l.sentRecipients.length
+                        ? l.sentRecipients.map(em => ({ to: em, sentAt: l.emailSentAt || 'Sent', smtpOk: l.realSmtpDelivered !== false, liveUrl: livePublicUrl }))
+                        : []);
+                  let statusBadge = `<span style="color:#a78bfa;font-weight:700;font-size:0.74rem;">📦 Built (Not Emailed Yet)</span>`;
                   if (l.emailStatus === 'replied') {
                     statusBadge = `<span style="color:#10b981;font-weight:700;font-size:0.74rem;">💬 Replied</span>`;
                   } else if (l.emailStatus === 'viewed') {
                     statusBadge = `<span style="color:#10b981;font-weight:700;font-size:0.74rem;">👁️ Viewed ${l.emailViewedAt ? '(' + escapeHtml(l.emailViewedAt) + ')' : ''}</span>`;
                   } else if (l.emailStatus !== 'not_sent') {
-                    statusBadge = `<span style="color:#f59e0b;font-weight:700;font-size:0.74rem;">⏳ Not Viewed (${escapeHtml(l.emailSentAt || 'Sent')})</span>`;
+                    statusBadge = `<span style="color:#f59e0b;font-weight:700;font-size:0.74rem;">⏳ Sent · ${escapeHtml(l.emailSentAt || 'Dispatched')}</span>`;
                   }
+                  const emailsCellHtml = hist.length
+                    ? hist.slice(0, 5).map(h => `
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:3px 7px;margin-bottom:3px;border-radius:6px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.22);font-size:0.73rem;">
+                          <span style="font-weight:700;color:var(--ink);word-break:break-all;">${h.smtpOk === false ? '⚠️' : '✓'} ${escapeHtml(h.to)}</span>
+                          <span style="font-size:0.66rem;color:var(--ink-muted);white-space:nowrap;">${escapeHtml(h.sentAt || '')}</span>
+                        </div>
+                      `).join('')
+                    : `<div style="color:var(--ink-muted);font-size:0.73rem;">Owner: ${escapeHtml(l.ownerEmail || l.email || '—')} <span style="opacity:0.7;">(Not sent yet)</span></div>`;
                   return `
                 <tr>
                   <td style="font-weight:700;color:var(--ink-muted);">${idx + 1}</td>
                   <td>
                     <strong>${escapeHtml(l.businessName)}</strong>
-                    <div style="color:var(--green);font-size:0.72rem;"><a href="${escapeHtml(l.localPreviewUrl || ('/hosted/' + l.slug))}" target="_blank" style="color:inherit;text-decoration:underline;">Open Website ↗</a></div>
+                    <div style="color:var(--green);font-size:0.71rem;margin-top:2px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                      <a href="${escapeHtml(livePublicUrl)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;word-break:break-all;">${escapeHtml(livePublicUrl)} ↗</a>
+                    </div>
                   </td>
                   <td>
                     <button type="button" class="btn-ghost sm" style="font-size:0.7rem;padding:3px 8px;" onclick="openLeadSkillsModal('${escapeHtml(l.id)}', event)">
                       🧩 ${feCount + beCount + secCount} Skills
                     </button>
                   </td>
-                  <td style="font-size:0.76rem;">
-                    <div>${escapeHtml(l.lastSentEmail || l.ownerEmail || l.email || '—')}</div>
-                    ${(Array.isArray(l.sentRecipients) && l.sentRecipients.length > 1) ? `<div style="font-size:0.68rem;color:var(--ink-muted);">+${l.sentRecipients.length - 1} more sent</div>` : ''}
-                  </td>
+                  <td style="min-width:210px;">${emailsCellHtml}</td>
                   <td>${statusBadge}</td>
                   <td>
                     <div style="display:flex;flex-wrap:wrap;gap:6px;">
@@ -2860,15 +2896,19 @@ function renderInspectorContent() {
               aria-label="Copy link"
             ><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
           </div>
-          <input
-            type="email"
-            id="direct-share-email-1"
-            class="field-input"
-            placeholder="Email ID 1 (e.g. client@gmail.com)"
-            value="${escapeHtml(lead.ownerEmail || lead.email || '')}"
-            onkeydown="if(event.key==='Enter'){event.preventDefault();sendDirectWebsiteLinkToEmails();}"
-            style="margin:0;height:36px;padding:0 10px;font-size:0.78rem;"
-          />
+          <div style="display:flex;align-items:center;gap:4px;">
+            <input
+              type="email"
+              id="direct-share-email-1"
+              class="field-input"
+              placeholder="Email ID 1 (optional)"
+              value="${clearedBox1LeadIds.has(lead.id) ? '' : escapeHtml(lead.ownerEmail || lead.email || '')}"
+              oninput="handleBox1EmailInput('${escapeHtml(lead.id)}', this.value)"
+              onkeydown="if(event.key==='Enter'){event.preventDefault();sendDirectWebsiteLinkToEmails();}"
+              style="margin:0;flex:1;height:36px;padding:0 10px;font-size:0.78rem;"
+            />
+            <button type="button" class="btn-ghost sm" title="Clear Box 1 so it stays empty" style="height:36px;padding:0 8px;font-size:0.7rem;" onclick="clearBox1Email('${escapeHtml(lead.id)}','direct-share-email-1')">✕</button>
+          </div>
           <input
             type="email"
             id="direct-share-email-2"
@@ -2903,14 +2943,17 @@ function renderInspectorContent() {
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
             <label class="mini-label" style="margin:0;">1. BUSINESS EMAIL ID (OPTIONAL)</label>
-            ${ownerEm ? `<button type="button" class="btn-ghost sm" style="font-size:0.68rem;padding:2px 7px;" onclick="document.getElementById('insp-email-to').value='${escapeHtml(ownerEm.replace(/'/g, "\\'"))}'">🏢 Fill Owner</button>` : ''}
+            <div style="display:flex;gap:4px;">
+              ${ownerEm ? `<button type="button" class="btn-ghost sm" style="font-size:0.68rem;padding:2px 7px;" onclick="clearedBox1LeadIds.delete('${escapeHtml(lead.id)}');document.getElementById('insp-email-to').value='${escapeHtml(ownerEm.replace(/'/g, "\\'"))}'">🏢 Fill Owner</button>` : ''}
+              <button type="button" class="btn-ghost sm" style="font-size:0.68rem;padding:2px 7px;" onclick="clearBox1Email('${escapeHtml(lead.id)}','insp-email-to')">✕ Clear</button>
+            </div>
           </div>
-          <input type="email" id="insp-email-to" class="field-input" style="margin:0;" placeholder="Business email (or leave empty to skip)" value="${escapeHtml(ownerEm)}" />
+          <input type="email" id="insp-email-to" class="field-input" style="margin:0;" placeholder="Business email (or leave empty to skip)" value="${clearedBox1LeadIds.has(lead.id) ? '' : escapeHtml(ownerEm)}" oninput="handleBox1EmailInput('${escapeHtml(lead.id)}', this.value)" />
         </div>
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
             <label class="mini-label" style="margin:0;color:var(--green);">2. PERSONAL / PRIVATE EMAIL ID</label>
-            <button type="button" class="btn-ghost sm" style="font-size:0.68rem;padding:2px 7px;" onclick="document.getElementById('insp-email-to').value='';document.getElementById('insp-email-to-2').focus();">Use Personal Only</button>
+            <button type="button" class="btn-ghost sm" style="font-size:0.68rem;padding:2px 7px;" onclick="clearBox1Email('${escapeHtml(lead.id)}','insp-email-to');document.getElementById('insp-email-to-2').focus();">Use Personal Only</button>
           </div>
           <input type="email" id="insp-email-to-2" class="field-input" style="margin:0;border-color:var(--green-border);" placeholder="Type personal / private email ID here..." value="" />
         </div>

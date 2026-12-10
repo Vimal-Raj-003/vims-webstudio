@@ -3412,9 +3412,17 @@ const server = http.createServer(async (req, res) => {
       lead.deployCodeCommand = body.deployCodeCommand.trim();
     }
 
-    const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const nowStr = new Date().toLocaleString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    });
     lead.gitStatus = 'pushed_and_deployed';
     lead.deployedLiveUrl = `${INSTABOX_PUBLIC_URL}/hosted/${lead.shortSubdomain || lead.slug}`;
+    const publicShareUrl = `https://web.vimsenterprise.com/hosted/${lead.slug || lead.shortSubdomain || lead.id}`;
     await writeWebsiteAndStageGitRepo(lead);
 
     const dnsRes = await createVercelSubdomainRecord({
@@ -3459,6 +3467,15 @@ const server = http.createServer(async (req, res) => {
     lead.emailSentAt = nowStr;
     lead.realSmtpDelivered = !!smtpResult.ok;
     lead.smtpSenderUsed = PRIMARY_COMPANY_EMAIL;
+    lead.emailSendHistory = Array.isArray(lead.emailSendHistory) ? lead.emailSendHistory : [];
+    lead.emailSendHistory.unshift({
+      to: targetRecipientEmail,
+      sentAt: nowStr,
+      liveUrl: publicShareUrl,
+      smtpOk: !!smtpResult.ok,
+      subject: finalSubject
+    });
+    if (lead.emailSendHistory.length > 20) lead.emailSendHistory = lead.emailSendHistory.slice(0, 20);
     if (smtpResult.ok) {
       engineDb.lockEmailedBusiness(lead, targetRecipientEmail, isAutoMode);
     }
