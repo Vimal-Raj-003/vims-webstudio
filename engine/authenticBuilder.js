@@ -976,10 +976,11 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     content.headline = customEdits.headline;
   }
   content.headline = applyWordSwaps(content.headline);
-  if (customEdits.normalizeTypography) {
+  {
     const hWords = String(content.headline || '').trim().split(/\s+/).filter(Boolean);
-    if (hWords.length > 8) {
-      content.headline = hWords.slice(0, 8).join(' ').replace(/[,;:\-]+$/, '');
+    const maxHeadWords = customEdits.normalizeTypography ? 8 : 9;
+    if (hWords.length > maxHeadWords) {
+      content.headline = hWords.slice(0, maxHeadWords).join(' ').replace(/[,;:\-]+$/, '');
     }
   }
   if (customEdits.compactCopy) {
@@ -988,7 +989,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       if (words.length <= maxW) return words.join(' ');
       return words.slice(0, maxW).join(' ').replace(/[,;:\-]+$/, '') + '.';
     };
-    content.intro = trimWords(content.intro, 20);
+    content.intro = trimWords(content.intro, 16);
     if (Array.isArray(content.offerings)) {
       content.offerings = content.offerings.map((o) => ({
         ...o,
@@ -1035,7 +1036,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const cleanMetaDesc = (audit.metaDescription && audit.metaDescription.length >= 45 && audit.metaDescription.length <= 320 && !/wordpress|just another|lorem ipsum|cookie/i.test(audit.metaDescription))
     ? String(audit.metaDescription).trim()
     : '';
-  const heroLeadRaw = customEdits.intro || trimCrispCopy(cleanMetaDesc || content.intro, customEdits.compactCopy ? 120 : 185);
+  const heroLeadRaw = customEdits.intro || trimCrispCopy(cleanMetaDesc || content.intro, customEdits.compactCopy ? 90 : 112);
   const heroLeadCopy = applyWordSwaps(heroLeadRaw);
   const rawAboutCandidates = customEdits.aboutText
     ? [customEdits.aboutText]
@@ -1258,34 +1259,34 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const designArchetype = tv >= 1 ? ARCH_ROTATION[(baseArchIdx + tv) % ARCH_ROTATION.length] : baseArchetype;
   const showThreeStepGuide = designArchetype === 'calm_advisory_sanctuary' || (designArchetype === 'b2b_engineering_bento' && tv % 2 === 1);
 
-  // PATTERN 1: Full-Bleed Edge-to-Edge Hero Background Slider
+  // PATTERN 1: Clean Edge-to-Edge Hero Background Slider (Minimal 1-Second First Screen)
   const renderFullBleedHeroSlider = () => `
-    <section data-hero-mode="full-bleed-bg-slider" data-archetype="${designArchetype}" class="relative w-full min-h-[470px] sm:min-h-[520px] lg:min-h-[560px] flex items-center py-14 sm:py-20 px-5 sm:px-8 overflow-hidden bg-slate-950">
+    <section data-hero-mode="full-bleed-bg-slider" data-archetype="${designArchetype}" class="relative w-full min-h-[500px] sm:min-h-[540px] lg:min-h-[580px] flex items-center py-14 sm:py-16 px-5 sm:px-8 overflow-hidden bg-slate-950">
       <div class="swiper heroBgSwiper absolute inset-0 w-full h-full z-0">
         <div class="swiper-wrapper">
           ${heroBgSlides.map((ph) => `
             <div class="swiper-slide relative w-full h-full overflow-hidden">
-              <img src="${esc(ph.url)}" alt="${esc(ph.alt || lead.businessName)}" class="w-full h-full object-cover object-[50%_22%] scale-[1.03]" onerror="this.style.display='none'" />
+              <img src="${esc(ph.url)}" alt="${esc(ph.alt || lead.businessName)}" class="w-full h-full object-cover object-[50%_22%] scale-[1.02]" onerror="this.style.display='none'" />
             </div>
           `).join('')}
         </div>
         <div class="swiper-pagination !bottom-5 !right-6 !left-auto !w-auto"></div>
       </div>
-      <div class="absolute inset-0 z-[1] pointer-events-none" style="background:linear-gradient(100deg, color-mix(in srgb, ${p.dark} 92%, #050811) 0%, color-mix(in srgb, ${p.dark} 74%, #050811) 46%, rgba(10,15,28,0.28) 100%), linear-gradient(180deg, rgba(5,8,17,0.20) 0%, transparent 35%, rgba(5,8,17,0.55) 100%);"></div>
+      <div class="absolute inset-0 z-[1] pointer-events-none" style="background:linear-gradient(100deg, color-mix(in srgb, ${p.dark} 88%, #050811) 0%, color-mix(in srgb, ${p.dark} 62%, #050811) 44%, rgba(10,15,28,0.18) 100%);"></div>
 
       <div class="max-w-7xl mx-auto w-full relative z-10">
-        <div class="max-w-2xl text-white">
-          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-[0.14em] bg-white/12 backdrop-blur-md border border-white/20 text-white/95 mb-5">
-            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-            <span>${esc(cityShort)} • ${esc(lead.yearsRunning || 'Direct Studio')} • ★ ${esc(ratingNoStar)}</span>
+        <div class="max-w-xl text-white">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-[0.14em] bg-white/12 backdrop-blur-md border border-white/20 text-white/90 mb-4">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            <span>${esc(cityShort)}</span>
           </div>
-          <h1 class="text-3xl sm:text-4xl lg:text-[3.05rem] font-bold leading-[1.12] tracking-tight mb-4 text-white drop-shadow-sm" style="font-family:var(--font-head);">${esc(content.headline)}</h1>
-          <p class="text-white/88 text-sm sm:text-base lg:text-[17px] leading-relaxed mb-7 max-w-xl">${esc(heroLeadCopy)}</p>
-          <div class="flex flex-wrap items-center gap-3.5">
-            <button type="button" onclick="switchSitePage('services')" class="shimmer-cta px-6 py-3.5 rounded-xl font-bold text-sm text-white shadow-xl transition hover:opacity-95 inline-flex items-center gap-2" style="background:var(--primary);">
+          <h1 class="text-3xl sm:text-4xl lg:text-[3rem] font-bold leading-[1.12] tracking-tight mb-3.5 text-white drop-shadow-sm" style="font-family:var(--font-head);">${esc(content.headline)}</h1>
+          <p class="text-white/88 text-sm sm:text-base leading-relaxed mb-7 max-w-lg">${esc(heroLeadCopy)}</p>
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="button" onclick="switchSitePage('services')" class="shimmer-cta px-6 py-3 rounded-xl font-bold text-sm text-white shadow-xl transition hover:opacity-95 inline-flex items-center gap-2" style="background:var(--primary);">
               <span data-i18n-ta="சேவைகளைப் பார்க்க">Explore ${esc(p.navServiceWord)}</span> ${SVG.arrow}
             </button>
-            <button type="button" onclick="switchSitePage('contact')" class="px-5 py-3.5 rounded-xl font-bold text-sm bg-white/95 text-slate-900 shadow-xl hover:bg-white transition inline-flex items-center gap-2">
+            <button type="button" onclick="switchSitePage('contact')" class="px-5 py-3 rounded-xl font-bold text-sm bg-white/95 text-slate-900 shadow-xl hover:bg-white transition inline-flex items-center gap-2">
               ${SVG.phone} <span>${esc(primaryPhoneClean)}</span>
             </button>
           </div>
@@ -1293,20 +1294,19 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       </div>
     </section>`;
 
-  // PATTERN 2: Sunlit Editorial Arch Split Collage (Bright Asymmetric Layout — Totally Distinct From Dark Banners!)
+  // PATTERN 2: Airy Editorial Minimal Split (Clean Crisp Visual + Minimal Typography — Zero Cluttered Boxes!)
   const renderEditorialSplitHero = () => {
     const sp1 = heroBgSlides[0]?.url || offerings[0]?.photo || firstHeroImg;
-    const sp2 = heroBgSlides[1]?.url || offerings[1]?.photo || sp1;
     return `
-    <section data-hero-mode="editorial-split-arch" data-archetype="${designArchetype}" class="py-10 sm:py-14 px-5 sm:px-8 border-b border-black/5" style="background:linear-gradient(135deg, var(--bg) 0%, color-mix(in srgb, var(--primary) 7%, #ffffff) 100%);">
-      <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-9 lg:gap-12 items-center">
+    <section data-hero-mode="editorial-split-arch" data-archetype="${designArchetype}" class="py-10 sm:py-14 px-5 sm:px-8 border-b border-black/5" style="background:linear-gradient(135deg, var(--bg) 0%, color-mix(in srgb, var(--primary) 5%, #ffffff) 100%);">
+      <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
         <div class="lg:col-span-6">
-          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-[0.14em] mb-4" style="background:color-mix(in srgb, var(--primary) 12%, #ffffff); color:var(--primary);">
-            ${SVG.check} <span>${esc(cityShort)} • ${esc(lead.yearsRunning || 'Direct Atelier')}</span>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-[0.14em] mb-4" style="background:color-mix(in srgb, var(--primary) 10%, #ffffff); color:var(--primary);">
+            <span>${esc(cityShort)}</span>
           </div>
-          <h1 class="text-3xl sm:text-4xl lg:text-[2.95rem] font-bold leading-[1.12] tracking-tight mb-4" style="font-family:var(--font-head); color:var(--text);">${esc(content.headline)}</h1>
-          <p class="text-sm sm:text-base leading-relaxed mb-7 max-w-xl" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
-          <div class="flex flex-wrap items-center gap-3 mb-7">
+          <h1 class="text-3xl sm:text-4xl lg:text-[2.9rem] font-bold leading-[1.12] tracking-tight mb-3.5" style="font-family:var(--font-head); color:var(--text);">${esc(content.headline)}</h1>
+          <p class="text-sm sm:text-base leading-relaxed mb-7 max-w-lg" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
+          <div class="flex flex-wrap items-center gap-3">
             <button type="button" onclick="switchSitePage('services')" class="shimmer-cta px-6 py-3.5 rounded-full font-bold text-sm text-white shadow-lg hover:opacity-95 transition inline-flex items-center gap-2" style="background:var(--primary);">
               <span>Explore ${esc(p.navServiceWord)}</span> ${SVG.arrow}
             </button>
@@ -1314,44 +1314,27 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
               <span>${SVG.phone} ${esc(primaryPhoneClean)}</span>
             </button>
           </div>
-          <div class="grid grid-cols-3 gap-4 pt-5 border-t border-slate-200/80 text-xs">
-            <div><strong class="block text-base font-extrabold" style="color:var(--primary);">★ ${esc(ratingNoStar)}</strong><span style="color:var(--muted);">Client Rating</span></div>
-            <div><strong class="block text-base font-extrabold" style="color:var(--primary);">${esc(cityShort)}</strong><span style="color:var(--muted);">Direct Location</span></div>
-            <div><strong class="block text-base font-extrabold" style="color:var(--primary);">${esc(loc.hoursLabel.split(' ')[0] || 'Open')}</strong><span style="color:var(--muted);">Quick Response</span></div>
-          </div>
         </div>
-        <div class="lg:col-span-6 relative">
-          <div class="grid grid-cols-12 gap-4 items-end">
-            <div class="col-span-8 rounded-t-[150px] rounded-b-3xl overflow-hidden shadow-2xl border-4 border-white aspect-[4/3] bg-slate-100 relative">
-              ${sp1 ? `<img src="${esc(sp1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover object-[50%_20%]" />` : ''}
-            </div>
-            <div class="col-span-4 space-y-3">
-              <div class="rounded-2xl overflow-hidden shadow-xl border-2 border-white aspect-[4/3] bg-slate-100">
-                ${sp2 ? `<img src="${esc(sp2)}" alt="${esc(offerings[0]?.title || lead.businessName)}" class="w-full h-full object-cover object-[50%_20%]" />` : ''}
-              </div>
-              <div class="p-3.5 rounded-2xl bg-white border border-slate-200/90 shadow-md">
-                <div class="text-[10px] font-extrabold uppercase tracking-wider" style="color:var(--primary);">Verified Desk</div>
-                <div class="text-xs font-extrabold text-slate-900 mt-0.5 truncate">${esc(offerings[0]?.title || lead.category)}</div>
-              </div>
-            </div>
+        <div class="lg:col-span-6">
+          <div class="rounded-[28px] overflow-hidden shadow-2xl border border-slate-200/70 aspect-[4/3] bg-slate-100">
+            ${sp1 ? `<img src="${esc(sp1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover object-[50%_20%]" />` : ''}
           </div>
         </div>
       </div>
     </section>`;
   };
 
-  // PATTERN 3: Magazine Panoramic Mosaic Trio (Headline Row Over Edge-to-Edge 3-Frame Gallery)
+  // PATTERN 3: Clean Editorial Gallery Diptych (Simple Headline Bar Over Two Pure Uncluttered HD Frames)
   const renderGlassBentoHero = () => {
     const g1 = heroBgSlides[0]?.url || offerings[0]?.photo || firstHeroImg;
     const g2 = heroBgSlides[1]?.url || offerings[1]?.photo || g1;
-    const g3 = heroBgSlides[2]?.url || offerings[2]?.photo || g2;
     return `
     <section data-hero-mode="magazine-glass-bento" data-archetype="${designArchetype}" class="py-10 sm:py-12 px-5 sm:px-8 border-b border-black/5" style="background:var(--surface);">
       <div class="max-w-7xl mx-auto">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end pb-8 mb-8 border-b border-slate-200/80">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end pb-7 mb-7 border-b border-slate-200/80">
           <div class="lg:col-span-7">
-            <div class="text-[11px] font-extrabold uppercase tracking-[0.2em] mb-2.5" style="color:var(--primary);">✦ ${esc(cityShort)} • ${esc(lead.category)}</div>
-            <h1 class="text-3xl sm:text-4xl lg:text-[3rem] font-bold leading-[1.1] tracking-tight" style="font-family:var(--font-head); color:var(--text);">${esc(content.headline)}</h1>
+            <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] mb-2" style="color:var(--primary);">${esc(cityShort)}</div>
+            <h1 class="text-3xl sm:text-4xl lg:text-[2.9rem] font-bold leading-[1.12] tracking-tight" style="font-family:var(--font-head); color:var(--text);">${esc(content.headline)}</h1>
           </div>
           <div class="lg:col-span-5">
             <p class="text-sm sm:text-base leading-relaxed mb-4" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
@@ -1365,60 +1348,52 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             </div>
           </div>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-          ${[
-            { url: g1, tag: offerings[0]?.tag || 'Signature', title: offerings[0]?.title || lead.businessName },
-            { url: g2, tag: offerings[1]?.tag || 'Popular', title: offerings[1]?.title || lead.category },
-            { url: g3, tag: offerings[2]?.tag || 'Featured', title: offerings[2]?.title || cityShort }
-          ].map((fr, idx) => `
-            <a href="${esc(fr.url)}" class="glightbox group relative rounded-2xl overflow-hidden aspect-[4/3] shadow-lg border border-black/5 bg-slate-100 block" data-gallery="brand-gallery">
-              ${fr.url ? `<img src="${esc(fr.url)}" alt="${esc(fr.title)}" class="w-full h-full object-cover object-[50%_20%] group-hover:scale-105 transition duration-700" />` : ''}
-              <div class="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-transparent"></div>
-              <div class="absolute bottom-3.5 left-3.5 right-3.5 text-white">
-                <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">0${idx + 1} · ${esc(fr.tag)}</span>
-                <div class="text-sm font-bold truncate mt-0.5">${esc(fr.title)}</div>
-              </div>
-            </a>
-          `).join('')}
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
+          <a href="${esc(g1)}" class="glightbox md:col-span-7 rounded-3xl overflow-hidden h-[280px] sm:h-[340px] shadow-xl border border-black/5 bg-slate-100 block" data-gallery="brand-gallery">
+            ${g1 ? `<img src="${esc(g1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover object-[50%_20%] hover:scale-[1.03] transition duration-700" />` : ''}
+          </a>
+          <a href="${esc(g2)}" class="glightbox md:col-span-5 rounded-3xl overflow-hidden h-[280px] sm:h-[340px] shadow-xl border border-black/5 bg-slate-100 block" data-gallery="brand-gallery">
+            ${g2 ? `<img src="${esc(g2)}" alt="${esc(offerings[0]?.title || lead.businessName)}" class="w-full h-full object-cover object-[50%_20%] hover:scale-[1.03] transition duration-700" />` : ''}
+          </a>
         </div>
       </div>
     </section>`;
   };
 
-  // PATTERN 4: Centered Luxury Velvet Atelier Spotlight Hero
+  // PATTERN 4: Centered Minimalist Spotlight Hero
   const renderAtelierCenteredHero = () => `
-    <section data-hero-mode="centered-atelier" data-archetype="${designArchetype}" class="relative w-full min-h-[500px] lg:min-h-[560px] flex items-center justify-center text-center py-16 px-5 sm:px-8 overflow-hidden bg-slate-950">
+    <section data-hero-mode="centered-atelier" data-archetype="${designArchetype}" class="relative w-full min-h-[500px] lg:min-h-[560px] flex items-center justify-center text-center py-14 px-5 sm:px-8 overflow-hidden bg-slate-950">
       <div class="swiper heroBgSwiper absolute inset-0 w-full h-full z-0">
         <div class="swiper-wrapper">
           ${heroBgSlides.map((ph) => `
             <div class="swiper-slide relative w-full h-full overflow-hidden">
-              <img src="${esc(ph.url)}" alt="${esc(ph.alt || lead.businessName)}" class="w-full h-full object-cover object-[50%_20%] scale-[1.04]" onerror="this.style.display='none'" />
+              <img src="${esc(ph.url)}" alt="${esc(ph.alt || lead.businessName)}" class="w-full h-full object-cover object-[50%_20%] scale-[1.02]" onerror="this.style.display='none'" />
             </div>
           `).join('')}
         </div>
         <div class="swiper-pagination !bottom-5"></div>
       </div>
-      <div class="absolute inset-0 z-[1] pointer-events-none" style="background:radial-gradient(circle at 50% 45%, color-mix(in srgb, ${p.dark} 76%, #09060c) 0%, color-mix(in srgb, ${p.dark} 90%, #050408) 100%);"></div>
-      <div class="max-w-3xl mx-auto relative z-10 text-white">
-        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-[0.22em] bg-amber-400/15 backdrop-blur-md border border-amber-300/35 text-amber-200 mb-5">
-          <span>✦ ${esc(lead.yearsRunning || 'HERITAGE ATELIER')} • ${esc(cityShort.toUpperCase())}</span>
+      <div class="absolute inset-0 z-[1] pointer-events-none" style="background:radial-gradient(circle at 50% 45%, color-mix(in srgb, ${p.dark} 70%, #09060c) 0%, color-mix(in srgb, ${p.dark} 88%, #050408) 100%);"></div>
+      <div class="max-w-2xl mx-auto relative z-10 text-white">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-[0.18em] bg-white/10 backdrop-blur-md border border-white/25 text-white/95 mb-4">
+          <span>${esc(cityShort)}</span>
         </div>
-        <h1 class="text-3xl sm:text-5xl font-bold leading-[1.1] tracking-tight mb-4 text-amber-50" style="font-family:var(--font-head);">${esc(content.headline)}</h1>
-        <p class="text-amber-50/85 text-sm sm:text-base leading-relaxed mb-7 max-w-xl mx-auto">${esc(heroLeadCopy)}</p>
-        <div class="flex flex-wrap justify-center items-center gap-3.5">
-          <button type="button" onclick="switchSitePage('services')" class="px-7 py-3.5 rounded-full font-bold text-sm text-white shadow-2xl hover:opacity-95 transition inline-flex items-center gap-2 border border-amber-300/35" style="background:var(--primary);">
-            <span>Inspect ${esc(p.navServiceWord)}</span> ${SVG.arrow}
+        <h1 class="text-3xl sm:text-5xl font-bold leading-[1.12] tracking-tight mb-3.5 text-white" style="font-family:var(--font-head);">${esc(content.headline)}</h1>
+        <p class="text-white/85 text-sm sm:text-base leading-relaxed mb-7 max-w-lg mx-auto">${esc(heroLeadCopy)}</p>
+        <div class="flex flex-wrap justify-center items-center gap-3">
+          <button type="button" onclick="switchSitePage('services')" class="px-6 py-3.5 rounded-full font-bold text-sm text-white shadow-2xl hover:opacity-95 transition inline-flex items-center gap-2 border border-white/20" style="background:var(--primary);">
+            <span>Explore ${esc(p.navServiceWord)}</span> ${SVG.arrow}
           </button>
-          <button type="button" onclick="switchSitePage('contact')" class="px-6 py-3.5 rounded-full font-bold text-sm bg-white/10 backdrop-blur-md border border-white/25 text-white hover:bg-white/20 transition inline-flex items-center gap-2">
-            ${SVG.phone} <span>VIP Concierge • ${esc(primaryPhoneClean)}</span>
+          <button type="button" onclick="switchSitePage('contact')" class="px-5 py-3.5 rounded-full font-bold text-sm bg-white/12 backdrop-blur-md border border-white/25 text-white hover:bg-white/20 transition inline-flex items-center gap-2">
+            ${SVG.phone} <span>${esc(primaryPhoneClean)}</span>
           </button>
         </div>
       </div>
     </section>`;
 
-  // MS1: Strictly Rotated Visual Silhouette — Clicking "Switch Pattern" ALWAYS transforms the Hero + Layout Architecture!
+  // MS1: Strictly Rotated Minimalist Hero Silhouettes (Clicking "Switch Pattern" switches cleanly between 4 uncluttered landing designs!)
   let heroSectionHtml = '';
-  const HERO_SILHOUETTE_CYCLE = ['editorial-split-arch', 'centered-atelier', 'magazine-glass-bento', 'full-bleed-left'];
+  const HERO_SILHOUETTE_CYCLE = ['full-bleed-left', 'editorial-split-arch', 'magazine-glass-bento', 'centered-atelier'];
   const defaultHeroChoice = baseArchetype === 'luxury_atelier'
     ? 'centered-atelier'
     : baseArchetype === 'd2c_brand_store'
@@ -1431,58 +1406,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     ? HERO_SILHOUETTE_CYCLE[(baseHeroIdx + tv) % HERO_SILHOUETTE_CYCLE.length]
     : defaultHeroChoice;
 
-  if (designArchetype === 'b2b_engineering_bento' && recipe.enable3dCanvas && tv === 0) {
-    // Authentic Showroom Multi-Photo Mosaic ONLY when client has 4+ real photos
-    const bImg1 = heroPhotos[0]?.url || offerings[0]?.photo || firstHeroImg;
-    const bImg2 = heroPhotos[1]?.url || offerings[4]?.photo || offerings[1]?.photo || firstHeroImg;
-    const bImg3 = heroPhotos[2]?.url || offerings[5]?.photo || offerings[2]?.photo || firstHeroImg;
-    heroSectionHtml = `
-      <section data-hero-mode="bento-showcase" class="relative overflow-hidden py-10 md:py-14 px-5 sm:px-8 ${recipe.enable3dCanvas ? 'text-white' : ''}" style="${recipe.enable3dCanvas ? `background:radial-gradient(circle at 20% 20%, rgba(67,56,202,0.35), transparent 48%), linear-gradient(135deg, ${p.dark} 0%, #111827 100%);` : ''}">
-        ${recipe.enable3dCanvas ? `<canvas id="hero-3d-canvas" class="absolute inset-0 w-full h-full pointer-events-none opacity-65"></canvas>` : ''}
-        <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
-          <div class="lg:col-span-6">
-            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-[0.14em] mb-4 ${recipe.enable3dCanvas ? 'bg-white/10 text-cyan-200 border border-white/15' : ''}" style="${recipe.enable3dCanvas ? '' : 'background:color-mix(in srgb, var(--primary) 11%, var(--surface)); color:var(--primary);'}">
-              ${SVG.check} <span>${esc(lead.yearsRunning || 'Official Store')} • ${esc(cityShort)}</span>
-            </div>
-            <h1 class="text-2xl sm:text-4xl md:text-[2.55rem] font-bold leading-[1.14] tracking-tight mb-3.5 ${recipe.enable3dCanvas ? 'text-white' : ''}" style="font-family:var(--font-head); ${recipe.enable3dCanvas ? '' : 'color:var(--text);'}">${esc(content.headline)}</h1>
-            <p class="text-sm sm:text-base leading-relaxed mb-6 ${recipe.enable3dCanvas ? 'text-slate-300' : ''}" style="${recipe.enable3dCanvas ? '' : 'color:var(--muted);'}">${esc(heroLeadCopy)}</p>
-            <div class="flex flex-wrap gap-3">
-              <button type="button" onclick="switchSitePage('services')" class="shimmer-cta px-6 py-3.5 rounded-xl font-bold text-sm text-white shadow-lg hover:opacity-95 transition inline-flex items-center gap-2" style="background:var(--primary);">
-                <span data-i18n-ta="முழு கலெக்ஷன் பார்க்க">Explore ${esc(p.navServiceWord)}</span> ${SVG.arrow}
-              </button>
-              <a href="tel:${esc(dialDigits)}" class="px-5 py-3.5 rounded-xl font-bold text-sm ${recipe.enable3dCanvas ? 'bg-white/10 border border-white/20 text-white' : 'bg-white border border-slate-200 text-slate-900'} shadow-sm transition inline-flex items-center gap-2">
-                ${SVG.phone} <span>${esc(primaryPhoneClean)}</span>
-              </a>
-            </div>
-          </div>
-          <div class="lg:col-span-6 grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-stretch">
-            ${bImg1 ? `
-              <a href="${esc(bImg1)}" class="glightbox sm:col-span-7 aspect-[4/3] sm:aspect-auto sm:min-h-[340px] rounded-3xl overflow-hidden shadow-xl border border-black/5 relative group block bg-slate-100" data-gallery="brand-gallery">
-                <img src="${esc(bImg1)}" alt="${esc(offerings[0]?.title || lead.businessName)}" class="w-full h-full object-cover object-[50%_20%] group-hover:scale-105 transition duration-500" />
-                <div class="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent pointer-events-none"></div>
-                <span class="absolute bottom-3 left-3 right-3 px-3 py-1.5 rounded-xl bg-slate-950/78 backdrop-blur-md border border-white/15 text-white text-xs font-bold truncate">${esc(offerings[0]?.title || lead.businessName)}</span>
-              </a>
-            ` : ''}
-            <div class="sm:col-span-5 grid grid-cols-2 sm:grid-cols-1 gap-3.5">
-              ${bImg2 ? `
-                <a href="${esc(bImg2)}" class="glightbox aspect-[4/3] rounded-2xl overflow-hidden shadow-lg border border-black/5 relative group block bg-slate-100" data-gallery="brand-gallery">
-                  <img src="${esc(bImg2)}" alt="${esc(offerings[1]?.title || lead.businessName)}" class="w-full h-full object-cover object-[50%_20%] group-hover:scale-105 transition duration-500" />
-                  <div class="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent pointer-events-none"></div>
-                  <span class="absolute bottom-2.5 left-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-slate-950/78 backdrop-blur-xs text-white text-[11px] font-bold truncate">${esc(offerings[1]?.title || '')}</span>
-                </a>
-              ` : ''}
-              ${bImg3 ? `
-                <a href="${esc(bImg3)}" class="glightbox aspect-[4/3] rounded-2xl overflow-hidden shadow-lg border border-black/5 relative group block bg-slate-100" data-gallery="brand-gallery">
-                  <img src="${esc(bImg3)}" alt="${esc(offerings[2]?.title || lead.businessName)}" class="w-full h-full object-cover object-[50%_20%] group-hover:scale-105 transition duration-500" />
-                  <div class="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent pointer-events-none"></div>
-                  <span class="absolute bottom-2.5 left-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-slate-950/78 backdrop-blur-xs text-white text-[11px] font-bold truncate">${esc(offerings[2]?.title || '')}</span>
-                </a>
-              ` : ''}
-            </div>
-          </div>
-        </div>
-      </section>`;
-  } else if (activeHeroSilhouette === 'editorial-split-arch') {
+  if (activeHeroSilhouette === 'editorial-split-arch') {
     heroSectionHtml = renderEditorialSplitHero();
   } else if (activeHeroSilhouette === 'centered-atelier') {
     heroSectionHtml = renderAtelierCenteredHero();
@@ -1863,8 +1787,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             : renderBespokeBrandCrestSvg(initials, p.primary, p.accent, recipe.vertical)
         }
         <div class="min-w-0">
-          <div class="font-extrabold text-sm sm:text-[15.5px] text-slate-900 truncate max-w-[195px] sm:max-w-[300px] xl:max-w-[380px]" title="${esc(lead.businessName)}">${esc(lead.businessName)}</div>
-          <div class="text-[11px] font-medium text-slate-500 truncate max-w-[195px] sm:max-w-[300px] xl:max-w-[380px]">${esc(lead.category)}</div>
+          <div class="font-extrabold text-sm sm:text-[15.5px] text-slate-900 truncate max-w-[195px] sm:max-w-[300px] xl:max-w-[360px]" title="${esc(lead.businessName)}">${esc(lead.businessName)}</div>
+          <div class="text-[11px] font-medium text-slate-500 truncate max-w-[195px] sm:max-w-[260px] xl:max-w-[320px]">${esc(cityShort)} • ${esc(String(lead.category || '').split(',')[0].trim().slice(0, 28))}</div>
         </div>
       </a>
 

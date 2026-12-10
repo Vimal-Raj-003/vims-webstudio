@@ -215,7 +215,8 @@ async function inspectRenderedPageWithChrome(targetUrl, { screenshotPath } = {})
 
         // Visual Craft & Word Density Eye-Test Metrics (For Senior Creative Director Review)
         const countWords = (txt) => String(txt || '').trim().split(/\\s+/).filter(Boolean).length;
-        const heroSection = document.querySelector('section, #home, main');
+        const heroSection = document.querySelector('section[data-hero-mode], section, #home, main');
+        const heroHeightPx = heroSection ? Math.round(heroSection.getBoundingClientRect().height) : 540;
         const h1El = document.querySelector('h1');
         const heroLeadP = h1El && h1El.parentElement ? h1El.parentElement.querySelector('p') : null;
         const heroWords = countWords((h1El ? h1El.innerText : '') + ' ' + (heroLeadP ? heroLeadP.innerText : ''));
@@ -290,6 +291,7 @@ async function inspectRenderedPageWithChrome(targetUrl, { screenshotPath } = {})
           footerHasContact,
           footerContrastRatio,
           heroWords,
+          heroHeightPx,
           avgCardWords,
           totalVisibleWords,
           headingFont,
@@ -560,7 +562,8 @@ async function runVisionCreativeDirectorCritique(lead, { screenshotBase64 = '', 
   const headingScaleOk = (dm.h1FontSizePx || 44) >= 28 && (dm.h1FontSizePx || 44) <= 66 && (dm.h2FontSizePx || 32) <= 46 && (dm.h1WordCount || 6) <= 12 && (dm.h1LineCount || 2) <= 3;
   const imageClarityOk = broken === 0 && cropped === 0 && blurry === 0 && hasHeroVisual;
   const colorOk = contrast >= 4.5 && ctaContrast >= 4.0;
-  const tooWordy = heroWords > 52 || avgCardWords > 50 || totalWords > 1550;
+  const tooWordy = heroWords > 38 || avgCardWords > 46 || totalWords > 1550;
+  const heroFirstSightOk = heroWords <= 38 && (dm.h1WordCount || 6) <= 10 && (dm.heroHeightPx || 560) <= 780 && hasHeroVisual && broken === 0 && cropped === 0 && blurry === 0;
   const footerOk = dm.footerExists !== false && (dm.footerContrastRatio || 7.5) >= 4.5 && dm.footerHasCopyright !== false && dm.footerHasContact !== false;
   const layoutControlsOk = (dm.qbHeightSpreadPx || 0) <= 8 && (dm.overlappingTextPairs || 0) === 0 && (dm.clippedButtonsOrHeadings || 0) === 0;
 
@@ -1100,6 +1103,12 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
       pass: Boolean(recipe && recipe.vertical && recipe.primary && /^#[0-9a-f]{6}$/i.test(recipe.primary)) &&
         !/wikimedia|wikipedia|nasa\.gov|hubble|galaxy|nebula|sedoparking|hugedomains/i.test(html) &&
         (!domMetrics || ((domMetrics.primaryCtaContrast || 6.8) >= 4.0 && domMetrics.hasAboveFoldVisual !== false))
+    },
+    {
+      id: 'FE-13',
+      area: 'Hero Landing',
+      label: `1-Second Business Owner Hero Impression (${domMetrics ? `${domMetrics.heroWords || 0} words, H1 ${domMetrics.h1WordCount || 0}w, ${domMetrics.heroHeightPx || 540}px` : 'Minimal & Clean'})`,
+      pass: !domMetrics || ((domMetrics.heroWords || 0) <= 38 && (domMetrics.h1WordCount || 0) <= 10 && (domMetrics.heroHeightPx || 540) <= 780 && domMetrics.hasAboveFoldVisual !== false)
     },
     {
       id: 'BE-01',
