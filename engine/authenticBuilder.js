@@ -978,8 +978,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   content.headline = applyWordSwaps(content.headline);
   if (customEdits.normalizeTypography) {
     const hWords = String(content.headline || '').trim().split(/\s+/).filter(Boolean);
-    if (hWords.length > 10) {
-      content.headline = hWords.slice(0, 10).join(' ').replace(/[,;:\-]+$/, '');
+    if (hWords.length > 8) {
+      content.headline = hWords.slice(0, 8).join(' ').replace(/[,;:\-]+$/, '');
     }
   }
   if (customEdits.compactCopy) {
@@ -1739,8 +1739,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     ` : ''}
     ${customEdits.normalizeTypography ? `
     /* Senior Creative Director Auto-Fix: Balanced Editorial Heading & Font Scale */
-    h1 { font-size: clamp(2rem, 3.2vw, 3.15rem) !important; line-height: 1.14 !important; letter-spacing: -0.02em !important; }
-    h2 { font-size: clamp(1.45rem, 2.3vw, 2.2rem) !important; line-height: 1.2 !important; }
+    h1 { font-size: clamp(1.85rem, 2.75vw, 2.7rem) !important; line-height: 1.14 !important; letter-spacing: -0.02em !important; }
+    h2 { font-size: clamp(1.4rem, 2.15vw, 2.05rem) !important; line-height: 1.2 !important; }
     ` : ''}
     ${customEdits.polishFooter ? `
     /* Senior Creative Director Auto-Fix: High-Contrast Luxury Brand Footer Lock */
