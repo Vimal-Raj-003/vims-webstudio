@@ -259,7 +259,7 @@ async function inspectRenderedPageWithChrome(targetUrl, { screenshotPath } = {})
         const footerExists = Boolean(footerEl && footerEl.getBoundingClientRect().height >= 80);
         const footerTxt = footerEl ? String(footerEl.innerText || '') : '';
         const footerHasCopyright = /©|all rights reserved/i.test(footerTxt);
-        const footerHasContact = /(\+?\d[\d\s()-]{6,}|@)/.test(footerTxt) && footerTxt.trim().length > 40;
+        const footerHasContact = (/(\\+?\\d[\\d\\s()-]{6,}|@)/.test(footerTxt)) && footerTxt.trim().length > 40;
         const footerTextEl = footerEl ? (footerEl.querySelector('p, a, div, span') || footerEl) : null;
         const footerContrastRatio = footerTextEl ? calcContrast(footerTextEl) : 7.5;
 
