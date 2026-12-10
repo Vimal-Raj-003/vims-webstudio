@@ -1,6 +1,7 @@
 const http = require('http');
 const https = require('https');
 const tls = require('tls');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -30,6 +31,53 @@ const TRANSPARENT_GIF_1X1 = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAA
 const PORT = process.env.PORT || 4600;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const GENERATED_SITES_DIR = path.join(__dirname, 'generated_websites');
+const ADMIN_ALLOWED_EMAIL = 'vims2023@gmail.com';
+const STUDIO_AUTH_SECRET = crypto
+  .createHash('sha256')
+  .update(String(process.env.BILLIONMAIL_API_KEY || process.env.RAZORPAY_KEY_SECRET || process.env.BILLIONMAIL_PASS || 'vims-webstudio-admin-key-2026'))
+  .digest('hex');
+
+function signStudioAdminToken(email) {
+  const clean = String(email || '').trim().toLowerCase();
+  const exp = Date.now() + 30 * 24 * 60 * 60 * 1000;
+  const payload = `${clean}|${exp}`;
+  const sig = crypto.createHmac('sha256', STUDIO_AUTH_SECRET).update(payload).digest('hex');
+  return `${payload}|${sig}`;
+}
+
+function parseCookies(req) {
+  const out = {};
+  const raw = String(req.headers.cookie || '');
+  raw.split(';').forEach((part) => {
+    const idx = part.indexOf('=');
+    if (idx > 0) {
+      const k = part.slice(0, idx).trim();
+      const v = part.slice(idx + 1).trim();
+      try { out[k] = decodeURIComponent(v); } catch (e) { out[k] = v; }
+    }
+  });
+  return out;
+}
+
+function verifyStudioAdminSession(req) {
+  try {
+    const cookies = parseCookies(req);
+    const token = cookies.vims_studio_admin || '';
+    if (!token) return false;
+    const parts = token.split('|');
+    if (parts.length !== 3) return false;
+    const [email, expStr, sigHex] = parts;
+    if (email !== ADMIN_ALLOWED_EMAIL) return false;
+    const exp = Number(expStr);
+    if (!exp || exp <= Date.now()) return false;
+    const expectedSig = crypto.createHmac('sha256', STUDIO_AUTH_SECRET).update(`${email}|${expStr}`).digest('hex');
+    const a = Buffer.from(sigHex, 'hex');
+    const b = Buffer.from(expectedSig, 'hex');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  } catch (e) {
+    return false;
+  }
+}
 
 // Dedicated Hostinger VPS IP & Vercel Domain Configuration
 const HOSTINGER_VPS_IP = '194.164.148.104';
@@ -2493,6 +2541,52 @@ const server = http.createServer(async (req, res) => {
       'Access-Control-Allow-Headers': 'Content-Type'
     });
     return res.end();
+  }
+
+  // Single-Admin Passwordless Email Auth Gate (vims2023@gmail.com ONLY)
+  if (req.method === 'GET' && pathname === '/api/auth/session') {
+    const authed = verifyStudioAdminSession(req);
+    return sendJson(res, 200, {
+      ok: true,
+      authenticated: authed,
+      email: authed ? ADMIN_ALLOWED_EMAIL : ''
+    });
+  }
+
+  if (req.method === 'POST' && pathname === '/api/auth/login') {
+    const body = await readJsonBody(req);
+    const entered = String(body.email || '').trim().toLowerCase();
+    if (!entered || entered !== ADMIN_ALLOWED_EMAIL) {
+      return sendJson(res, 403, {
+        ok: false,
+        error: 'Access Denied: Only the authorized VIMS Admin Email can unlock WebStudio.'
+      });
+    }
+    const token = signStudioAdminToken(entered);
+    res.setHeader('Set-Cookie', `vims_studio_admin=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`);
+    return sendJson(res, 200, { ok: true, authenticated: true, email: ADMIN_ALLOWED_EMAIL });
+  }
+
+  if (req.method === 'POST' && pathname === '/api/auth/logout') {
+    res.setHeader('Set-Cookie', 'vims_studio_admin=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0');
+    return sendJson(res, 200, { ok: true, authenticated: false });
+  }
+
+  // Require authorized vims2023@gmail.com session for all Admin Studio APIs (public customer websites & tracking remain public!)
+  const isPublicApi =
+    pathname.startsWith('/api/auth/') ||
+    pathname.startsWith('/api/track/') ||
+    pathname === '/api/asset-proxy' ||
+    pathname.startsWith('/api/site-enquiry/') ||
+    pathname.startsWith('/api/site-enquiries/') ||
+    pathname.startsWith('/api/site-backend/');
+
+  if (pathname.startsWith('/api/') && !isPublicApi && !verifyStudioAdminSession(req)) {
+    return sendJson(res, 401, {
+      ok: false,
+      authRequired: true,
+      error: 'Admin email verification required to access VIMS WebStudio.'
+    });
   }
 
   // GET /api/asset-proxy?url=... — Proxies real client logos & real HTTP/HTTPS business photos cleanly!

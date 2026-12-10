@@ -13,6 +13,7 @@ let clockInterval = null;
 let buildStartTime = 0;
 let recognition = null;
 let isRecordingVoice = false;
+let studioAuthenticated = false;
 const clearedBox1LeadIds = new Set(JSON.parse(localStorage.getItem('vims_cleared_box1_ids') || '[]'));
 const saveClearedBox1 = () => { try { localStorage.setItem('vims_cleared_box1_ids', JSON.stringify(Array.from(clearedBox1LeadIds))); } catch (e) {} };
 window.handleBox1EmailInput = function handleBox1EmailInput(leadId, val) {
@@ -86,11 +87,90 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+function showStudioAuthGate(errText = '') {
+  studioAuthenticated = false;
+  const gate = document.getElementById('studio-auth-gate');
+  const root = document.getElementById('studio-layout-root');
+  const errEl = document.getElementById('studio-auth-error');
+  const inp = document.getElementById('studio-admin-email-input');
+  if (root) root.classList.add('hidden');
+  if (gate) gate.classList.remove('hidden');
+  if (errEl) {
+    if (errText) { errEl.textContent = errText; errEl.classList.remove('hidden'); }
+    else { errEl.textContent = ''; errEl.classList.add('hidden'); }
+  }
+  if (inp) setTimeout(() => inp.focus(), 50);
+}
+window.showStudioAuthGate = showStudioAuthGate;
+
+function hideStudioAuthGate() {
+  studioAuthenticated = true;
+  const gate = document.getElementById('studio-auth-gate');
+  const root = document.getElementById('studio-layout-root');
+  const errEl = document.getElementById('studio-auth-error');
+  if (gate) gate.classList.add('hidden');
+  if (root) root.classList.remove('hidden');
+  if (errEl) errEl.classList.add('hidden');
+}
+
+async function checkStudioAuthSession() {
+  try {
+    const res = await fetch('/api/auth/session?_t=' + Date.now());
+    const data = await res.json();
+    if (data && data.authenticated) {
+      hideStudioAuthGate();
+      fetchState();
+      loadSkillsCatalog();
+    } else {
+      showStudioAuthGate();
+    }
+  } catch (e) {
+    showStudioAuthGate();
+  }
+}
+
+window.submitStudioAdminLogin = async function submitStudioAdminLogin() {
+  const inp = document.getElementById('studio-admin-email-input');
+  const btn = document.getElementById('btn-studio-auth-submit');
+  const email = (inp ? inp.value : '').trim();
+  if (!email) {
+    showStudioAuthGate('Please enter your authorized Admin Email ID.');
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = 'Verifying...'; }
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+    const data = await res.json();
+    if (res.ok && data.ok) {
+      hideStudioAuthGate();
+      if (inp) inp.value = '';
+      fetchState();
+      loadSkillsCatalog();
+      showToast('🔓 Welcome! VIMS WebStudio unlocked.');
+    } else {
+      showStudioAuthGate((data && data.error) || 'Access Denied: Unauthorized email ID.');
+    }
+  } catch (err) {
+    showStudioAuthGate('Network error verifying admin email.');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '🔓 Open WebStudio →'; }
+  }
+};
+
+window.logoutStudioAdmin = async function logoutStudioAdmin() {
+  try { await fetch('/api/auth/logout', { method: 'POST' }); } catch (e) {}
+  showStudioAuthGate();
+};
+
   initVoiceRecognition();
-  fetchState();
-  loadSkillsCatalog();
+  checkStudioAuthSession();
 
   setInterval(() => {
+    if (!studioAuthenticated) return;
     // Poll quietly when Email Outcome is open OR when background 38-district mokka scanner is actively discovering!
     const isBuildingNow = Object.values(liveBuildStageMap).some(v => v >= 1 && v < 10);
     if (!isBuildingNow && (activeInspectorTab === 'outcome' || (appState && appState.scannerState && appState.scannerState.running))) {
@@ -1765,6 +1845,10 @@ async function fetchState() {
       _t: String(Date.now())
     });
     const res = await fetch(`/api/state?${qs.toString()}`);
+    if (res.status === 401) {
+      if (window.showStudioAuthGate) window.showStudioAuthGate();
+      return;
+    }
     appState = await res.json();
     renderAll();
   } catch (err) {
@@ -2425,6 +2509,7 @@ function collectAllSentDispatches() {
 
 // Live Auto-Refresh Poll when viewing Email Outcome tab or BillionMail Dispatch modal (updates Viewed count automatically!)
 setInterval(() => {
+  if (!studioAuthenticated) return;
   const modalOpen = Boolean(document.getElementById('sent-emails-proof-modal') && !document.getElementById('sent-emails-proof-modal').classList.contains('hidden'));
   if ((typeof activeInspectorTab !== 'undefined' && activeInspectorTab === 'outcome') || modalOpen) {
     if (typeof fetchState === 'function') fetchState();
