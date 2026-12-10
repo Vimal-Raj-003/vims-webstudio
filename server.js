@@ -382,6 +382,90 @@ function sendViaBillionMailHttpsApi({ to, subject, bodyText, leadId }) {
   });
 }
 
+function fetchBillionMailSentProof() {
+  return new Promise((resolve) => {
+    const pass = (process.env.BILLIONMAIL_PASS || BILLIONMAIL_PASS || '').trim();
+    if (!pass) {
+      return resolve({ ok: false, imapConnected: false, sentCount: 0, messages: [], error: 'Missing BILLIONMAIL_PASS' });
+    }
+    const sock = tls.connect(993, BILLIONMAIL_HOST, {
+      servername: BILLIONMAIL_HOST,
+      rejectUnauthorized: false
+    });
+    let step = 0;
+    let buf = '';
+    let sentCount = 0;
+    let finished = false;
+    const finish = (val) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      try { sock.end(); } catch (e) {}
+      resolve(val);
+    };
+    const timer = setTimeout(() => {
+      try { sock.destroy(); } catch (e) {}
+      finish({ ok: false, imapConnected: false, sentCount: 0, messages: [], error: 'BillionMail IMAPS timeout' });
+    }, 9000);
+
+    const parseFetchedHeaders = (raw) => {
+      const blocks = raw.split(/\*\s+\d+\s+FETCH\s+\(/i).slice(1);
+      return blocks.map((blk) => {
+        const getH = (name) => {
+          const m = blk.match(new RegExp(`^${name}:\\s*(.+)$`, 'mi'));
+          return m ? m[1].trim() : '';
+        };
+        let subj = getH('Subject');
+        const b64m = subj.match(/=\?UTF-8\?B\?([^?]+)\?=/i);
+        if (b64m) {
+          try { subj = Buffer.from(b64m[1], 'base64').toString('utf8'); } catch (e) {}
+        }
+        return {
+          from: getH('From'),
+          to: getH('To'),
+          subject: subj,
+          date: getH('Date'),
+          messageId: getH('Message-ID')
+        };
+      }).filter((m) => m.to || m.subject).reverse();
+    };
+
+    sock.on('error', (err) => finish({ ok: false, imapConnected: false, sentCount: 0, messages: [], error: err.message }));
+    sock.on('data', (chunk) => {
+      buf += chunk.toString('utf8');
+      if (step === 0 && /\* OK/i.test(buf)) {
+        step = 1;
+        buf = '';
+        const quotedPass = '"' + pass.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+        sock.write(`a1 LOGIN "${PRIMARY_COMPANY_EMAIL}" ${quotedPass}\r\n`);
+      } else if (step === 1 && /a1 OK/i.test(buf)) {
+        step = 2;
+        buf = '';
+        sock.write('a2 EXAMINE "Sent"\r\n');
+      } else if (step === 1 && /a1 (NO|BAD)/i.test(buf)) {
+        finish({ ok: false, imapConnected: false, sentCount: 0, messages: [], error: 'IMAPS login rejected' });
+      } else if (step === 2 && /a2 OK/i.test(buf)) {
+        const em = buf.match(/\*\s+(\d+)\s+EXISTS/i);
+        sentCount = em ? Number(em[1]) : 0;
+        buf = '';
+        if (sentCount <= 0) {
+          try { sock.write('a4 LOGOUT\r\n'); } catch (e) {}
+          return finish({ ok: true, imapConnected: true, sentCount: 0, messages: [] });
+        }
+        step = 3;
+        const fromSeq = Math.max(1, sentCount - 14);
+        sock.write(`a3 FETCH ${fromSeq}:${sentCount} (BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT DATE MESSAGE-ID)])\r\n`);
+      } else if (step === 2 && /a2 (NO|BAD)/i.test(buf)) {
+        finish({ ok: false, imapConnected: true, sentCount: 0, messages: [], error: 'Sent folder not accessible' });
+      } else if (step === 3 && /a3 OK/i.test(buf)) {
+        const messages = parseFetchedHeaders(buf);
+        try { sock.write('a4 LOGOUT\r\n'); } catch (e) {}
+        finish({ ok: true, imapConnected: true, sentCount, messages });
+      }
+    });
+  });
+}
+
 function appendToBillionMailSentFolder({ to, subject, bodyText, leadId }) {
   return new Promise((resolve) => {
     const pass = (process.env.BILLIONMAIL_PASS || BILLIONMAIL_PASS || '').trim();
@@ -2552,6 +2636,44 @@ const server = http.createServer(async (req, res) => {
   }
 
   // Option 1: POST /api/engine/deploy-dns — Real Vercel DNS API subdomain A-record creation
+  // GET /api/billionmail/verify-sent — Live IMAPS Proof from BillionMail "Sent" Folder + DB Dispatch Logs
+  if (req.method === 'GET' && pathname === '/api/billionmail/verify-sent') {
+    const imapProof = await fetchBillionMailSentProof();
+    let trackingLogs = [];
+    try {
+      const rows = engineDb.db
+        .prepare("SELECT lead_id, event_type, meta_json, created_at FROM tracking_events WHERE event_type IN ('email_sent','alternative_website_emailed') ORDER BY id DESC LIMIT 40")
+        .all();
+      trackingLogs = rows.map((r) => {
+        let meta = {};
+        try { meta = JSON.parse(r.meta_json || '{}'); } catch (e) {}
+        const biz = ALL_CATALOG_MAP.get(r.lead_id);
+        return {
+          leadId: r.lead_id,
+          businessName: biz ? biz.businessName : r.lead_id,
+          to: meta.to || '',
+          sender: meta.sender || PRIMARY_COMPANY_EMAIL,
+          mailServer: meta.mailServer || BILLIONMAIL_HOST,
+          smtpOk: meta.smtpOk !== false,
+          billionMailSentSynced: !!meta.billionMailSentSynced,
+          createdAtIst: r.created_at ? formatIstTimeLabel(r.created_at.replace(' ', 'T') + 'Z') : ''
+        };
+      });
+    } catch (e) {}
+
+    return sendJson(res, 200, {
+      ok: true,
+      sender: PRIMARY_COMPANY_EMAIL,
+      mailServer: BILLIONMAIL_HOST,
+      webmailUrl: `https://${BILLIONMAIL_HOST}/`,
+      imapConnected: !!imapProof.imapConnected,
+      imapSentFolderCount: Number(imapProof.sentCount) || 0,
+      imapSentMessages: imapProof.messages || [],
+      imapError: imapProof.error || null,
+      trackingLogs
+    });
+  }
+
   if (req.method === 'POST' && pathname === '/api/engine/deploy-dns') {
     const body = await readJsonBody(req);
     const lead = ALL_CATALOG_MAP.get(body.id);
@@ -3465,6 +3587,8 @@ const server = http.createServer(async (req, res) => {
       liveUrl: `https://web.vimsenterprise.com/hosted/${lead.slug || lead.shortSubdomain || lead.id}`,
       smtpOk: !!smtpResult.ok,
       billionMailSentSynced: !!smtpResult.billionMailSentSynced,
+      sender: PRIMARY_COMPANY_EMAIL,
+      mailServer: BILLIONMAIL_HOST,
       subject: newSubject
     });
     if (lead.emailSendHistory.length > 20) lead.emailSendHistory = lead.emailSendHistory.slice(0, 20);
@@ -3614,6 +3738,8 @@ const server = http.createServer(async (req, res) => {
       liveUrl: publicShareUrl,
       smtpOk: !!smtpResult.ok,
       billionMailSentSynced: !!smtpResult.billionMailSentSynced,
+      sender: PRIMARY_COMPANY_EMAIL,
+      mailServer: BILLIONMAIL_HOST,
       subject: finalSubject
     });
     if (lead.emailSendHistory.length > 20) lead.emailSendHistory = lead.emailSendHistory.slice(0, 20);

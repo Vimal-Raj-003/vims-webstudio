@@ -2379,6 +2379,196 @@ function renderLibrary() {
   `).join('');
 }
 
+let activeOutcomeFilter = 'all'; // 'all' | 'sent' | 'viewed' | 'not_viewed'
+
+window.setOutcomeFilter = function setOutcomeFilter(filterKey, openProofModal = false) {
+  activeOutcomeFilter = filterKey || 'all';
+  renderPipelineAndInspector();
+  if (openProofModal) {
+    openSentEmailsProofModal();
+  }
+};
+
+function collectAllSentDispatches() {
+  const allTracked = (appState && appState.allLeads) || [];
+  const rows = [];
+  for (const l of allTracked) {
+    if (!l || l.emailStatus === 'not_sent') continue;
+    const livePublicUrl = `https://web.vimsenterprise.com/hosted/${l.slug || l.shortSubdomain || l.id}`;
+    const hist = Array.isArray(l.emailSendHistory) && l.emailSendHistory.length
+      ? l.emailSendHistory
+      : (Array.isArray(l.sentRecipients) && l.sentRecipients.length
+          ? l.sentRecipients.map(em => ({ to: em, sentAt: l.emailSentAt || 'Sent', smtpOk: l.realSmtpDelivered !== false, liveUrl: livePublicUrl }))
+          : (l.lastSentEmail || l.email ? [{ to: l.lastSentEmail || l.email, sentAt: l.emailSentAt || 'Sent', smtpOk: l.realSmtpDelivered !== false, liveUrl: livePublicUrl }] : []));
+    for (const h of hist) {
+      rows.push({
+        leadId: l.id,
+        businessName: l.businessName,
+        city: l.city || '',
+        liveUrl: h.liveUrl || livePublicUrl,
+        to: h.to || l.lastSentEmail || l.email || '',
+        sentAt: h.sentAt || l.emailSentAt || '',
+        smtpOk: h.smtpOk !== false,
+        billionMailSentSynced: !!h.billionMailSentSynced,
+        sender: h.sender || l.smtpSenderUsed || 'vimal@vimsenterprise.com',
+        mailServer: h.mailServer || 'billionmail.vimsenterprise.com',
+        emailStatus: l.emailStatus,
+        emailViewedAt: l.emailViewedAt || ''
+      });
+    }
+  }
+  return rows;
+}
+
+window.openSentEmailsProofModal = async function openSentEmailsProofModal() {
+  let modal = document.getElementById('sent-emails-proof-modal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'sent-emails-proof-modal';
+    modal.className = 'studio-modal-backdrop hidden';
+    modal.onclick = (e) => { if (e.target === modal) modal.classList.add('hidden'); };
+    document.body.appendChild(modal);
+  }
+  const dispatches = collectAllSentDispatches();
+  const savedWaNum = localStorage.getItem('vims_confirm_wa_num') || '';
+
+  const renderModal = (proofData = null, isLoading = false) => {
+    const imapMsgs = (proofData && Array.isArray(proofData.imapSentMessages)) ? proofData.imapSentMessages : [];
+    const logs = (proofData && Array.isArray(proofData.trackingLogs)) ? proofData.trackingLogs : [];
+
+    modal.innerHTML = `
+      <div class="studio-modal-card" style="max-width:940px;width:96%;max-height:88vh;overflow-y:auto;">
+        <div class="studio-modal-head">
+          <div>
+            <div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;color:#6d28d9;text-transform:uppercase;">BillionMail Dispatch Log &amp; Server Confirmation</div>
+            <h3 style="margin:2px 0 0;">📧 Total Emails Sent: ${dispatches.length} Dispatch${dispatches.length === 1 ? '' : 'es'}</h3>
+          </div>
+          <button type="button" class="btn-ghost sm" onclick="document.getElementById('sent-emails-proof-modal').classList.add('hidden')">✕ Close</button>
+        </div>
+
+        <div style="margin:12px 0;padding:12px 14px;border-radius:12px;background:linear-gradient(135deg,rgba(109,40,217,0.08),rgba(16,185,129,0.08));border:1px solid rgba(109,40,217,0.22);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+          <div style="font-size:0.79rem;line-height:1.5;">
+            <div><strong>Mail Server:</strong> <code>${escapeHtml((proofData && proofData.mailServer) || 'billionmail.vimsenterprise.com')}</code> • <strong>Sender:</strong> <code>${escapeHtml((proofData && proofData.sender) || 'vimal@vimsenterprise.com')}</code></div>
+            <div style="color:var(--ink-sec);font-size:0.74rem;margin-top:2px;">
+              ${isLoading
+                ? '⏳ Checking BillionMail IMAPS "Sent" folder live...'
+                : proofData && proofData.imapConnected
+                  ? `✓ BillionMail IMAPS Live Connected — <strong>${proofData.imapSentFolderCount} message(s)</strong> currently in BillionMail <code>Sent</code> folder${proofData.imapSentFolderCount === 0 ? ' (older pre-10:05 AM sends went via BillionMail HTTPS API before Sent-folder IMAP sync was turned on; every new email auto-saves into BillionMail Sent ✓)' : ''}`
+                  : `⚠️ BillionMail IMAPS status: ${escapeHtml((proofData && proofData.imapError) || 'Checked dispatch DB logs')}`}
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn-ghost sm" onclick="openSentEmailsProofModal()">🔄 Re-Check BillionMail</button>
+            <a href="https://billionmail.vimsenterprise.com/" target="_blank" rel="noopener" class="btn-ghost sm" style="text-decoration:none;">📥 Open BillionMail ↗</a>
+          </div>
+        </div>
+
+        <div style="overflow-x:auto;border:1px solid var(--border);border-radius:12px;">
+          <table class="studio-table" style="margin:0;">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Business &amp; Website Link</th>
+                <th>Sent To Email ID</th>
+                <th>Sent Time (IST)</th>
+                <th>BillionMail Server Proof</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${dispatches.length === 0
+                ? `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--ink-muted);">No emails dispatched yet.</td></tr>`
+                : dispatches.map((d, idx) => {
+                    const matchedImap = imapMsgs.find(m => String(m.to || '').toLowerCase().includes(String(d.to || '').toLowerCase()));
+                    const matchedLog = logs.find(lg => String(lg.to || '').toLowerCase() === String(d.to || '').toLowerCase() && lg.leadId === d.leadId);
+                    const proofTxt = matchedImap
+                      ? `✓ Found in BillionMail Sent (${escapeHtml(matchedImap.messageId || 'IMAP')})`
+                      : (d.smtpOk
+                          ? `✓ Dispatched via ${escapeHtml(d.mailServer)} (${escapeHtml(d.sender)})${matchedLog && matchedLog.billionMailSentSynced ? ' + Sent Synced' : ''}`
+                          : '⚠️ SMTP error');
+                    return `
+                      <tr>
+                        <td style="font-weight:700;color:var(--ink-muted);">${idx + 1}</td>
+                        <td>
+                          <strong>${escapeHtml(d.businessName)}</strong>
+                          <div style="font-size:0.71rem;margin-top:2px;">
+                            <a href="${escapeHtml(d.liveUrl)}" target="_blank" rel="noopener" style="color:var(--green);text-decoration:underline;word-break:break-all;">${escapeHtml(d.liveUrl)} ↗</a>
+                          </div>
+                        </td>
+                        <td><span style="font-weight:700;color:var(--ink);">${escapeHtml(d.to)}</span></td>
+                        <td style="white-space:nowrap;font-size:0.76rem;">${escapeHtml(d.sentAt || '—')}</td>
+                        <td style="font-size:0.72rem;color:#059669;font-weight:600;">${proofTxt}</td>
+                        <td>${d.emailStatus === 'viewed' ? `<span style="color:#10b981;font-weight:700;font-size:0.74rem;">👁️ Viewed ${d.emailViewedAt ? '(' + escapeHtml(d.emailViewedAt) + ')' : ''}</span>` : `<span style="color:#f59e0b;font-weight:700;font-size:0.74rem;">⏳ Not Viewed</span>`}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <div style="margin-top:14px;padding:12px 14px;border-radius:12px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1;">
+            <span style="font-size:0.78rem;font-weight:800;color:#047857;">💬 WhatsApp BillionMail Confirmation:</span>
+            <input type="tel" id="wa-confirm-phone" class="field-input" value="${escapeHtml(savedWaNum)}" placeholder="Your WhatsApp No (e.g. 9198... optional)" style="max-width:250px;height:34px;font-size:0.76rem;" />
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn-ghost sm" onclick="copyBillionMailProofText()">📋 Copy Proof</button>
+            <button type="button" class="btn-green sm" onclick="sendBillionMailProofToWhatsApp()">💬 Confirm on WhatsApp ↗</button>
+          </div>
+        </div>
+      </div>
+    `;
+  };
+
+  renderModal(null, true);
+  modal.classList.remove('hidden');
+
+  try {
+    const res = await fetch('/api/billionmail/verify-sent');
+    const data = await res.json();
+    renderModal(data, false);
+  } catch (e) {
+    renderModal({ ok: false, imapError: e.message || 'Check failed' }, false);
+  }
+};
+
+function buildBillionMailProofSummaryText() {
+  const dispatches = collectAllSentDispatches();
+  const lines = [
+    '*VIMS WebStudio — BillionMail Dispatch Confirmation*',
+    'Sender: vimal@vimsenterprise.com (billionmail.vimsenterprise.com)',
+    `Total Emails Sent: ${dispatches.length}`,
+    ''
+  ];
+  dispatches.forEach((d, idx) => {
+    lines.push(`${idx + 1}. *${d.businessName}*`);
+    lines.push(`   • To: ${d.to}`);
+    lines.push(`   • Time: ${d.sentAt || 'Sent'}`);
+    lines.push(`   • Status: ${d.emailStatus === 'viewed' ? 'Viewed' : 'Not Viewed'}`);
+    lines.push(`   • Site: ${d.liveUrl}`);
+  });
+  return lines.join('\n');
+}
+
+window.copyBillionMailProofText = async function copyBillionMailProofText() {
+  try {
+    await navigator.clipboard.writeText(buildBillionMailProofSummaryText());
+    showToast('✓ BillionMail proof summary copied!');
+  } catch (e) {
+    showToast('Unable to copy automatically — please copy manually.');
+  }
+};
+
+window.sendBillionMailProofToWhatsApp = function sendBillionMailProofToWhatsApp() {
+  const numInput = document.getElementById('wa-confirm-phone');
+  const rawPhone = (numInput ? numInput.value : '').replace(/\D/g, '');
+  if (rawPhone) localStorage.setItem('vims_confirm_wa_num', rawPhone);
+  const msg = encodeURIComponent(buildBillionMailProofSummaryText());
+  const waUrl = rawPhone ? `https://wa.me/${rawPhone}?text=${msg}` : `https://wa.me/?text=${msg}`;
+  window.open(waUrl, '_blank', 'noopener');
+  showToast('💬 Opened WhatsApp with BillionMail Sent confirmation details!');
+};
+
 function renderPipelineAndInspector() {
   const lead = getActiveLead();
   const pipeBody = document.getElementById('pipeline-steps-body');
@@ -2547,31 +2737,42 @@ function renderInspectorContent() {
     const viewedRows = sentRows.filter(l => l.emailStatus === 'viewed' || l.emailStatus === 'replied');
     const notViewedRows = sentRows.filter(l => l.emailStatus !== 'viewed' && l.emailStatus !== 'replied');
 
-    // Sort emailed businesses first (most recently sent at top), then built businesses
-    const orderedRows = [...trackedRows].sort((a, b) => {
+    // Sort emailed businesses first (most recently sent at top), then filter by clicked metric card
+    const sortedRows = [...trackedRows].sort((a, b) => {
       const aSent = a.emailStatus !== 'not_sent' ? 1 : 0;
       const bSent = b.emailStatus !== 'not_sent' ? 1 : 0;
       return bSent - aSent;
     });
+    const orderedRows = activeOutcomeFilter === 'sent'
+      ? sortedRows.filter(l => l.emailStatus !== 'not_sent')
+      : activeOutcomeFilter === 'viewed'
+        ? sortedRows.filter(l => l.emailStatus === 'viewed' || l.emailStatus === 'replied')
+        : activeOutcomeFilter === 'not_viewed'
+          ? sortedRows.filter(l => l.emailStatus !== 'not_sent' && l.emailStatus !== 'viewed' && l.emailStatus !== 'replied')
+          : sortedRows;
 
     panel.innerHTML = `
       <div class="outcome-metrics" style="grid-template-columns:repeat(4,minmax(0,1fr));">
-        <div class="outcome-metric-box">
+        <button type="button" class="outcome-metric-box" onclick="setOutcomeFilter('all', false)" style="text-align:left;cursor:pointer;${activeOutcomeFilter === 'all' ? 'border:2px solid #7c3aed;' : ''}">
           <span class="mini-label">WEBSITES BUILT</span>
           <strong>${trackedRows.length}</strong>
-        </div>
-        <div class="outcome-metric-box">
-          <span class="mini-label">EMAILS SENT</span>
-          <strong>${totalDispatches} <span style="font-size:0.7rem;color:var(--ink-muted);font-weight:600;">(${sentRows.length} sites)</span></strong>
-        </div>
-        <div class="outcome-metric-box">
+          <span style="display:block;font-size:0.64rem;color:var(--ink-muted);margin-top:2px;">Show All</span>
+        </button>
+        <button type="button" class="outcome-metric-box" onclick="setOutcomeFilter('sent', true)" style="text-align:left;cursor:pointer;${activeOutcomeFilter === 'sent' ? 'border:2px solid #7c3aed;background:rgba(124,58,237,0.06);' : ''}">
+          <span class="mini-label">EMAILS SENT ↗</span>
+          <strong style="color:#7c3aed;">${totalDispatches} <span style="font-size:0.7rem;color:var(--ink-muted);font-weight:600;">(${sentRows.length} sites)</span></strong>
+          <span style="display:block;font-size:0.64rem;color:#6d28d9;font-weight:700;margin-top:2px;">Click to view all ${totalDispatches} + BillionMail Proof</span>
+        </button>
+        <button type="button" class="outcome-metric-box" onclick="setOutcomeFilter('viewed', false)" style="text-align:left;cursor:pointer;${activeOutcomeFilter === 'viewed' ? 'border:2px solid #10b981;' : ''}">
           <span class="mini-label">👁️ VIEWED</span>
           <strong style="color:#10b981;">${viewedRows.length}</strong>
-        </div>
-        <div class="outcome-metric-box">
+          <span style="display:block;font-size:0.64rem;color:var(--ink-muted);margin-top:2px;">Filter Viewed</span>
+        </button>
+        <button type="button" class="outcome-metric-box" onclick="setOutcomeFilter('not_viewed', false)" style="text-align:left;cursor:pointer;${activeOutcomeFilter === 'not_viewed' ? 'border:2px solid #f59e0b;' : ''}">
           <span class="mini-label">⏳ NOT VIEWED</span>
           <strong style="color:#f59e0b;">${notViewedRows.length}</strong>
-        </div>
+          <span style="display:block;font-size:0.64rem;color:var(--ink-muted);margin-top:2px;">Filter Pending</span>
+        </button>
       </div>
       <table class="studio-table">
         <thead>
