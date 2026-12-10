@@ -2187,8 +2187,9 @@ function hydrateBusinessesFromSqlite() {
       engineDb.lockEmailedBusiness(lead, lead.lastSentEmail || lead.ownerEmail || lead.email || '', false);
     }
     uniqueSeq++;
-    // Rebuild already-developed sites one-by-one on startup (sequential queue = no CPU/memory spike) so Library always shows the latest engine output!
-    if (lead.websiteDeveloped) {
+    // Only rebuild developed sites on startup if index.html is missing on disk (avoids 46-site Chromium CPU storms on boot!)
+    const diskSiteIdx = path.join(GENERATED_SITES_DIR, lead.slug || lead.id, 'index.html');
+    if (lead.websiteDeveloped && !fs.existsSync(diskSiteIdx)) {
       startupRebuildQueue = startupRebuildQueue
         .then(() => collectFullBrandData(lead, { hostingerIp: HOSTINGER_VPS_IP, baseDomain: VERCEL_BASE_DOMAIN, useHeadless: false }))
         .then(() => writeWebsiteAndStageGitRepo(lead))

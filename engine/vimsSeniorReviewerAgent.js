@@ -45,7 +45,7 @@ async function inspectRenderedPageWithChrome(targetUrl, { screenshotPath } = {})
         '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
         '--no-first-run', '--no-default-browser-check',
         '--remote-debugging-port=0', `--user-data-dir=${profileDir}`, 'about:blank'
-      ], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+      ], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true, detached: process.platform !== 'win32' });
       let buf = '';
       const t = setTimeout(() => reject(new Error('Chrome launch timeout')), 6000);
       proc.stderr.on('data', (c) => {
@@ -333,7 +333,14 @@ async function inspectRenderedPageWithChrome(targetUrl, { screenshotPath } = {})
     return null;
   } finally {
     try { if (ws) ws.close(); } catch (e) {}
-    try { if (proc) proc.kill('SIGKILL'); } catch (e) {}
+    try {
+      if (proc) {
+        if (process.platform !== 'win32' && proc.pid) process.kill(-proc.pid, 'SIGKILL');
+        else proc.kill('SIGKILL');
+      }
+    } catch (e) {
+      try { if (proc) proc.kill('SIGKILL'); } catch (e2) {}
+    }
     try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch (e) {}
   }
 }

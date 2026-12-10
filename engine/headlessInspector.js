@@ -149,7 +149,7 @@ async function inspectWebsiteWithHeadlessChrome(targetUrl, slug = 'site', audits
         'about:blank'
       ];
 
-      proc = spawn(browserExe, args, { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+      proc = spawn(browserExe, args, { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true, detached: process.platform !== 'win32' });
       let stderrBuf = '';
       const t = setTimeout(() => reject(new Error('Chromium launch timeout')), 6500);
 
@@ -411,9 +411,17 @@ async function inspectWebsiteWithHeadlessChrome(targetUrl, slug = 'site', audits
   } catch (err) {
     return null;
   } finally {
-    if (cdp) cdp.close();
+    if (cdp) {
+      try { await cdp.send('Browser.close').catch(() => {}); } catch (e) {}
+      cdp.close();
+    }
     if (proc) {
-      try { proc.kill('SIGKILL'); } catch (e) {}
+      try {
+        if (process.platform !== 'win32' && proc.pid) process.kill(-proc.pid, 'SIGKILL');
+        else proc.kill('SIGKILL');
+      } catch (e) {
+        try { proc.kill('SIGKILL'); } catch (e2) {}
+      }
     }
     setTimeout(() => {
       try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch (e) {}
