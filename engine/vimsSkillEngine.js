@@ -236,18 +236,18 @@ const VERTICAL_FRONTEND_RECIPES = {
     bg: '#fffbf5', surface: '#ffffff', dark: '#270e10', primary: '#9f1239', accent: '#d97706', text: '#1c120e', muted: '#5f4940',
     navServiceWord: 'Sweets & Gifting', schemaType: 'Store',
     heroFallbackUrls: [
-      'https://images.unsplash.com/photo-1605197584547-c93aa1cd8d0c?auto=format&fit=crop&w=1200&q=82',
-      'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=1200&q=82'
+      'https://theindianeye.com/wp-content/uploads/2023/07/Mysore-Pak.jpg',
+      'https://www.seema.com/wp-content/uploads/2022/06/Kaju-Katli2.jpg'
     ],
     marqueeItems: ['Pure Cow Ghee Signature Mithai', 'Fresh Daily Batch Preparation', 'Traditional Mysurpa, Halwa & Laddus', 'Crisp Handcrafted Karas & Savories', 'Wedding, Corporate & Festive Gift Boxes'],
     selectedSkills: ['Tailwind CSS (v3/v4)', 'Playfair + Plus Jakarta Heritage Typography', 'UI-45 Saffron & Royal Maroon Ivory Palette', 'UI-46 Authentic Mithai & Zero Stock Lock', 'DaisyUI Weight Pills (250g / 500g / 1kg)', 'Magic UI Festive Mithai Marquee', 'Mantine Instant Sweet Search', 'Swiper.js + GLightbox'],
     itemSpecs: [
-      { title: 'Signature Pure Ghee Mysurpa & Heritage Mithai', tag: 'Signature', packSizes: ['250g', '500g', '1kg Box'], query: 'indian sweets mysore pak mithai', fallbackUrl: 'https://images.unsplash.com/photo-1605197584547-c93aa1cd8d0c?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Kaju Katli, Badam & Premium Nut Confections', tag: 'Signature', packSizes: ['250g', '500g', '1kg Gift'], query: 'kaju katli cashew indian sweet box', fallbackUrl: 'https://images.unsplash.com/photo-1589119908995-c6837fa14848?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Traditional Ghee Laddus, Pedas & Halwa', tag: 'Popular', packSizes: ['250g', '500g', '1kg'], query: 'motichoor laddu indian sweets', fallbackUrl: 'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Crisp Mixtures, Butter Murukku & Savory Karas', tag: 'Popular', packSizes: ['200g', '500g', 'Family Pack'], query: 'indian namkeen mixture murukku snack', fallbackUrl: 'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Festive Assorted Mithai & Dry-Fruit Gift Boxes', tag: 'Signature', packSizes: ['500g Assorted', '1kg Royal Box'], query: 'indian festive sweet gift box dry fruits', fallbackUrl: 'https://images.unsplash.com/photo-1599599810769-bcde5a160d32?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Wedding Seer, Corporate Hampers & Bulk Orders', tag: 'Custom', packSizes: ['10+ Boxes', '50+ Hampers', 'Custom Tin'], query: 'indian wedding sweets hamper', fallbackUrl: 'https://images.unsplash.com/photo-1517433670267-08bbd4be890f?auto=format&fit=crop&w=960&q=80' }
+      { title: 'Signature Pure Ghee Mysurpa & Heritage Mithai', tag: 'Signature', packSizes: ['250g', '500g', '1kg Box'], query: 'mysore pak indian sweet', fallbackUrl: 'https://theindianeye.com/wp-content/uploads/2023/07/Mysore-Pak.jpg' },
+      { title: 'Kaju Katli, Badam & Premium Nut Confections', tag: 'Signature', packSizes: ['250g', '500g', '1kg Gift'], query: 'kaju katli indian sweet', fallbackUrl: 'https://www.seema.com/wp-content/uploads/2022/06/Kaju-Katli2.jpg' },
+      { title: 'Traditional Ghee Laddus, Pedas & Halwa', tag: 'Popular', packSizes: ['250g', '500g', '1kg'], query: 'motichoor laddu indian sweet', fallbackUrl: 'https://hebbarskitchen.com/wp-content/uploads/mainPhotos/motichoor-ladoo-recipe-motichoor-laddu-motichur-ladoo-2.jpeg' },
+      { title: 'Crisp Mixtures, Butter Murukku & Savory Karas', tag: 'Popular', packSizes: ['200g', '500g', 'Family Pack'], query: 'murukku south indian mixture snack', fallbackUrl: 'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Festive Assorted Mithai & Dry-Fruit Gift Boxes', tag: 'Signature', packSizes: ['500g Assorted', '1kg Royal Box'], query: 'diwali indian mithai gift box', fallbackUrl: 'https://recipes.net/wp-content/uploads/2022/07/kaju-katli.jpg' },
+      { title: 'Wedding Seer, Corporate Hampers & Bulk Orders', tag: 'Custom', packSizes: ['10+ Boxes', '50+ Hampers', 'Custom Tin'], query: 'indian sweets assortment platter mithai', fallbackUrl: 'https://www.seema.com/wp-content/uploads/2022/06/Kaju-Katli2.jpg' }
     ]
   },
 
@@ -1509,6 +1509,39 @@ function extFromMime(contentType = '', rawUrl = '') {
   return '.jpg';
 }
 
+async function searchCleanItemImageUrls(query = '', vertical = '') {
+  const qClean = String(query || '').trim();
+  if (!qClean) return [];
+  const searchUrl = `https://www.bing.com/images/search?q=${encodeURIComponent(qClean)}&qft=+filterui:photo-photo+filterui:imagesize-large+filterui:aspect-wide&form=IRFLTR`;
+  return new Promise((resolve) => {
+    const req = https.get(searchUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'Accept-Language': 'en-US,en;q=0.9'
+      },
+      timeout: 7500
+    }, (res) => {
+      let body = '';
+      res.on('data', (c) => { if (body.length < 320000) body += c; });
+      res.on('end', () => {
+        const out = [];
+        const re = /murl&quot;:&quot;(https?:\/\/[^&]+?)&quot;/g;
+        let m;
+        while ((m = re.exec(body)) !== null) {
+          const u = m[1].replace(/\\u002f/g, '/');
+          if (/shutterstock|istock|getty|alamy|depositphotos|123rf|dreamstime|vecteezy|canva|pinterest|wikimedia|wikipedia|fbcdn|instagram/i.test(u)) continue;
+          if (vertical === 'indian_sweets_mithai' && /cheesecake|strawberry|cupcake|donut|croissant|muffin|brownie|pastry/i.test(u)) continue;
+          if (!out.includes(u)) out.push(u);
+          if (out.length >= 4) break;
+        }
+        resolve(out);
+      });
+    });
+    req.on('error', () => resolve([]));
+    req.on('timeout', () => { try { req.destroy(); } catch (e) {} resolve([]); });
+  });
+}
+
 async function persistLocalSiteAssets(lead, repoDir) {
   const recipe = selectFrontendMicroserviceRecipe(lead);
   const audit = lead.liveAuditData || {};
@@ -1541,7 +1574,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
   const markerFile = path.join(assetsDir, '.vertical_lock');
   const manifestFile = path.join(assetsDir, '.asset_manifest.json');
   const prevVertical = fs.existsSync(markerFile) ? fs.readFileSync(markerFile, 'utf8').trim() : '';
-  const verticalOrVersionChanged = prevVertical !== `${recipe.vertical}:v6_1600hd_clean`;
+  const verticalOrVersionChanged = prevVertical !== `${recipe.vertical}:v8_exact_item_matched`;
   let prevManifest = {};
   try {
     if (!verticalOrVersionChanged && fs.existsSync(manifestFile)) {
@@ -1555,7 +1588,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
         fs.unlinkSync(path.join(assetsDir, existingF));
       }
     }
-    fs.writeFileSync(markerFile, `${recipe.vertical}:v6_1600hd_clean`, 'utf8');
+    fs.writeFileSync(markerFile, `${recipe.vertical}:v8_exact_item_matched`, 'utf8');
   } catch (e) {}
 
   for (let i = 0; i < realPhotos.length; i++) {
@@ -1628,10 +1661,15 @@ async function persistLocalSiteAssets(lead, repoDir) {
         }
 
         const candidateUrls = [];
-        if (cleanSpecUrl) candidateUrls.push(cleanSpecUrl);
+        const hasBannedDishUrl = /1589119908995|1517433670267/i.test(cleanSpecUrl);
+        if (spec.query) {
+          const liveMatches = await searchCleanItemImageUrls(spec.query, recipe.vertical).catch(() => []);
+          for (const lu of liveMatches) candidateUrls.push(lu);
+        }
+        if (cleanSpecUrl && !hasBannedDishUrl) candidateUrls.push(cleanSpecUrl);
 
         for (const cUrl of candidateUrls) {
-          const downloaded = await proxyBusinessAsset(cUrl, 'https://unsplash.com/').catch(() => null);
+          const downloaded = await proxyBusinessAsset(cUrl, 'https://www.bing.com/').catch(() => null);
           if (downloaded && downloaded.buffer && isQualityProductOrShowcaseBuffer(downloaded.buffer)) {
             fs.writeFileSync(path.join(assetsDir, fname), downloaded.buffer);
             nextManifest[fname] = cUrl;

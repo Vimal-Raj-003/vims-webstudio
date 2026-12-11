@@ -892,6 +892,16 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
         }
       } catch (e) {}
     }
+    const vLockPath = path.join(assetsDir, '.vertical_lock');
+    const manifestPath = path.join(assetsDir, '.asset_manifest.json');
+    const vLockVal = fs.existsSync(vLockPath) ? fs.readFileSync(vLockPath, 'utf8').trim() : '';
+    const manifestTxt = fs.existsSync(manifestPath) ? fs.readFileSync(manifestPath, 'utf8') : '';
+    if (!vLockVal.endsWith(':v8_exact_item_matched') || /1589119908995|1517433670267/i.test(manifestTxt)) {
+      issuesDetected.push('Outdated or mismatched dish/item image cache detected — re-fetching exact business & dish-matched photography.');
+      needFreshAssetPersist = true;
+      needsRebuild = true;
+      fixesApplied.push('Replaced generic/mismatched fallback photos with item-matched dish & product photography.');
+    }
     if (purgedBadImgs > 0) {
       issuesDetected.push(`Detected ${purgedBadImgs} image(s) in /assets/ with mismatched aspect ratio or low resolution that would cut/slice subjects.`);
       needFreshAssetPersist = true;
@@ -899,9 +909,9 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
       fixesApplied.push(`Purged ${purgedBadImgs} aspect-mismatched/cropped image(s) and replaced with clean landscape-framed photography.`);
     }
   }
-  if (!html.includes('data-floating-dock="modern-glass-pill"') || !/data-hero-mode="(full-bleed-bg-slider|editorial-split-arch|centered-atelier|magazine-glass-bento|bento-showcase)"/.test(html)) {
-    issuesDetected.push('Legacy boxed hero or stacked circular floating buttons detected — upgrading to Full-Bleed Background Slider & Modern Glass Pill Dock.');
-    fixesApplied.push('Upgraded Hero to Full-Bleed Edge-to-Edge Background Slider & replaced stacked blobs with a compact 2026 Glass Pill Dock.');
+  if (html.includes('data-floating-dock=') || !/data-hero-mode="(full-bleed-bg-slider|editorial-split-arch|centered-atelier|magazine-glass-bento|bento-showcase)"/.test(html)) {
+    issuesDetected.push('Legacy floating pill overlap or boxed hero detected — upgrading to unobstructed modern layout.');
+    fixesApplied.push('Removed floating overlay dock & upgraded Hero layout.');
     needsRebuild = true;
   }
 
