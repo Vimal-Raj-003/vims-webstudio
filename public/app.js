@@ -2930,7 +2930,7 @@ function renderPipelineAndInspector() {
   if (!lead) {
     pipeTarget.textContent = 'Standby';
     progWrap.classList.add('hidden');
-    readyBanner.classList.add('hidden');
+    if (readyBanner) readyBanner.classList.add('hidden');
     pipeBody.innerHTML = `<p class="empty-muted">Select a business to build.</p>`;
     renderInspectorContent();
     return;
@@ -2942,7 +2942,7 @@ function renderPipelineAndInspector() {
     pipeTarget.textContent = lead.shortSubdomain;
     progWrap.classList.remove('hidden');
     progFill.style.width = '18%';
-    readyBanner.classList.add('hidden');
+    if (readyBanner) readyBanner.classList.add('hidden');
     const aKey0 = `${lead.id}:audit:0`;
     const aKey1 = `${lead.id}:audit:1`;
     pipeBody.innerHTML = `
@@ -3010,8 +3010,8 @@ function renderPipelineAndInspector() {
     `;
   }).join('');
 
-  // Show READY TO SEND banner ONLY after all build + Senior 10-Yr Agent Review steps finish!
-  if (isComplete) {
+  // Show READY TO SEND banner ONLY if mounted in DOM
+  if (isComplete && readyBanner) {
     readyBanner.classList.remove('hidden');
     const descEl = document.getElementById('ready-banner-desc');
     const seniorBtn = document.getElementById('btn-senior-audit-report');
@@ -3072,7 +3072,7 @@ function renderPipelineAndInspector() {
       approveBtn.textContent = '✉ Send';
       if (rebuildSendBtn) rebuildSendBtn.classList.add('hidden');
     }
-  } else {
+  } else if (readyBanner) {
     readyBanner.classList.add('hidden');
   }
 
@@ -3374,7 +3374,7 @@ function renderInspectorContent() {
         <span id="preview-step-status-label" class="mini-label" style="color:${(sr && !sr.approvedBySeniorAgent) ? '#f59e0b' : 'var(--green)'};">${escapeHtml(activeStepTitle)}</span>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
           <button type="button" class="btn-ghost sm" style="padding:5px 10px;font-size:0.72rem;border-color:rgba(16,185,129,0.45);color:#10b981;font-weight:700;" onclick="openSeniorAgentAuditModal()">
-            👨‍💻 Senior Audit
+            👨‍💻 Senior Audit (${sr ? sr.qualityScore : 100}/100${(sr && sr.issuesFoundCount > 0) ? ` · ${sr.issuesFoundCount} Fixed` : ''})
           </button>
           <button type="button" class="btn-ghost sm" style="padding:5px 10px;font-size:0.72rem;border-color:rgba(56,189,248,0.55);font-weight:700;" onclick="editAndRedesignActiveWebsite()" title="Switch to a different design pattern">
             🔄 Switch Pattern
