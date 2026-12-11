@@ -14,6 +14,7 @@ let buildStartTime = 0;
 let recognition = null;
 let isRecordingVoice = false;
 let studioAuthenticated = false;
+const INSTABOX_HOST_ORIGIN = 'https://4600-agrdmvveixydgetclyc7gzeaju.instabox.tech';
 const clearedBox1LeadIds = new Set(JSON.parse(localStorage.getItem('vims_cleared_box1_ids') || '[]'));
 const saveClearedBox1 = () => { try { localStorage.setItem('vims_cleared_box1_ids', JSON.stringify(Array.from(clearedBox1LeadIds))); } catch (e) {} };
 window.handleBox1EmailInput = function handleBox1EmailInput(leadId, val) {
@@ -1482,7 +1483,7 @@ window.sendWebsiteFromEmailTab = async function sendWebsiteFromEmailTab(mode = '
   btns.forEach((b) => { b.disabled = true; });
   showTopLoader(true);
   try {
-    const cleanLiveUrl = `https://web.vimsenterprise.com/hosted/${lead.slug || lead.shortSubdomain || lead.id}`;
+    const cleanLiveUrl = `${INSTABOX_HOST_ORIGIN}/hosted/${lead.slug || lead.shortSubdomain || lead.id}`;
     let finalBody = body || (lead.emailPitch && lead.emailPitch.body) || '';
     finalBody = finalBody
       .replace(/https?:\/\/[0-9a-z-]+\.instabox\.tech\/hosted\/[a-z0-9_-]+/gi, cleanLiveUrl)
@@ -1588,11 +1589,14 @@ function renderDirectShareBar(lead, publicLiveShareUrl = '') {
   } catch (e) {}
 
   const slug = lead.slug || lead.shortSubdomain || lead.id;
-  const fallbackUrl = publicLiveShareUrl || `https://web.vimsenterprise.com/hosted/${slug}`;
+  const fallbackUrl = publicLiveShareUrl || `${INSTABOX_HOST_ORIGIN}/hosted/${slug}`;
   const fallbackOwnerEmail = (lead.ownerEmail || lead.email || '').trim();
-  const savedLink = (window.customDirectShareLinks && window.customDirectShareLinks[lead.id] !== undefined)
+  const rawSavedLink = (window.customDirectShareLinks && window.customDirectShareLinks[lead.id] !== undefined)
     ? window.customDirectShareLinks[lead.id]
     : fallbackUrl;
+  const savedLink = (rawSavedLink === `https://web.vimsenterprise.com/hosted/${slug}`)
+    ? fallbackUrl
+    : rawSavedLink;
   const savedEmail1 = (window.customBox1EmailValues && window.customBox1EmailValues[lead.id] !== undefined)
     ? window.customBox1EmailValues[lead.id]
     : (clearedBox1LeadIds.has(lead.id) ? '' : fallbackOwnerEmail);
@@ -1735,7 +1739,7 @@ window.sendDirectWebsiteLinkToEmails = async function sendDirectWebsiteLinkToEma
   showTopLoader(true);
   try {
     const leadSlug = String(lead.slug || lead.shortSubdomain || lead.id || '').toLowerCase();
-    const defaultUrl = `https://web.vimsenterprise.com/hosted/${lead.slug || lead.shortSubdomain || lead.id}`;
+    const defaultUrl = `${INSTABOX_HOST_ORIGIN}/hosted/${lead.slug || lead.shortSubdomain || lead.id}`;
     const cleanLink = normalizedInputLink;
     const isSameLeadLink = cleanLink.toLowerCase() === defaultUrl.toLowerCase() || (leadSlug && cleanLink.toLowerCase().includes(leadSlug));
 
@@ -2707,7 +2711,7 @@ function collectAllSentDispatches() {
   const rows = [];
   for (const l of allTracked) {
     if (!l || l.emailStatus === 'not_sent') continue;
-    const livePublicUrl = `https://web.vimsenterprise.com/hosted/${l.slug || l.shortSubdomain || l.id}`;
+    const livePublicUrl = `${INSTABOX_HOST_ORIGIN}/hosted/${l.slug || l.shortSubdomain || l.id}`;
     const hist = Array.isArray(l.emailSendHistory) && l.emailSendHistory.length
       ? l.emailSendHistory
       : (Array.isArray(l.sentRecipients) && l.sentRecipients.length
@@ -3156,7 +3160,7 @@ function renderInspectorContent() {
                   const feCount = (skProf.frontendCodes || []).length || 9;
                   const beCount = (skProf.backendCodes || []).length || 5;
                   const secCount = (skProf.securityCodes || []).length || 10;
-                  const livePublicUrl = `https://web.vimsenterprise.com/hosted/${l.slug || l.shortSubdomain || l.id}`;
+                  const livePublicUrl = `${INSTABOX_HOST_ORIGIN}/hosted/${l.slug || l.shortSubdomain || l.id}`;
                   const hist = Array.isArray(l.emailSendHistory) && l.emailSendHistory.length
                     ? l.emailSendHistory
                     : (Array.isArray(l.sentRecipients) && l.sentRecipients.length
@@ -3348,7 +3352,7 @@ function renderInspectorContent() {
       : `✓ Senior Agent Approved (100/100) · ${lead.businessName}`;
 
     const cleanSlugForLive = lead.slug || lead.shortSubdomain || lead.id;
-    const publicLiveShareUrl = `https://web.vimsenterprise.com/hosted/${cleanSlugForLive}`;
+    const publicLiveShareUrl = `${INSTABOX_HOST_ORIGIN}/hosted/${cleanSlugForLive}`;
     const modStamp = lead.modifyStamp || 0;
     const iframeSrc = `${lead.previewUrl}?stage=${previewStage}&v=${lead.themeVariant || 0}&m=${modStamp}&engine=3d2026`;
     const iframeKey = `${lead.id}|${previewStage}|${lead.themeVariant || 0}|${modStamp}`;
@@ -3455,8 +3459,9 @@ function renderInspectorContent() {
   if (activeInspectorTab === 'email') {
     const pitch = lead.emailPitch || { subject: '', body: '' };
     const ownerEm = (lead.ownerEmail || lead.email || '').trim();
-    const cleanLiveUrl = `https://web.vimsenterprise.com/hosted/${lead.slug || lead.shortSubdomain || lead.id}`;
+    const cleanLiveUrl = `${INSTABOX_HOST_ORIGIN}/hosted/${lead.slug || lead.shortSubdomain || lead.id}`;
     const syncedPitchBody = String(pitch.body || '')
+      .replace(/https?:\/\/web\.vimsenterprise\.com\/hosted\/[a-z0-9_-]+/gi, cleanLiveUrl)
       .replace(/https?:\/\/[0-9a-z-]+\.instabox\.tech\/hosted\/[a-z0-9_-]+/gi, cleanLiveUrl);
     panel.innerHTML = `
       <div class="field-block" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">

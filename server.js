@@ -158,7 +158,7 @@ function buildMimeWithHtmlAndTracking({ fromName, fromEmail, recipient, subject,
     })
     .replace(/\r?\n/g, '<br/>');
 
-  const trackHost = 'https://web.vimsenterprise.com';
+  const trackHost = INSTABOX_PUBLIC_URL;
   const pixelTag = leadId
     ? `<img src="${trackHost}/api/track/open/${encodeURIComponent(leadId)}.gif" width="1" height="1" alt="" style="display:none;border:0;" />`
     : '';
@@ -392,7 +392,7 @@ function sendViaBillionMailHttpsApi({ to, subject, bodyText, leadId }) {
         return `<a href="${href}" style="color:#6d28d9;font-weight:700;text-decoration:underline;">${rawUrl}</a>`;
       })
       .replace(/\r?\n/g, '<br/>') +
-      (leadId ? `<img src="https://web.vimsenterprise.com/api/track/open/${encodeURIComponent(leadId)}.gif" width="1" height="1" alt="" style="display:none;" />` : '');
+      (leadId ? `<img src="${INSTABOX_PUBLIC_URL}/api/track/open/${encodeURIComponent(leadId)}.gif" width="1" height="1" alt="" style="display:none;" />` : '');
 
     const payload = JSON.stringify({
       recipient,
@@ -3758,7 +3758,7 @@ const server = http.createServer(async (req, res) => {
     lead.emailSendHistory.unshift({
       to: lead.email,
       sentAt: nowStr,
-      liveUrl: `https://web.vimsenterprise.com/hosted/${lead.slug || lead.shortSubdomain || lead.id}`,
+      liveUrl: `${INSTABOX_PUBLIC_URL}/hosted/${lead.slug || lead.shortSubdomain || lead.id}`,
       smtpOk: !!smtpResult.ok,
       billionMailSentSynced: !!smtpResult.billionMailSentSynced,
       sender: PRIMARY_COMPANY_EMAIL,
@@ -3858,8 +3858,8 @@ const server = http.createServer(async (req, res) => {
       hour12: true
     });
     lead.gitStatus = 'pushed_and_deployed';
-    lead.deployedLiveUrl = `${INSTABOX_PUBLIC_URL}/hosted/${lead.shortSubdomain || lead.slug}`;
-    const publicShareUrl = `https://web.vimsenterprise.com/hosted/${lead.slug || lead.shortSubdomain || lead.id}`;
+    lead.deployedLiveUrl = `${INSTABOX_PUBLIC_URL}/hosted/${lead.slug || lead.shortSubdomain || lead.id}`;
+    const publicShareUrl = lead.deployedLiveUrl;
     const customShareLink = (typeof body.customShareLink === 'string' && /^https?:\/\//i.test(body.customShareLink.trim()))
       ? body.customShareLink.trim()
       : '';
@@ -3885,9 +3885,10 @@ const server = http.createServer(async (req, res) => {
         ? body.customEmailBody.trim()
         : (lead.emailPitch ? lead.emailPitch.body : '');
 
-    // Keep user's custom pasted link verbatim if supplied; otherwise normalize to branded https://web.vimsenterprise.com/hosted/...!
+    // Keep user's custom pasted link verbatim if supplied; otherwise normalize to InstaBox hosted URL!
     if (!customShareLink) {
       rawBodyTxt = rawBodyTxt
+        .replace(/https?:\/\/web\.vimsenterprise\.com\/hosted\/[a-z0-9_-]+/gi, effectiveLiveUrl)
         .replace(/https?:\/\/[a-z0-9-]+\.vimsenterprise\.com(?![a-z\/])/gi, (m) => (/billionmail|www|web/i.test(m) ? m : effectiveLiveUrl))
         .replace(/https?:\/\/[0-9a-z-]+\.instabox\.tech\/hosted\/[a-z0-9_-]+/gi, effectiveLiveUrl)
         .replace(/http:\/\/localhost:\d+\/hosted\/[a-z0-9_-]+/gi, effectiveLiveUrl);
