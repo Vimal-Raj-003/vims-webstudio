@@ -573,9 +573,21 @@ async function collectFullBrandData(lead, { hostingerIp, baseDomain, useHeadless
     if (/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(em)) mailtoMatches.push(em);
   }
   const regexEmails = (combinedHtml.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || []);
-  const emailMatches = [...mailtoMatches, ...regexEmails].filter(
+  const rawEmailMatches = [...mailtoMatches, ...regexEmails].filter(
     e => !/(example|sentry|wixpress|schema|w3\.org|cloudflare|wordpress|yoursite|yourdomain|\.png|\.jpg|\.webp|\.gif|\.svg|\.css|\.js)/i.test(e)
   );
+  const seenEmails = new Set();
+  const emailMatches = [];
+  for (const em of rawEmailMatches) {
+    const low = String(em || '').trim().toLowerCase();
+    if (low && !seenEmails.has(low)) {
+      seenEmails.add(low);
+      emailMatches.push(String(em).trim());
+    }
+  }
+  if (emailMatches.length) {
+    lead.collectedEmails = emailMatches.slice(0, 4);
+  }
   if (emailMatches[0]) {
     lead.ownerEmail = emailMatches[0];
     if (!lead.customEmailProvided && (!lead.email || /^(info|contact)@/.test(lead.email))) {
@@ -583,6 +595,12 @@ async function collectFullBrandData(lead, { hostingerIp, baseDomain, useHeadless
     }
   } else if (!lead.ownerEmail && lead.email) {
     lead.ownerEmail = lead.email;
+  }
+  const primaryLow = String(lead.ownerEmail || lead.email || '').trim().toLowerCase();
+  const secondScraped = emailMatches.find(e => e.toLowerCase() !== primaryLow)
+    || (lead.email && String(lead.email).trim().toLowerCase() !== primaryLow ? String(lead.email).trim() : '');
+  if (secondScraped) {
+    lead.secondaryEmail = secondScraped;
   }
 
   // UI-46: Extract Full Official Street Address + PIN/ZIP, City Locality, Social Links & Real Phone from the client's real website!

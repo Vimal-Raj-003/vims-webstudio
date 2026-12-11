@@ -1524,6 +1524,32 @@ window.sendWebsiteFromEmailTab = async function sendWebsiteFromEmailTab(mode = '
   }
 };
 
+function getLeadAutoEmails(lead) {
+  if (!lead) return { primaryEmail: '', secondaryEmail: '' };
+  const isValid = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s || '').trim());
+  const candidates = [];
+  const seen = new Set();
+  const pushEmail = (val) => {
+    const clean = String(val || '').trim();
+    const low = clean.toLowerCase();
+    if (clean && isValid(clean) && !seen.has(low)) {
+      seen.add(low);
+      candidates.push(clean);
+    }
+  };
+  pushEmail(lead.ownerEmail);
+  pushEmail(lead.email);
+  pushEmail(lead.secondaryEmail);
+  pushEmail(lead.alternateEmail);
+  if (Array.isArray(lead.collectedEmails)) {
+    lead.collectedEmails.forEach(pushEmail);
+  }
+  return {
+    primaryEmail: candidates[0] || '',
+    secondaryEmail: candidates[1] || ''
+  };
+}
+
 window.saveDirectShareField = function saveDirectShareField(leadId, field, value) {
   if (!leadId) return;
   const valStr = String(value == null ? '' : value);
@@ -1590,19 +1616,22 @@ function renderDirectShareBar(lead, publicLiveShareUrl = '') {
 
   const slug = lead.slug || lead.shortSubdomain || lead.id;
   const fallbackUrl = publicLiveShareUrl || `${INSTABOX_HOST_ORIGIN}/hosted/${slug}`;
-  const fallbackOwnerEmail = (lead.ownerEmail || lead.email || '').trim();
+  const { primaryEmail: fallbackOwnerEmail, secondaryEmail: autoSecondaryEmail } = getLeadAutoEmails(lead);
   const rawSavedLink = (window.customDirectShareLinks && window.customDirectShareLinks[lead.id] !== undefined)
     ? window.customDirectShareLinks[lead.id]
     : fallbackUrl;
   const savedLink = (rawSavedLink === `https://web.vimsenterprise.com/hosted/${slug}`)
     ? fallbackUrl
     : rawSavedLink;
-  const savedEmail1 = (window.customBox1EmailValues && window.customBox1EmailValues[lead.id] !== undefined)
+  // Always auto-fill Box 1 with primary business email unless user typed a non-empty override in this session
+  const sessionCustomE1 = (window.customBox1EmailValues && typeof window.customBox1EmailValues[lead.id] === 'string' && window.customBox1EmailValues[lead.id].trim())
     ? window.customBox1EmailValues[lead.id]
-    : (clearedBox1LeadIds.has(lead.id) ? '' : fallbackOwnerEmail);
-  const savedEmail2 = (window.customBox2EmailValues && window.customBox2EmailValues[lead.id] !== undefined)
+    : '';
+  const savedEmail1 = sessionCustomE1 || fallbackOwnerEmail;
+  const sessionCustomE2 = (window.customBox2EmailValues && typeof window.customBox2EmailValues[lead.id] === 'string' && window.customBox2EmailValues[lead.id].trim())
     ? window.customBox2EmailValues[lead.id]
     : '';
+  const savedEmail2 = sessionCustomE2 || autoSecondaryEmail;
 
   const safeId = escapeHtml(lead.id);
   const jsId = escapeHtml(String(lead.id).replace(/'/g, "\\'"));
@@ -3458,7 +3487,7 @@ function renderInspectorContent() {
 
   if (activeInspectorTab === 'email') {
     const pitch = lead.emailPitch || { subject: '', body: '' };
-    const ownerEm = (lead.ownerEmail || lead.email || '').trim();
+    const { primaryEmail: ownerEm, secondaryEmail: secondEm } = getLeadAutoEmails(lead);
     const cleanLiveUrl = `${INSTABOX_HOST_ORIGIN}/hosted/${lead.slug || lead.shortSubdomain || lead.id}`;
     const syncedPitchBody = String(pitch.body || '')
       .replace(/https?:\/\/web\.vimsenterprise\.com\/hosted\/[a-z0-9_-]+/gi, cleanLiveUrl)
@@ -3467,20 +3496,17 @@ function renderInspectorContent() {
       <div class="field-block" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
-            <label class="mini-label" style="margin:0;">1. BUSINESS EMAIL ID (OPTIONAL)</label>
-            <div style="display:flex;gap:4px;">
-              ${ownerEm ? `<button type="button" class="btn-ghost sm" style="font-size:0.68rem;padding:2px 7px;" onclick="clearedBox1LeadIds.delete('${escapeHtml(lead.id)}');document.getElementById('insp-email-to').value='${escapeHtml(ownerEm.replace(/'/g, "\\'"))}'">🏢 Fill Owner</button>` : ''}
-              <button type="button" class="btn-ghost sm" style="font-size:0.68rem;padding:2px 7px;" onclick="clearBox1Email('${escapeHtml(lead.id)}','insp-email-to')">✕ Clear</button>
-            </div>
+            <label class="mini-label" style="margin:0;">1. BUSINESS EMAIL ID (AUTO-FILLED)</label>
+            <button type="button" class="btn-ghost sm" style="font-size:0.68rem;padding:2px 7px;" onclick="const el=document.getElementById('insp-email-to');if(el){el.value='';el.focus();}">✕ Clear</button>
           </div>
-          <input type="email" id="insp-email-to" class="field-input" style="margin:0;" placeholder="Business email (or leave empty to skip)" value="${clearedBox1LeadIds.has(lead.id) ? '' : escapeHtml(ownerEm)}" oninput="handleBox1EmailInput('${escapeHtml(lead.id)}', this.value)" />
+          <input type="email" id="insp-email-to" class="field-input" style="margin:0;" placeholder="Business email ID 1..." value="${escapeHtml(ownerEm)}" />
         </div>
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
-            <label class="mini-label" style="margin:0;color:var(--green);">2. PERSONAL / PRIVATE EMAIL ID</label>
-            <button type="button" class="btn-ghost sm" style="font-size:0.68rem;padding:2px 7px;" onclick="clearBox1Email('${escapeHtml(lead.id)}','insp-email-to');document.getElementById('insp-email-to-2').focus();">Use Personal Only</button>
+            <label class="mini-label" style="margin:0;color:var(--green);">2. EMAIL ID 2 (OPTIONAL)</label>
+            <button type="button" class="btn-ghost sm" style="font-size:0.68rem;padding:2px 7px;" onclick="const el=document.getElementById('insp-email-to-2');if(el){el.value='';el.focus();}">✕ Clear</button>
           </div>
-          <input type="email" id="insp-email-to-2" class="field-input" style="margin:0;border-color:var(--green-border);" placeholder="Type personal / private email ID here..." value="" />
+          <input type="email" id="insp-email-to-2" class="field-input" style="margin:0;border-color:var(--green-border);" placeholder="Email ID 2 (optional — auto-fills if 2nd email found)" value="${escapeHtml(secondEm)}" />
         </div>
       </div>
       <div class="field-block">
