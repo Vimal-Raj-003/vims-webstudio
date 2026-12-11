@@ -1525,10 +1525,12 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
               <div onclick="openItemModal(${idx})" class="group cursor-pointer rounded-3xl bg-white/90 backdrop-blur-md border border-black/5 p-3 shadow-[0_18px_45px_-14px_rgba(15,23,42,0.12)] hover:-translate-y-1.5 transition duration-400">
                 <div class="aspect-[16/10] rounded-2xl overflow-hidden relative mb-3.5">
                   ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover object-[50%_20%] group-hover:scale-105 transition duration-700" />` : ''}
-                  <span class="absolute top-3 left-3 px-3 py-1 rounded-full bg-slate-950/80 text-white text-[10px] font-extrabold uppercase tracking-wider">0${idx + 1} • Chef Pick</span>
-                  <span class="absolute bottom-3 right-3 px-3 py-1 rounded-full text-white text-xs font-extrabold shadow-md" style="background:var(--primary);">${esc(loc.currency)}${it.unitPrice}</span>
                 </div>
                 <div class="px-2 pb-2">
+                  <div class="flex items-center justify-between gap-2 mb-1">
+                    <span class="text-[10.5px] font-extrabold uppercase tracking-wider" style="color:var(--primary);">0${idx + 1} · ${esc(it.tag)}</span>
+                    <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-md text-white shrink-0" style="background:var(--primary);">${esc(loc.currency)}${it.unitPrice}</span>
+                  </div>
                   <h3 class="text-base font-extrabold text-slate-950 mb-1" style="font-family:var(--font-head);">${esc(it.title)}</h3>
                   <p class="text-xs text-slate-600 line-clamp-2">${esc(it.desc)}</p>
                 </div>
@@ -2074,10 +2076,12 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             <div>
               <div class="aspect-square overflow-hidden bg-slate-100 relative cursor-pointer" onclick="openItemModal(${idx})">
                 ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover object-[50%_20%] group-hover:scale-105 transition duration-500" onerror="this.parentElement.style.display='none'" />` : ''}
-                <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-md bg-white/95 text-[10px] font-extrabold uppercase text-slate-900 shadow-xs">${esc(card.tag)}</span>
-                <span class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-slate-950/90 text-white text-xs font-extrabold">${esc(loc.currency)}<span data-price-idx="${idx}">${card.unitPrice}</span></span>
               </div>
               <div class="p-4">
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <span class="text-[10px] font-extrabold uppercase tracking-wider" style="color:var(--primary);">${esc(card.tag)}</span>
+                  <span class="shrink-0 font-extrabold text-xs px-2.5 py-0.5 rounded-md text-white" style="background:var(--primary);">${esc(loc.currency)}<span data-price-idx="${idx}">${card.unitPrice}</span></span>
+                </div>
                 <h3 class="text-sm sm:text-[15.5px] font-extrabold text-slate-950 mb-1.5 line-clamp-2" style="font-family:var(--font-head);">${esc(card.title)}</h3>
                 <p class="text-xs leading-relaxed line-clamp-2 mb-3" style="color:var(--muted);">${esc(card.desc)}</p>
                 ${Array.isArray(card.packSizes) && card.packSizes.length ? `
@@ -2142,14 +2146,15 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
               ${card.photo ? `
                 <div class="${p.cardVariant === 'spotlight-lookbook' ? 'aspect-[4/3]' : 'aspect-[16/10]'} overflow-hidden bg-slate-100 relative cursor-pointer" onclick="openItemModal(${idx})">
                   <img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover object-[50%_20%] group-hover:scale-105 transition duration-700" onerror="this.parentElement.style.display='none'" />
-                  <div class="absolute inset-0 bg-gradient-to-t from-slate-950/45 via-transparent to-transparent pointer-events-none"></div>
-                  <span class="absolute top-3.5 left-3.5 px-3 py-1 rounded-full bg-white/95 backdrop-blur-md border border-white/70 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-900 shadow-sm">0${idx + 1} · ${esc(card.tag)}</span>
-                  ${lead._activeBackend.hasCommerceCart ? `<span class="absolute bottom-3.5 right-3.5 px-3 py-1 rounded-full bg-slate-950/88 backdrop-blur-md border border-white/15 text-white text-xs font-extrabold shadow-md">${esc(loc.currency)}<span data-price-idx="${idx}">${card.unitPrice}</span></span>` : ''}
                 </div>
               ` : `
                 <div class="h-2 w-full" style="background:linear-gradient(90deg, var(--primary), var(--accent));"></div>
               `}
               <div class="p-6">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="text-[10.5px] font-extrabold uppercase tracking-wider" style="color:var(--primary);">0${idx + 1} · ${esc(card.tag)}</span>
+                  ${lead._activeBackend.hasCommerceCart ? `<span class="px-2.5 py-0.5 rounded-md text-white text-xs font-extrabold shrink-0" style="background:var(--primary);">${esc(loc.currency)}<span data-price-idx="${idx}">${card.unitPrice}</span></span>` : ''}
+                </div>
                 <h3 class="text-[18.5px] font-extrabold text-slate-950 mb-2 leading-snug" style="font-family:var(--font-head);">${esc(card.title)}</h3>
                 <p class="text-sm leading-relaxed mb-4" style="color:var(--muted);">${esc(card.desc)}</p>
                 ${recipe.enablePackPills && Array.isArray(card.packSizes) && card.packSizes.length ? `
@@ -2604,17 +2609,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     </div>
   </div>
 
-  <!-- UI-47 Modern Sleek Glass Floating Concierge Pill (Zero Dated Stacked Circle Blobs!) -->
-  <div class="floating-cta no-print fixed bottom-4 right-4 z-30 inline-flex items-center gap-1.5 p-1.5 rounded-full bg-slate-950/90 backdrop-blur-md border border-white/15 shadow-[0_14px_34px_rgba(15,23,42,0.28)]" data-floating-dock="modern-glass-pill">
-    ${waDigits.length >= 10 ? `
-      <a href="https://wa.me/${esc(waDigits)}?text=${encodeURIComponent(`Hello ${lead.businessName}, I visited your website and would like to enquire.`)}" target="_blank" rel="noopener" title="Chat on WhatsApp" class="px-3 py-2 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 text-[11px] font-bold inline-flex items-center gap-1.5 transition">
-        ${SVG.wa} <span>WhatsApp</span>
-      </a>
-    ` : ''}
-    <a href="tel:${esc(dialDigits)}" title="Call Direct Desk" class="px-3.5 py-2 rounded-full text-white text-[11px] font-bold inline-flex items-center gap-1.5 transition hover:opacity-95 shadow-sm" style="background:var(--primary);">
-      ${SVG.phone} <span>Call Desk</span>
-    </a>
-  </div>
+  <!-- Unobstructed 2026 Design: Direct WhatsApp & Call Desk live in Header, Hero & Footer (zero floating corner overlays!) -->
 
   <!-- Official Razorpay Checkout SDK + Lightweight Slider/Lightbox (Zero Heavy Scroll Hijackers!) -->
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>

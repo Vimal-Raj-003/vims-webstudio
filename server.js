@@ -2280,14 +2280,33 @@ function processInstantAIChat(text, providerId) {
 }
 
 function sendJson(res, statusCode, payload) {
+  const jsonStr = JSON.stringify(payload);
+  const req = res._req;
+  const acceptEnc = req && req.headers ? String(req.headers['accept-encoding'] || '') : '';
+  if (jsonStr.length > 1024 && /\bgzip\b/i.test(acceptEnc)) {
+    const gz = zlib.gzipSync(jsonStr);
+    res.writeHead(statusCode, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Encoding': 'gzip',
+      'Content-Length': gz.length,
+      'Vary': 'Accept-Encoding',
+      'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+      'Pragma': 'no-cache',
+      'Expires': '0',
+      'Access-Control-Allow-Origin': '*'
+    });
+    return res.end(gz);
+  }
+  const plainLen = Buffer.byteLength(jsonStr, 'utf8');
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': plainLen,
     'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
     'Pragma': 'no-cache',
     'Expires': '0',
     'Access-Control-Allow-Origin': '*'
   });
-  res.end(JSON.stringify(payload));
+  res.end(jsonStr);
 }
 
 function readJsonBody(req) {
@@ -2539,6 +2558,7 @@ setTimeout(() => {
 }, 1200);
 
 const server = http.createServer(async (req, res) => {
+  res._req = req;
   const parsedUrl = new URL(req.url, `http://localhost:${PORT}`);
   const pathname = parsedUrl.pathname;
 
@@ -3332,9 +3352,114 @@ const server = http.createServer(async (req, res) => {
 
     const slimLead = (l) => {
       if (!l) return l;
-      const { aiGeneratedHtml, ...rest } = l;
+      if (l.websiteDeveloped || l.auditedDone) {
+        const {
+          aiGeneratedHtml,
+          _computedOfferings,
+          _archetypeSlotAfterServices,
+          ...rest
+        } = l;
+        return rest;
+      }
+      const {
+        aiGeneratedHtml,
+        emailPitch,
+        seniorAgentReview,
+        deployCodeCommand,
+        frontendRecipe,
+        vercelDnsUrl,
+        proofBadge,
+        liveAuditData,
+        _computedOfferings,
+        _archetypeSlotAfterServices,
+        pipelineSteps,
+        skillOverrides,
+        emailSendHistory,
+        sentRecipients,
+        qualification,
+        vpsSsh,
+        dnsValue,
+        gitStatus,
+        localRepoPath,
+        gitCommitHash,
+        ...rest
+      } = l;
       return rest;
     };
+
+    const slimSummaryLead = (l) => {
+      if (!l) return l;
+      const {
+        aiGeneratedHtml,
+        _computedOfferings,
+        _archetypeSlotAfterServices,
+        liveAuditData,
+        frontendRecipe,
+        backendRecipe,
+        _activeBackend,
+        securityRecipe,
+        localAssets,
+        pipelineSteps,
+        qualification,
+        seniorAgentReview,
+        ...rest
+      } = l;
+      if (seniorAgentReview) {
+        rest.seniorAgentReview = {
+          approvedBySeniorAgent: Boolean(seniorAgentReview.approvedBySeniorAgent),
+          qualityScore: seniorAgentReview.qualityScore,
+          verdictSummary: seniorAgentReview.verdictSummary
+        };
+      }
+      return rest;
+    };
+
+    const slimAllLead = (l) => {
+      if (!l) return l;
+      if (l.websiteDeveloped || l.auditedDone) return slimLead(l);
+      return {
+        id: l.id,
+        region: l.region,
+        regionLabel: l.regionLabel,
+        businessName: l.businessName,
+        category: l.category,
+        city: l.city,
+        district: l.district,
+        rating: l.rating,
+        phone: l.phone,
+        email: l.email,
+        ...(l.ownerEmail ? { ownerEmail: l.ownerEmail } : {}),
+        ...(l.secondaryEmail ? { secondaryEmail: l.secondaryEmail } : {}),
+        ...(Array.isArray(l.collectedEmails) && l.collectedEmails.length ? { collectedEmails: l.collectedEmails } : {}),
+        hasWebsite: Boolean(l.hasWebsite),
+        oldWebsiteUrl: l.oldWebsiteUrl,
+        statusCategory: l.statusCategory,
+        statusBadge: l.statusBadge,
+        websiteDeveloped: false,
+        auditedDone: false,
+        verified: Boolean(l.verified),
+        emailStatus: l.emailStatus
+      };
+    };
+
+    const regionCategories = {};
+    for (const rKey of ['TN', 'US', 'DUBAI', 'AU']) {
+      regionCategories[rKey] = Array.from(new Set(
+        allTracked
+          .filter(l => (l.region || 'TN') === rKey && !l.websiteDeveloped && l.category)
+          .map(l => String(l.category).trim())
+          .filter(Boolean)
+      )).slice(0, 18);
+    }
+
+    const trackedList = allTracked
+      .filter(l => l.websiteDeveloped || l.auditedDone || (l.emailStatus && l.emailStatus !== 'not_sent'));
+    const requestedActiveId = String(parsedUrl.searchParams.get('activeId') || '').trim();
+    const defaultActive = trackedList.length ? trackedList[trackedList.length - 1] : null;
+    const effectiveActiveId = requestedActiveId || (defaultActive ? defaultActive.id : '');
+    const builtAndTrackedLeads = trackedList.map((l) =>
+      l.id === effectiveActiveId ? slimLead(l) : slimSummaryLead(l)
+    );
 
     const statePayload = {
       subscriptions: SUBSCRIPTIONS,
@@ -3374,8 +3499,9 @@ const server = http.createServer(async (req, res) => {
         clientsViewed: viewedLeads.length,
         clientsReplied: repliedLeads.length
       },
+      regionCategories,
       leads: displayedLeads.map(slimLead),
-      allLeads: allTracked.map(slimLead),
+      allLeads: builtAndTrackedLeads,
       chatHistory
     };
 
@@ -3385,6 +3511,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, {
         'Content-Type': 'application/json; charset=utf-8',
         'Content-Encoding': 'gzip',
+        'Content-Length': gz.length,
         'Vary': 'Accept-Encoding',
         'Cache-Control': 'no-store',
         'Access-Control-Allow-Origin': '*'
@@ -3392,6 +3519,15 @@ const server = http.createServer(async (req, res) => {
       return res.end(gz);
     }
     return sendJson(res, 200, statePayload);
+  }
+
+  // GET /api/lead/:id (On-demand full inspector metadata for any selected built site)
+  if (req.method === 'GET' && pathname.startsWith('/api/lead/')) {
+    const reqLeadId = decodeURIComponent(pathname.replace('/api/lead/', '').trim());
+    const lead = ALL_CATALOG_MAP.get(reqLeadId);
+    if (!lead) return sendJson(res, 404, { error: 'Lead not found' });
+    const { aiGeneratedHtml, _computedOfferings, _archetypeSlotAfterServices, ...rest } = lead;
+    return sendJson(res, 200, { ok: true, lead: rest });
   }
 
   // POST /api/analyze-action
@@ -4036,14 +4172,27 @@ const server = http.createServer(async (req, res) => {
       return res.end('Not found');
     }
     const ext = path.extname(filePath).toLowerCase();
+    let finalContent = content;
+    if (safePath === '/index.html') {
+      const isAuthed = verifyStudioAdminSession(req);
+      if (isAuthed) {
+        let htmlStr = content.toString('utf8');
+        htmlStr = htmlStr.replace(
+          '</head>',
+          '<script>window.__VIMS_SERVER_AUTHED=true;document.documentElement.classList.add("vims-authed-device");</script></head>'
+        );
+        finalContent = Buffer.from(htmlStr, 'utf8');
+      }
+    }
     const hasVer = parsedUrl.searchParams.has('v') || ext === '.ico' || ext === '.svg' || ext === '.png' || ext === '.woff2';
     const cacheHdr = hasVer ? 'public, max-age=86400' : 'no-cache';
-    const canGzip = /\.(html|js|css|svg|json)$/i.test(ext) && content.length > 1024 && /\bgzip\b/i.test(req.headers['accept-encoding'] || '');
+    const canGzip = /\.(html|js|css|svg|json)$/i.test(ext) && finalContent.length > 1024 && /\bgzip\b/i.test(req.headers['accept-encoding'] || '');
     if (canGzip) {
-      const gz = zlib.gzipSync(content);
+      const gz = zlib.gzipSync(finalContent);
       res.writeHead(200, {
         'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
         'Content-Encoding': 'gzip',
+        'Content-Length': gz.length,
         'Vary': 'Accept-Encoding',
         'Cache-Control': cacheHdr
       });
@@ -4051,9 +4200,10 @@ const server = http.createServer(async (req, res) => {
     }
     res.writeHead(200, {
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+      'Content-Length': finalContent.length,
       'Cache-Control': cacheHdr
     });
-    res.end(content);
+    res.end(finalContent);
   });
 });
 

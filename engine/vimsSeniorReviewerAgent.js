@@ -173,6 +173,29 @@ async function inspectRenderedPageWithChrome(targetUrl, { screenshotPath } = {})
           if (navBtns[i].right > navBtns[i + 1].left + 2) overlappingTextPairs++;
         }
 
+        // UI-51: Fixed Floating Overlay Collision Check (Catches floating pills blocking price badges/buttons/cards!)
+        let fixedOverlayCollisions = 0;
+        const fixedOverlays = Array.from(document.querySelectorAll('body *')).filter((el) => {
+          if (el.closest('header, #mob-drawer, #item-modal, #cart-drawer, #rzp-pay-modal, #legal-policy-modal')) return false;
+          const st = getComputedStyle(el);
+          if (st.position !== 'fixed' || st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) return false;
+          const r = el.getBoundingClientRect();
+          return r.width > 20 && r.height > 20 && r.width < window.innerWidth * 0.9;
+        });
+        if (fixedOverlays.length) {
+          const targets = Array.from(document.querySelectorAll('[data-price-idx], .catalog-card h3, .catalog-card button, .catalog-card a, footer a, footer button'));
+          for (const ov of fixedOverlays) {
+            const or = ov.getBoundingClientRect();
+            for (const tg of targets) {
+              if (ov.contains(tg) || tg.contains(ov)) continue;
+              const tr = tg.getBoundingClientRect();
+              if (tr.width <= 0 || tr.height <= 0) continue;
+              const inter = !(or.right <= tr.left || or.left >= tr.right || or.bottom <= tr.top || or.top >= tr.bottom);
+              if (inter) { fixedOverlayCollisions++; overlappingTextPairs++; break; }
+            }
+          }
+        }
+
         // WCAG Luminance helper (handles solid & dark gradient/overlay containers accurately!)
         const parseRgb = (s) => {
           const m = String(s || '').match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([0-9.]+))?\\)/);
@@ -280,6 +303,7 @@ async function inspectRenderedPageWithChrome(targetUrl, { screenshotPath } = {})
           cropDetails,
           qbHeightSpreadPx,
           overlappingTextPairs,
+          fixedOverlayCollisions,
           clippedButtonsOrHeadings,
           minContrastRatio: Number(minContrast.toFixed(2)),
           h1FontSizePx,
@@ -565,7 +589,7 @@ async function runVisionCreativeDirectorCritique(lead, { screenshotBase64 = '', 
   const tooWordy = heroWords > 38 || avgCardWords > 46 || totalWords > 1550;
   const heroFirstSightOk = heroWords <= 38 && (dm.h1WordCount || 6) <= 10 && (dm.heroHeightPx || 560) <= 780 && hasHeroVisual && broken === 0 && cropped === 0 && blurry === 0;
   const footerOk = dm.footerExists !== false && (dm.footerContrastRatio || 7.5) >= 4.5 && dm.footerHasCopyright !== false && dm.footerHasContact !== false;
-  const layoutControlsOk = (dm.qbHeightSpreadPx || 0) <= 8 && (dm.overlappingTextPairs || 0) === 0 && (dm.clippedButtonsOrHeadings || 0) === 0;
+  const layoutControlsOk = (dm.qbHeightSpreadPx || 0) <= 8 && (dm.overlappingTextPairs || 0) === 0 && (dm.fixedOverlayCollisions || 0) === 0 && (dm.clippedButtonsOrHeadings || 0) === 0;
 
   const pillars = [
     { name: 'Header & Brand Logo (72px 1-Row)', pass: headerOk, note: headerOk ? `Crisp ${dm.headerHeightPx || 72}px 1-row nav (${dm.headerContrastRatio || 7.5}:1 contrast, 0 broken logo)` : `Header wrap/logo/contrast issue detected` },
@@ -588,7 +612,7 @@ async function runVisionCreativeDirectorCritique(lead, { screenshotBase64 = '', 
   if (!colorOk) score -= 1.2;
   if (tooWordy) score -= 0.8;
   if (!footerOk) score -= 1.0;
-  if (!layoutControlsOk) score -= 0.8;
+  if (!layoutControlsOk) score -= 1.5;
   score = Math.max(4.0, Math.min(10.0, Number(score.toFixed(1))));
   const allPillarsPerfect = pillars.every((p) => p.pass);
 
@@ -1067,7 +1091,7 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
       id: 'FE-07',
       area: 'Frontend',
       label: `Zero Horizontal Overflow Desktop & Mobile (${domMetrics ? `1440px: ${domMetrics.desktopOverflowPx}px, 390px: ${domMetrics.mobileOverflowPx}px` : '0px overflow'})`,
-      pass: html.includes('floating-cta') && (!domMetrics || (domMetrics.desktopOverflowPx <= 2 && domMetrics.mobileOverflowPx <= 2))
+      pass: !domMetrics || (domMetrics.desktopOverflowPx <= 2 && domMetrics.mobileOverflowPx <= 2)
     },
     {
       id: 'FE-08',
@@ -1084,9 +1108,10 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
     {
       id: 'FE-10',
       area: 'UI Polish',
-      label: 'Multi-Archetype Layout, Modern Glass Pill Dock & Compact Editorial Reviews (Zero Clutter)',
+      label: `2026 Multi-Archetype Layout & Unobstructed Cards (Zero Floating Overlay Collisions: ${domMetrics ? `${domMetrics.fixedOverlayCollisions || 0} overlaps` : '0 overlaps'})`,
       pass: /data-hero-mode="(full-bleed-bg-slider|editorial-split-arch|centered-atelier|magazine-glass-bento|bento-showcase)"/.test(html) &&
-        html.includes('data-floating-dock="modern-glass-pill"') &&
+        !html.includes('data-floating-dock=') &&
+        (!domMetrics || (domMetrics.fixedOverlayCollisions || 0) === 0) &&
         !/Verified Establishment • Direct Official Desk/i.test(postVisible)
     },
     {

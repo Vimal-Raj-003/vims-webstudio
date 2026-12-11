@@ -802,6 +802,19 @@
       color: #ffffff;
     }
   </style>
+  <style>
+    .vims-authed-device #studio-auth-gate { display: none !important; }
+    .vims-authed-device #studio-layout-root { display: flex !important; }
+  </style>
+  <script>
+    (function () {
+      try {
+        if (window.__VIMS_SERVER_AUTHED || localStorage.getItem('vims_studio_device_token') || localStorage.getItem('vims_studio_admin_email')) {
+          document.documentElement.classList.add('vims-authed-device');
+        }
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body data-theme="matte" data-accent="purple">
   <div id="top-loader-bar" class="top-loader-bar hidden">
@@ -1319,6 +1332,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261211_autofill_emails"></script>
+  <script src="app.js?v=20261211_noflic_auth_v3"></script>
 </body>
 </html>

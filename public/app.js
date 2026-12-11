@@ -88,14 +88,34 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+const STUDIO_DEVICE_TOKEN_KEY = 'vims_studio_device_token';
+const STUDIO_ADMIN_EMAIL_KEY = 'vims_studio_admin_email';
+
+function saveRememberedAdminSession(token, email) {
+  try {
+    if (token) localStorage.setItem(STUDIO_DEVICE_TOKEN_KEY, token);
+    if (email) localStorage.setItem(STUDIO_ADMIN_EMAIL_KEY, email);
+    document.documentElement.classList.add('vims-authed-device');
+  } catch (e) {}
+}
+
+function clearRememberedAdminSession() {
+  try {
+    localStorage.removeItem(STUDIO_DEVICE_TOKEN_KEY);
+    localStorage.removeItem(STUDIO_ADMIN_EMAIL_KEY);
+    document.documentElement.classList.remove('vims-authed-device');
+  } catch (e) {}
+}
+
 function showStudioAuthGate(errText = '') {
   studioAuthenticated = false;
+  try { document.documentElement.classList.remove('vims-authed-device'); } catch (e) {}
   const gate = document.getElementById('studio-auth-gate');
   const root = document.getElementById('studio-layout-root');
   const errEl = document.getElementById('studio-auth-error');
   const inp = document.getElementById('studio-admin-email-input');
   if (root) root.classList.add('hidden');
-  if (gate) gate.classList.remove('hidden');
+  if (gate) { gate.classList.remove('hidden'); gate.style.display = 'flex'; }
   if (errEl) {
     if (errText) { errEl.textContent = errText; errEl.classList.remove('hidden'); }
     else { errEl.textContent = ''; errEl.classList.add('hidden'); }
@@ -106,32 +126,36 @@ window.showStudioAuthGate = showStudioAuthGate;
 
 function hideStudioAuthGate() {
   studioAuthenticated = true;
+  try { document.documentElement.classList.add('vims-authed-device'); } catch (e) {}
   const gate = document.getElementById('studio-auth-gate');
   const root = document.getElementById('studio-layout-root');
   const errEl = document.getElementById('studio-auth-error');
-  if (gate) gate.classList.add('hidden');
+  if (gate) { gate.classList.add('hidden'); gate.style.display = 'none'; }
   if (root) root.classList.remove('hidden');
   if (errEl) errEl.classList.add('hidden');
 }
 
-const STUDIO_DEVICE_TOKEN_KEY = 'vims_studio_device_token';
-
 async function checkStudioAuthSession() {
+  let savedToken = '';
+  let savedAdminEmail = '';
+  try {
+    savedToken = localStorage.getItem(STUDIO_DEVICE_TOKEN_KEY) || '';
+    savedAdminEmail = localStorage.getItem(STUDIO_ADMIN_EMAIL_KEY) || '';
+  } catch (e) {}
+  const hasSavedDevice = !!(window.__VIMS_SERVER_AUTHED || savedToken || savedAdminEmail);
+
   try {
     const res = await fetch('/api/auth/session?_t=' + Date.now());
+    if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     if (data && data.authenticated) {
-      if (data.deviceToken) {
-        try { localStorage.setItem(STUDIO_DEVICE_TOKEN_KEY, data.deviceToken); } catch (e) {}
-      }
+      saveRememberedAdminSession(data.deviceToken || savedToken, data.email || savedAdminEmail);
       hideStudioAuthGate();
       fetchState();
       loadSkillsCatalog();
       return;
     }
     // If cookie cleared/expired on this already-verified device, silently resume once-signed-in session
-    let savedToken = '';
-    try { savedToken = localStorage.getItem(STUDIO_DEVICE_TOKEN_KEY) || ''; } catch (e) {}
     if (savedToken) {
       const rRes = await fetch('/api/auth/resume', {
         method: 'POST',
@@ -140,19 +164,32 @@ async function checkStudioAuthSession() {
       });
       const rData = await rRes.json().catch(() => null);
       if (rRes.ok && rData && rData.ok) {
-        if (rData.deviceToken) {
-          try { localStorage.setItem(STUDIO_DEVICE_TOKEN_KEY, rData.deviceToken); } catch (e) {}
-        }
+        saveRememberedAdminSession(rData.deviceToken || savedToken, rData.email || savedAdminEmail);
         hideStudioAuthGate();
         fetchState();
         loadSkillsCatalog();
         return;
       }
-      try { localStorage.removeItem(STUDIO_DEVICE_TOKEN_KEY); } catch (e) {}
+      if (rRes.status === 401 || rRes.status === 403) {
+        clearRememberedAdminSession();
+        showStudioAuthGate();
+        return;
+      }
     }
-    showStudioAuthGate();
+    if (!hasSavedDevice) {
+      showStudioAuthGate();
+    } else {
+      // Cookie cleared while legacy admin email existed; keep gate hidden only if resume works, else ask once
+      clearRememberedAdminSession();
+      showStudioAuthGate();
+    }
   } catch (e) {
-    showStudioAuthGate();
+    if (hasSavedDevice) {
+      hideStudioAuthGate();
+      setTimeout(checkStudioAuthSession, 2500);
+    } else {
+      showStudioAuthGate();
+    }
   }
 }
 
@@ -173,9 +210,7 @@ window.submitStudioAdminLogin = async function submitStudioAdminLogin() {
     });
     const data = await res.json();
     if (res.ok && data.ok) {
-      if (data.deviceToken) {
-        try { localStorage.setItem(STUDIO_DEVICE_TOKEN_KEY, data.deviceToken); } catch (e) {}
-      }
+      saveRememberedAdminSession(data.deviceToken || '', data.email || email);
       hideStudioAuthGate();
       if (inp) inp.value = '';
       fetchState();
@@ -192,7 +227,7 @@ window.submitStudioAdminLogin = async function submitStudioAdminLogin() {
 };
 
 window.logoutStudioAdmin = async function logoutStudioAdmin() {
-  try { localStorage.removeItem(STUDIO_DEVICE_TOKEN_KEY); } catch (e) {}
+  clearRememberedAdminSession();
   try { await fetch('/api/auth/logout', { method: 'POST' }); } catch (e) {}
   showStudioAuthGate();
 };
@@ -928,7 +963,8 @@ function renderBusinessMenuOptions() {
     ? selectedStateFilter.toLowerCase().split(',')[0].split('&')[0].trim()
     : '';
 
-  const regionLeads = ((appState && appState.allLeads) || []).filter(l => {
+  const regionPool = [...((appState && appState.leads) || []), ...((appState && appState.allLeads) || [])];
+  const regionLeads = regionPool.filter(l => {
     if (l.region !== reg || l.websiteDeveloped || !l.category) return false;
     if (sf) {
       return (l.district || '').toLowerCase().includes(sf) || (l.city || '').toLowerCase().includes(sf);
@@ -936,7 +972,13 @@ function renderBusinessMenuOptions() {
     return true;
   });
 
-  const regionRawCats = Array.from(new Set(regionLeads.map(l => String(l.category).trim()))).slice(0, 18);
+  const serverCats = (!sf && appState && appState.regionCategories && Array.isArray(appState.regionCategories[reg]))
+    ? appState.regionCategories[reg]
+    : [];
+  const regionRawCats = (serverCats.length
+    ? serverCats
+    : Array.from(new Set(regionLeads.map(l => String(l.category).trim())))
+  ).slice(0, 18);
 
   let html = cats.map(c => `
     <button type="button" class="flt-opt-btn ${cur === c.id ? 'active' : ''}" onclick="pickBusinessFilter('${escapeHtml(c.id)}')">
@@ -2101,17 +2143,66 @@ async function fetchState() {
       category: selectedBusinessCategory || 'ALL',
       website: selectedWebsiteFilter || 'ALL',
       q: qVal,
+      activeId: activeLeadId || '',
       _t: String(Date.now())
     });
     const res = await fetch(`/api/state?${qs.toString()}`);
     if (res.status === 401) {
+      let tok = '';
+      try { tok = localStorage.getItem(STUDIO_DEVICE_TOKEN_KEY) || ''; } catch (e) {}
+      if (tok) {
+        const rr = await fetch('/api/auth/resume', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: tok })
+        }).catch(() => null);
+        if (rr && rr.ok) {
+          const r2 = await fetch(`/api/state?${qs.toString()}`).catch(() => null);
+          if (r2 && r2.ok) {
+            appState = await r2.json();
+            renderAll();
+            return;
+          }
+        }
+      }
       if (window.showStudioAuthGate) window.showStudioAuthGate();
       return;
     }
-    appState = await res.json();
+    if (!res.ok) return;
+    const nextState = await res.json();
+    // Preserve full details already fetched for any site if server returned summary
+    if (appState && Array.isArray(appState.allLeads) && Array.isArray(nextState.allLeads)) {
+      const prevMap = new Map(appState.allLeads.map(x => [x.id, x]));
+      nextState.allLeads = nextState.allLeads.map(nl => {
+        const prev = prevMap.get(nl.id);
+        if (prev && prev.pipelineSteps && !nl.pipelineSteps) {
+          return { ...prev, ...nl, pipelineSteps: prev.pipelineSteps, liveAuditData: prev.liveAuditData, frontendRecipe: prev.frontendRecipe, backendRecipe: prev.backendRecipe, securityRecipe: prev.securityRecipe, localAssets: prev.localAssets, seniorAgentReview: (nl.seniorAgentReview && nl.seniorAgentReview.checks) ? nl.seniorAgentReview : prev.seniorAgentReview };
+        }
+        return nl;
+      });
+    }
+    appState = nextState;
     renderAll();
   } catch (err) {
     console.error(err);
+  }
+}
+
+let pendingFullDetailLeadId = '';
+async function ensureLeadFullDetail(lead) {
+  if (!lead || !lead.id || lead.pipelineSteps || pendingFullDetailLeadId === lead.id) return;
+  pendingFullDetailLeadId = lead.id;
+  try {
+    const r = await fetch(`/api/lead/${encodeURIComponent(lead.id)}`);
+    if (!r.ok) return;
+    const d = await r.json();
+    if (d && d.lead && appState && Array.isArray(appState.allLeads)) {
+      const idx = appState.allLeads.findIndex(x => x.id === d.lead.id);
+      if (idx >= 0) appState.allLeads[idx] = { ...appState.allLeads[idx], ...d.lead };
+      if (getActiveLead()?.id === d.lead.id) renderPipelineAndInspector();
+    }
+  } catch (e) {} finally {
+    if (pendingFullDetailLeadId === lead.id) pendingFullDetailLeadId = '';
   }
 }
 
@@ -2954,6 +3045,7 @@ window.togglePipelineStep = function togglePipelineStep(stepKey, el) {
 
 function renderPipelineAndInspector() {
   const lead = getActiveLead();
+  if (lead) ensureLeadFullDetail(lead);
   const pipeBody = document.getElementById('pipeline-steps-body');
   const pipeTarget = document.getElementById('pipeline-target-name');
   const progWrap = document.getElementById('pipeline-progress-wrap');
