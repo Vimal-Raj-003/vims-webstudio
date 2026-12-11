@@ -4106,21 +4106,46 @@ function buildSeoReportHtmlView(rep, leadId) {
   const tdStyle = 'padding:7px 9px;font-size:0.76rem;color:var(--ink-sec);border-bottom:1px solid var(--border);vertical-align:middle;';
   const secTitleStyle = 'font-size:0.71rem;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;color:var(--ink);margin:14px 0 6px;display:flex;align-items:center;justify-content:space-between;gap:8px;';
 
+  const oldUrlRaw = rep.hasOldWebsite && rep.oldWebsiteUrl && /^https?:\/\//i.test(rep.oldWebsiteUrl)
+    ? rep.oldWebsiteUrl
+    : (rep.hasOldWebsite && rep.cleanDomain && !/no official/i.test(rep.cleanDomain) ? ('https://' + rep.cleanDomain) : '');
+  const fullLoc = rep.fullLocation || rep.city || '';
+  const mapsHref = rep.mapsUrl || ('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent((rep.businessName || '') + ' ' + fullLoc));
+  const compFirst = compMatrix.find(r => !r.isClientCurrent && !r.isClientProjected) || {};
+  const clientCur = compMatrix.find(r => r.isClientCurrent) || {};
+  const clientNew = compMatrix.find(r => r.isClientProjected) || {};
+
   return `
     <div style="font-family:Inter,system-ui,sans-serif;color:var(--ink);">
-      <!-- 1. COMPACT EXECUTIVE HEADER -->
-      <div style="padding-bottom:10px;border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
-        <div style="min-width:220px;flex:1;">
+      <!-- 1. COMPACT EXECUTIVE HEADER + DIRECT OLD SITE & LOCATION LINKS -->
+      <div style="padding-bottom:10px;border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:10px;">
+        <div style="min-width:240px;flex:1;">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <h2 style="font-size:1.02rem;font-weight:800;margin:0;color:var(--ink);">${escapeHtml(rep.businessName)}</h2>
-            <span class="flat-tag ${rep.hasOldWebsite ? 'tag-amber' : 'tag-indigo'}">${rep.hasOldWebsite ? escapeHtml(rep.cleanDomain) : 'No Website'}</span>
+            <h2 style="font-size:1.05rem;font-weight:800;margin:0;color:var(--ink);">${escapeHtml(rep.businessName)}</h2>
+            ${oldUrlRaw ? `
+              <a href="${escapeHtml(oldUrlRaw)}" target="_blank" rel="noopener" class="flat-tag tag-amber" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px;cursor:pointer;" title="Click to open customer's old website">
+                🌐 Old Site: ${escapeHtml(rep.cleanDomain)} ↗
+              </a>
+            ` : `<span class="flat-tag tag-indigo">🌐 No Existing Website</span>`}
           </div>
-          <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:4px;font-size:0.74rem;color:var(--ink-sec);">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:5px;font-size:0.74rem;color:var(--ink-sec);">
             <span>${escapeHtml(rep.category || 'Local Business')}</span>
-            <span>• ${escapeHtml(rep.city)}</span>
+            <span>• <a href="${escapeHtml(mapsHref)}" target="_blank" rel="noopener" style="color:#7c3aed;font-weight:700;text-decoration:none;" title="Open business location in Google Maps">📍 ${escapeHtml(fullLoc)} ↗</a></span>
             <span>• ${escapeHtml(starOnly)} (${escapeHtml(revSub)})</span>
-            <span>• ${escapeHtml(searchBig)} searches</span>
+            <span>• ${escapeHtml(searchBig)} searches/mo</span>
           </div>
+          ${oldUrlRaw ? `
+            <div style="margin-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:0.72rem;">
+              <span style="font-weight:700;color:var(--ink-muted);">Old Website Link:</span>
+              <a href="${escapeHtml(oldUrlRaw)}" target="_blank" rel="noopener" style="color:#b45309;font-weight:700;text-decoration:underline;word-break:break-all;">${escapeHtml(oldUrlRaw)} ↗</a>
+              <button type="button" onclick="copyTextHelper('${escapeHtml(oldUrlRaw.replace(/'/g, "\\'"))}')" class="btn-ghost sm" style="padding:2px 7px;font-size:0.68rem;">Copy</button>
+              ${rep.oldFlawsSummary ? `<span style="color:#ef4444;font-weight:600;">• ⚠️ ${escapeHtml(rep.oldFlawsSummary)}</span>` : ''}
+            </div>
+          ` : `
+            <div style="margin-top:6px;font-size:0.72rem;color:#ef4444;font-weight:600;">
+              • ⚠️ No active official website found on Google — losing local search customers directly to competitors.
+            </div>
+          `}
         </div>
         <div style="display:flex;align-items:center;gap:7px;flex-shrink:0;">
           <a href="/api/seo-report/${encodeURIComponent(leadId)}/pdf" target="_blank" class="btn-ghost sm" style="text-decoration:none;font-weight:700;">
@@ -4129,6 +4154,25 @@ function buildSeoReportHtmlView(rep, leadId) {
           <button type="button" class="btn-green" style="padding:6px 12px;font-size:0.74rem;" onclick="closeJudgeSeoModal();pendingTickBuildLeadId='${escapeHtml(leadId)}';confirmTickBuildOk()">
             ⚡ Build Site
           </button>
+        </div>
+      </div>
+
+      <!-- Simple 3-Step Visual Summary (Understand in 5 Seconds: Old vs Competitor vs New Site) -->
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(170px,1fr));gap:8px;margin-top:10px;">
+        <div style="border:1px solid rgba(239,68,68,0.28);background:rgba(239,68,68,0.05);border-radius:8px;padding:8px 10px;">
+          <div style="font-size:0.65rem;font-weight:800;text-transform:uppercase;color:#ef4444;">1. Today (Old Website)</div>
+          <div style="font-size:0.84rem;font-weight:800;color:var(--ink);margin:2px 0;">Score: ${rep.beforeScore}/100</div>
+          <div style="font-size:0.7rem;color:var(--ink-sec);line-height:1.35;">${oldUrlRaw ? escapeHtml(rep.cleanDomain) : 'No site'} • Traffic ${escapeHtml(clientCur.monthlyTraffic || 'Low')}/mo • Missing local SEO</div>
+        </div>
+        <div style="border:1px solid rgba(124,58,237,0.25);background:rgba(124,58,237,0.06);border-radius:8px;padding:8px 10px;">
+          <div style="font-size:0.65rem;font-weight:800;text-transform:uppercase;color:#7c3aed;">2. Local Competitor (#1)</div>
+          <div style="font-size:0.84rem;font-weight:800;color:var(--ink);margin:2px 0;">${escapeHtml(compFirst.name || 'Market Leader')} (${escapeHtml(String(compFirst.seoScore || 92))}/100)</div>
+          <div style="font-size:0.7rem;color:var(--ink-sec);line-height:1.35;">Capturing ${escapeHtml(compFirst.monthlyTraffic || 'High')}/mo searches in ${escapeHtml(rep.city)}</div>
+        </div>
+        <div style="border:1px solid rgba(16,185,129,0.32);background:rgba(16,185,129,0.06);border-radius:8px;padding:8px 10px;">
+          <div style="font-size:0.65rem;font-weight:800;text-transform:uppercase;color:#10b981;">3. Our New 2026 Site</div>
+          <div style="font-size:0.84rem;font-weight:800;color:var(--ink);margin:2px 0;">Score: 98/100 (Mobile + Maps)</div>
+          <div style="font-size:0.7rem;color:var(--ink-sec);line-height:1.35;">Target ${escapeHtml(clientNew.monthlyTraffic || '3,800+')}/mo • ${escapeHtml(clientNew.estRevenue || 'Revenue Lift')}</div>
         </div>
       </div>
 
@@ -4157,10 +4201,10 @@ function buildSeoReportHtmlView(rep, leadId) {
 
       <!-- 3. COMPETITOR COMPARISON (TOP 3 NAMED COMPETITORS) -->
       <div style="${secTitleStyle}">
-        <span>2. Competitor Benchmark (${escapeHtml(rep.city)} &amp; Market Leaders)</span>
+        <span>2. Competitor Benchmark (${escapeHtml(fullLoc)} vs Market Leaders)</span>
       </div>
       <div style="overflow-x:auto;border-top:1px solid var(--border);">
-        <table style="width:100%;border-collapse:collapse;min-width:580px;">
+        <table style="width:100%;border-collapse:collapse;min-width:600px;">
           <thead>
             <tr>
               <th style="${thStyle}">Brand &amp; Domain</th>
@@ -4179,16 +4223,21 @@ function buildSeoReportHtmlView(rep, leadId) {
                 ? 'tag-amber'
                 : (row.isClientProjected ? 'tag-emerald' : 'tag-indigo');
               const scoreColor = Number(row.seoScore) >= 85 ? '#10b981' : (Number(row.seoScore) >= 50 ? '#f59e0b' : '#ef4444');
+              const domClean = String(row.domain || '').trim();
+              const domUrl = domClean && /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domClean) ? ('https://' + domClean) : '';
               return `
                 <tr style="background:${rowBg};">
                   <td style="${tdStyle}">
                     <span class="flat-tag ${badgeCls}" style="font-size:0.61rem;padding:1px 6px;margin-right:5px;">${escapeHtml(row.rankLabel)}</span>
                     <strong style="color:var(--ink);font-size:0.77rem;">${escapeHtml(row.name)}</strong>
-                    <span style="font-size:0.7rem;color:var(--ink-muted);margin-left:6px;">${escapeHtml(row.domain)}</span>
+                    ${domUrl
+                      ? `<a href="${escapeHtml(domUrl)}" target="_blank" rel="noopener" style="font-size:0.7rem;color:#7c3aed;margin-left:6px;text-decoration:underline;">${escapeHtml(domClean)} ↗</a>`
+                      : `<span style="font-size:0.7rem;color:var(--ink-muted);margin-left:6px;">${escapeHtml(domClean)}</span>`
+                    }
                   </td>
-                  <td style="${tdStyle};font-weight:600;color:var(--ink);">${escapeHtml(String(row.da))}</td>
-                  <td style="${tdStyle};font-weight:800;color:${scoreColor};">${escapeHtml(String(row.seoScore))}/100</td>
-                  <td style="${tdStyle};color:var(--ink);">${escapeHtml(row.monthlyTraffic)}/mo</td>
+                  <td style="${tdStyle};font-weight:600;color:var(--ink);white-space:nowrap;">${escapeHtml(String(row.da))}</td>
+                  <td style="${tdStyle};font-weight:800;color:${scoreColor};white-space:nowrap;">${escapeHtml(String(row.seoScore))}/100</td>
+                  <td style="${tdStyle};color:var(--ink);white-space:nowrap;">${escapeHtml(row.monthlyTraffic)}/mo</td>
                   <td style="${tdStyle};font-weight:700;color:${row.isClientCurrent ? '#ef4444' : (row.isClientProjected ? '#10b981' : 'var(--ink)')};white-space:nowrap;">
                     ${escapeHtml(row.estRevenue)}
                   </td>
