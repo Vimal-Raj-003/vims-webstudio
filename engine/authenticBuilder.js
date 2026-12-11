@@ -1011,7 +1011,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     const trimWords = (str, maxW) => {
       const words = String(str || '').trim().split(/\s+/).filter(Boolean);
       if (words.length <= maxW) return words.join(' ');
-      return words.slice(0, maxW).join(' ').replace(/[,;:\-]+$/, '').replace(/\s+(in|of|at|for|to|by|on|with|and|or|&)$/i, '').trim() + '.';
+      return words.slice(0, maxW).join(' ').replace(/[,;:\-.]+$/, '').replace(/\s+(in|of|at|for|to|by|on|with|and|or|&)$/i, '').replace(/[,;:\-.]+$/, '').trim() + '.';
     };
     content.intro = trimWords(content.intro, 16);
     if (Array.isArray(content.offerings)) {
@@ -1384,36 +1384,51 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     </section>`;
   };
 
-  // PATTERN 4: Centered Minimalist Spotlight Hero
+  // PATTERN 4: Centered Minimalist Spotlight Hero (Bright Vibrant Image + Frosted Glass Card)
   const renderAtelierCenteredHero = () => `
-    <section data-hero-mode="centered-atelier" data-archetype="${designArchetype}" class="relative w-full min-h-[500px] lg:min-h-[560px] flex items-center justify-center text-center py-14 px-5 sm:px-8 overflow-hidden bg-slate-950">
+    <section data-hero-mode="centered-atelier" data-archetype="${designArchetype}" class="relative w-full min-h-[500px] lg:min-h-[560px] flex items-center justify-center text-center py-14 px-5 sm:px-8 overflow-hidden bg-slate-900">
       <div class="swiper heroBgSwiper absolute inset-0 w-full h-full z-0">
         <div class="swiper-wrapper">
           ${heroBgSlides.map((ph) => `
             <div class="swiper-slide relative w-full h-full overflow-hidden">
-              <img src="${esc(ph.url)}" alt="${esc(ph.alt || lead.businessName)}" class="w-full h-full object-cover object-[50%_8%] scale-[1.02]" onerror="this.style.display='none'" />
+              <img src="${esc(ph.url)}" alt="${esc(ph.alt || lead.businessName)}" class="w-full h-full object-cover object-[50%_18%] scale-[1.01] brightness-[1.03] saturate-[1.06]" onerror="this.style.display='none'" />
             </div>
           `).join('')}
         </div>
         <div class="swiper-pagination !bottom-5"></div>
       </div>
-      <div class="absolute inset-0 z-[1] pointer-events-none" style="background:radial-gradient(circle at 50% 45%, color-mix(in srgb, ${p.dark} 70%, #09060c) 0%, color-mix(in srgb, ${p.dark} 88%, #050408) 100%);"></div>
-      <div class="max-w-2xl mx-auto relative z-10 text-white">
-        <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-[0.18em] bg-white/10 backdrop-blur-md border border-white/25 text-white/95 mb-4">
+      <div class="absolute inset-0 z-[1] pointer-events-none" style="background:radial-gradient(circle at 50% 45%, rgba(10,15,28,0.20) 0%, rgba(10,15,28,0.46) 100%);"></div>
+      <div class="max-w-2xl mx-auto relative z-10 text-white rounded-3xl p-7 sm:p-10 bg-slate-950/60 backdrop-blur-xl border border-white/18 shadow-[0_24px_64px_rgba(0,0,0,0.30)]">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-[0.18em] bg-white/12 border border-white/25 text-white/95 mb-4">
           <span>${esc(cityShort)}</span>
         </div>
-        <h1 class="text-3xl sm:text-5xl font-bold leading-[1.12] tracking-tight mb-3.5 text-white" style="font-family:var(--font-head);">${esc(content.headline)}</h1>
-        <p class="text-white/85 text-sm sm:text-base leading-relaxed mb-7 max-w-lg mx-auto">${esc(heroLeadCopy)}</p>
+        <h1 class="text-3xl sm:text-4xl lg:text-[2.85rem] font-semibold leading-[1.15] tracking-[-0.02em] mb-3.5 text-white" style="font-family:var(--font-head);">${esc(content.headline)}</h1>
+        <p class="text-white/90 text-sm sm:text-base leading-relaxed mb-7 max-w-lg mx-auto">${esc(heroLeadCopy)}</p>
         <div class="flex flex-wrap justify-center items-center gap-3">
           <button type="button" onclick="switchSitePage('services')" class="px-6 py-3.5 rounded-full font-bold text-sm text-white shadow-2xl hover:opacity-95 transition inline-flex items-center gap-2 border border-white/20" style="background:var(--primary);">
             <span>Explore ${esc(p.navServiceWord)}</span> ${SVG.arrow}
           </button>
-          <button type="button" onclick="switchSitePage('contact')" class="px-5 py-3.5 rounded-full font-bold text-sm bg-white/12 backdrop-blur-md border border-white/25 text-white hover:bg-white/20 transition inline-flex items-center gap-2">
+          <button type="button" onclick="switchSitePage('contact')" class="px-5 py-3.5 rounded-full font-bold text-sm bg-white text-slate-900 shadow-lg hover:bg-slate-50 transition inline-flex items-center gap-2">
             ${SVG.phone} <span>${esc(primaryPhoneClean)}</span>
           </button>
         </div>
       </div>
     </section>`;
+
+  const ARCH_CATALOG_MAP = {
+    luxury_atelier: 'zigzag-suites',
+    d2c_brand_store: 'compact-store-4col',
+    b2b_engineering_bento: 'clinical-2col',
+    calm_advisory_sanctuary: p.catalogLayout || 'editorial-3col'
+  };
+  const CATALOG_ROTATION = ['editorial-3col', 'zigzag-suites', 'compact-store-4col', 'clinical-2col', 'menu-board'];
+  const activeCatalogLayout = tv >= 1
+    ? CATALOG_ROTATION[(Math.max(0, CATALOG_ROTATION.indexOf(p.catalogLayout || 'editorial-3col')) + tv) % CATALOG_ROTATION.length]
+    : ((!recipe.catalogLayout || recipe.catalogLayout === 'lookbook-3col')
+        ? (ARCH_CATALOG_MAP[designArchetype] || 'editorial-3col')
+        : p.catalogLayout);
+  const showTopUtilityBar = ['calm_advisory_sanctuary', 'b2b_engineering_bento'].includes(designArchetype);
+  const useMosaicGallery = ['luxury_atelier', 'b2b_engineering_bento'].includes(designArchetype);
 
   // MS1: Strictly Rotated Minimalist Hero Silhouettes (Clicking "Switch Pattern" switches cleanly between 4 uncluttered landing designs!)
   let heroSectionHtml = '';
@@ -1797,7 +1812,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   </style>
 </head>
 <body>
-  <!-- Top Executive Utility Bar -->
+  ${showTopUtilityBar ? `
+  <!-- Top Executive Utility Bar (Clinical & B2B Archetypes Only) -->
   <div class="no-print text-white/85 text-[11.5px] py-2 px-4 sm:px-7 border-b border-white/10" style="background:var(--dark);">
     <div class="max-w-7xl mx-auto flex items-center justify-between gap-3 overflow-hidden">
       <div class="flex items-center gap-4 min-w-0">
@@ -1810,6 +1826,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       </div>
     </div>
   </div>
+  ` : ''}
 
   <!-- Skill 08: UNBREAKABLE 72px SINGLE-ROW STICKY GLASS HEADER -->
   <header class="sticky top-0 z-40 bg-white/92 backdrop-blur-xl border-b border-slate-200/75 h-[72px] shadow-[0_4px_24px_-4px_rgba(15,23,42,0.06)]">
@@ -1845,7 +1862,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             <span>🛒</span> <span id="hdr-cart-badge-count">0</span>
           </button>
         ` : ''}
-        <button type="button" onclick="switchSitePage('contact')" class="hidden lg:inline-flex items-center gap-1.5 px-4.5 py-2 rounded-full text-white text-xs font-bold shadow-md hover:opacity-95 whitespace-nowrap transition" style="background:linear-gradient(135deg, var(--primary), var(--accent));">
+        <button type="button" onclick="switchSitePage('contact')" class="hidden lg:inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-white text-xs font-bold shadow-md hover:opacity-95 whitespace-nowrap transition" style="background:linear-gradient(135deg, var(--primary), var(--accent));">
           ${SVG.phone} <span data-i18n-ta="தொடர்பு கொள்ள">Enquire Now</span>
         </button>
         <button type="button" id="mob-menu-btn" onclick="toggleMobileDrawer(true)" aria-label="Open Menu" class="lg:hidden w-10 h-10 rounded-full border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-800">
@@ -1990,18 +2007,36 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       </section>
     `;
 
+    const instantActionStripHtml = `
+      <section class="no-print max-w-7xl mx-auto px-5 sm:px-8 my-8 gsap-reveal" data-backend-skills="${esc((lead._activeBackend.activeSkillCodes || []).join(','))}">
+        <div class="rounded-3xl border border-slate-200/80 bg-white/95 backdrop-blur-md p-6 sm:p-7 shadow-[0_14px_40px_rgba(15,23,42,0.06)] flex flex-wrap items-center justify-between gap-4">
+          <div class="min-w-0">
+            <div class="text-[10.5px] font-extrabold uppercase tracking-[0.18em] mb-1" style="color:var(--primary);">Direct Priority Concierge • ${esc(cityShort)}</div>
+            <div class="text-lg sm:text-xl font-bold text-slate-950" style="font-family:var(--font-head);">${lead._activeBackend.hasSlotBooking ? 'Reserve Your Consultation Slot or Pay Online' : 'Request Custom Quote, Order Online or Speak Directly'}</div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button type="button" onclick="switchSitePage('contact')" class="px-5 py-2.5 rounded-full text-white text-xs font-extrabold shadow-md hover:opacity-95 transition" style="background:var(--primary);">
+              Open Enquiry Form →
+            </button>
+            <button type="button" onclick="openRazorpayPayModal()" class="px-4 py-2.5 rounded-full border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-900 text-xs font-bold transition">
+              💳 Pay Online
+            </button>
+          </div>
+        </div>
+      </section>`;
+
     lead._archetypeSlotAfterServices = '';
     lead._archetypeSlotAfterAbout = '';
     if (designArchetype === 'd2c_brand_store') {
-      lead._archetypeSlotAfterServices = `${signatureIndustryBandHtml}\n${quickBookingBarHtml}`;
+      lead._archetypeSlotAfterServices = `${signatureIndustryBandHtml}\n${instantActionStripHtml}`;
       return `<div data-page-sec="home" data-archetype="d2c_brand_store">${heroSectionHtml}\n${marqueeHtml}</div>`;
     }
     if (designArchetype === 'luxury_atelier') {
-      lead._archetypeSlotAfterAbout = quickBookingBarHtml;
+      lead._archetypeSlotAfterAbout = instantActionStripHtml;
       return `<div data-page-sec="home" data-archetype="luxury_atelier">${heroSectionHtml}\n${marqueeHtml}\n${signatureIndustryBandHtml}</div>`;
     }
     if (designArchetype === 'b2b_engineering_bento') {
-      lead._archetypeSlotAfterServices = quickBookingBarHtml;
+      lead._archetypeSlotAfterServices = instantActionStripHtml;
       return `<div data-page-sec="home" data-archetype="b2b_engineering_bento">${heroSectionHtml}\n${trustBandHtml}</div>`;
     }
     return `<div data-page-sec="home" data-archetype="calm_advisory_sanctuary">${heroSectionHtml}\n${marqueeHtml}\n${signatureIndustryBandHtml}\n${quickBookingBarHtml}\n${trustBandHtml}</div>`;
@@ -2031,7 +2066,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       </div>
     </div>
 
-    ${p.catalogLayout === 'menu-board' ? `
+    ${activeCatalogLayout === 'menu-board' ? `
       <!-- LAYOUT A: 2-Column Authentic Culinary / Deli / Bakery Menu Board -->
       <div id="catalog-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         ${offerings.map((card, idx) => `
@@ -2062,7 +2097,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           </article>
         `).join('')}
       </div>
-    ` : p.catalogLayout === 'zigzag-suites' ? `
+    ` : activeCatalogLayout === 'zigzag-suites' ? `
       <!-- LAYOUT B: Alternating Magazine Left-Right Suite / Villa / Project Showcase -->
       <div id="catalog-grid" class="space-y-8">
         ${offerings.map((card, idx) => `
@@ -2096,7 +2131,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           </article>
         `).join('')}
       </div>
-    ` : p.catalogLayout === 'compact-store-4col' ? `
+    ` : activeCatalogLayout === 'compact-store-4col' ? `
       <!-- LAYOUT C: 4-Column High-Density Retail / Supermarket / Electronics Storefront -->
       <div id="catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         ${offerings.map((card, idx) => `
@@ -2133,7 +2168,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           </article>
         `).join('')}
       </div>
-    ` : p.catalogLayout === 'clinical-2col' ? `
+    ` : activeCatalogLayout === 'clinical-2col' ? `
       <!-- LAYOUT D: 2-Column Structured Clinical / Practice / B2B Technical Cards -->
       <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
         ${offerings.map((card, idx) => `
@@ -2236,6 +2271,26 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           </div>
           <span class="text-xs font-semibold text-slate-500">Click any photograph for Full-Screen High Definition View</span>
         </div>
+        ${useMosaicGallery ? `
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            ${photoList.slice(0, 6).map((ph, idx) => {
+              const rawAlt = String(ph.alt || '').trim();
+              const cleanCaption = (rawAlt.length >= 5 && !/\.(jpg|jpeg|png|webp|gif)|[_-]\d{2,}/i.test(rawAlt))
+                ? rawAlt
+                : (offerings[idx % offerings.length]?.title || lead.businessName);
+              const spanCls = idx === 0 ? 'sm:col-span-2 aspect-[16/9]' : 'aspect-[4/3]';
+              return `
+                <a href="${esc(ph.url)}" class="glightbox group block bg-white rounded-3xl overflow-hidden border border-slate-200/80 shadow-sm hover:shadow-xl transition ${idx === 0 ? 'sm:col-span-2' : ''}" data-gallery="brand-gallery" data-description="${esc(cleanCaption)}">
+                  <div class="${spanCls} overflow-hidden relative bg-slate-100">
+                    <img src="${esc(ph.url)}" alt="${esc(cleanCaption)}" class="w-full h-full object-cover object-[50%_8%] group-hover:scale-105 transition duration-500" onerror="this.closest('a').style.display='none'" />
+                    <span class="no-print absolute bottom-3 right-3 px-2.5 py-1 rounded-full bg-slate-950/75 text-white text-[11px] font-semibold backdrop-blur-xs inline-flex items-center gap-1.5">
+                      ${SVG.zoom} <span>HD View</span>
+                    </span>
+                  </div>
+                </a>`;
+            }).join('')}
+          </div>
+        ` : `
         <div class="swiper gallerySwiper pb-11">
           <div class="swiper-wrapper">
             ${photoList.map((ph, idx) => {
@@ -2259,6 +2314,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           </div>
           <div class="swiper-pagination"></div>
         </div>
+        `}
       </div>
     </section>
   ` : ''}
