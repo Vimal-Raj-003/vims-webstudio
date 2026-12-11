@@ -962,18 +962,30 @@ body {
 .pipeline-body {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 4px;
 }
 
 .pipe-step {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
-  padding: 6px 8px;
+  gap: 8px;
+  padding: 5px 7px;
   border-radius: 8px;
   border: 1px solid transparent;
-  transition: all 0.22s ease;
+  transition: all 0.18s ease;
   opacity: 0.4;
+  cursor: pointer;
+  user-select: none;
+}
+
+.pipe-step:hover {
+  background: var(--card-inner);
+  border-color: var(--border);
+}
+
+.pipe-step.expanded {
+  background: var(--card-inner);
+  border-color: var(--border);
 }
 
 .pipe-step.done {
@@ -1023,13 +1035,52 @@ body {
 .pipe-top-line {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 6px;
 }
 
 .pipe-title {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 600;
   color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pipe-step.expanded .pipe-title {
+  white-space: normal;
+}
+
+.pipe-right-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.pipe-chevron {
+  font-size: 0.66rem;
+  color: var(--ink-muted);
+  transition: transform 0.16s ease;
+  display: inline-block;
+  line-height: 1;
+}
+
+.pipe-step.expanded .pipe-chevron {
+  transform: rotate(90deg);
+  color: var(--ink);
+}
+
+.pipe-extra {
+  display: none;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--border);
+}
+
+.pipe-step.expanded .pipe-extra {
+  display: block;
 }
 
 .pipe-time {

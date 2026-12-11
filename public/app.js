@@ -2906,6 +2906,19 @@ window.sendBillionMailProofToWhatsApp = function sendBillionMailProofToWhatsApp(
   showToast('💬 Opened WhatsApp with BillionMail Sent confirmation details!');
 };
 
+const expandedPipelineSteps = new Set();
+
+window.togglePipelineStep = function togglePipelineStep(stepKey, el) {
+  if (!stepKey) return;
+  if (expandedPipelineSteps.has(stepKey)) {
+    expandedPipelineSteps.delete(stepKey);
+    if (el) el.classList.remove('expanded');
+  } else {
+    expandedPipelineSteps.add(stepKey);
+    if (el) el.classList.add('expanded');
+  }
+};
+
 function renderPipelineAndInspector() {
   const lead = getActiveLead();
   const pipeBody = document.getElementById('pipeline-steps-body');
@@ -2930,25 +2943,31 @@ function renderPipelineAndInspector() {
     progWrap.classList.remove('hidden');
     progFill.style.width = '18%';
     readyBanner.classList.add('hidden');
+    const aKey0 = `${lead.id}:audit:0`;
+    const aKey1 = `${lead.id}:audit:1`;
     pipeBody.innerHTML = `
-      <div class="pipe-step done">
+      <div class="pipe-step done ${expandedPipelineSteps.has(aKey0) ? 'expanded' : ''}" onclick="togglePipelineStep('${escapeHtml(aKey0.replace(/'/g, "\\'"))}', this)">
         <div class="pipe-dot">✓</div>
         <div class="pipe-info">
           <div class="pipe-top-line">
             <span class="pipe-title">Website audited</span>
-            <span class="pipe-time">${escapeHtml(audit.auditedAt || 'done')}</span>
+            <span class="pipe-right-meta"><span class="pipe-time">${escapeHtml(audit.auditedAt || 'done')}</span><span class="pipe-chevron">▸</span></span>
           </div>
-          <div class="pipe-detail">${escapeHtml(lead.oldWebsiteUrl || lead.businessName)}</div>
+          <div class="pipe-extra">
+            <div class="pipe-detail">${escapeHtml(lead.oldWebsiteUrl || lead.businessName)}</div>
+          </div>
         </div>
       </div>
-      <div class="pipe-step active">
+      <div class="pipe-step active ${expandedPipelineSteps.has(aKey1) ? 'expanded' : ''}" onclick="togglePipelineStep('${escapeHtml(aKey1.replace(/'/g, "\\'"))}', this)">
         <div class="pipe-dot">2</div>
         <div class="pipe-info">
           <div class="pipe-top-line">
             <span class="pipe-title">Ready to generate</span>
-            <span class="pipe-time">ready</span>
+            <span class="pipe-right-meta"><span class="pipe-time">ready</span><span class="pipe-chevron">▸</span></span>
           </div>
-          <div class="pipe-detail">Click Generate Website</div>
+          <div class="pipe-extra">
+            <div class="pipe-detail">Click Generate Website</div>
+          </div>
         </div>
       </div>
     `;
@@ -2969,19 +2988,23 @@ function renderPipelineAndInspector() {
   pipeBody.innerHTML = steps.map((st, idx) => {
     const num = idx + 1;
     const state = currentStep > num ? 'done' : (currentStep === num ? 'active' : 'pending');
+    const stepKey = `${lead.id}:step:${idx}`;
+    const isExpanded = expandedPipelineSteps.has(stepKey);
     const swatchHtml = (st.swatches && st.swatches.length)
       ? `<div class="pipe-swatches">${st.swatches.map(c => `<span class="pipe-swatch" style="background:${escapeHtml(c)};"></span>`).join('')}</div>`
       : '';
     return `
-      <div class="pipe-step ${state}">
+      <div class="pipe-step ${state} ${isExpanded ? 'expanded' : ''}" onclick="togglePipelineStep('${escapeHtml(stepKey.replace(/'/g, "\\'"))}', this)" title="Click to see details">
         <div class="pipe-dot">${state === 'done' ? '✓' : (state === 'active' ? '▶' : num)}</div>
         <div class="pipe-info">
           <div class="pipe-top-line">
             <span class="pipe-title">${escapeHtml(st.title)}</span>
-            <span class="pipe-time">${state === 'done' ? escapeHtml(st.duration || 'done') : (state === 'active' ? 'live...' : '')}</span>
+            <span class="pipe-right-meta"><span class="pipe-time">${state === 'done' ? escapeHtml(st.duration || 'done') : (state === 'active' ? 'live...' : '')}</span><span class="pipe-chevron">▸</span></span>
           </div>
-          <div class="pipe-detail">${escapeHtml(st.detail)}</div>
-          ${swatchHtml}
+          <div class="pipe-extra">
+            <div class="pipe-detail">${escapeHtml(st.detail)}</div>
+            ${swatchHtml}
+          </div>
         </div>
       </div>
     `;
