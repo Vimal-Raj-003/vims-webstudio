@@ -478,7 +478,7 @@ function buildHumanBrandContent(lead, recipe, cityShort, loc, cleanPhoneOverride
     },
 
     perfume_cosmetics: {
-      headline: `Rare Arabic Oud, Long-Lasting Attars & Artisanal Perfumes in ${cityShort}`,
+      headline: `Rare Arabic Oud, Pure Attars & Perfumes in ${cityShort}`,
       intro: `${biz} crafts aged Dehn Al Oud, pure alcohol-free attars, luxury Eau de Parfum blends, bakhoor incense, and bespoke bridal & corporate gift coffrets in ${cityShort}.`,
       pillars: [
         { icon: SVG.award, title: 'Pure Aged Oud & Botanicals', desc: 'Ethically sourced Cambodian, Indian, and French fragrance oils with lasting sillage.' },
@@ -1004,14 +1004,14 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     const hWords = String(content.headline || '').trim().split(/\s+/).filter(Boolean);
     const maxHeadWords = customEdits.normalizeTypography ? 8 : 9;
     if (hWords.length > maxHeadWords) {
-      content.headline = hWords.slice(0, maxHeadWords).join(' ').replace(/[,;:\-]+$/, '');
+      content.headline = hWords.slice(0, maxHeadWords).join(' ').replace(/[,;:\-]+$/, '').replace(/\s+(in|of|at|for|to|by|on|with|and|or|&)$/i, '').trim();
     }
   }
   if (customEdits.compactCopy) {
     const trimWords = (str, maxW) => {
       const words = String(str || '').trim().split(/\s+/).filter(Boolean);
       if (words.length <= maxW) return words.join(' ');
-      return words.slice(0, maxW).join(' ').replace(/[,;:\-]+$/, '') + '.';
+      return words.slice(0, maxW).join(' ').replace(/[,;:\-]+$/, '').replace(/\s+(in|of|at|for|to|by|on|with|and|or|&)$/i, '').trim() + '.';
     };
     content.intro = trimWords(content.intro, 16);
     if (Array.isArray(content.offerings)) {
@@ -1283,34 +1283,34 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const designArchetype = tv >= 1 ? ARCH_ROTATION[(baseArchIdx + tv) % ARCH_ROTATION.length] : baseArchetype;
   const showThreeStepGuide = designArchetype === 'calm_advisory_sanctuary' || (designArchetype === 'b2b_engineering_bento' && tv % 2 === 1);
 
-  // PATTERN 1: Clean Edge-to-Edge Hero Background Slider (Minimal 1-Second First Screen)
+  // PATTERN 1: Clean Edge-to-Edge Bright Hero Background Slider + Crisp Frosted Glass Text Panel
   const renderFullBleedHeroSlider = () => `
-    <section data-hero-mode="full-bleed-bg-slider" data-archetype="${designArchetype}" class="relative w-full min-h-[500px] sm:min-h-[540px] lg:min-h-[580px] flex items-center py-14 sm:py-16 px-5 sm:px-8 overflow-hidden bg-slate-950">
+    <section data-hero-mode="full-bleed-bg-slider" data-archetype="${designArchetype}" class="relative w-full min-h-[490px] sm:min-h-[530px] lg:min-h-[570px] flex items-center py-12 sm:py-16 px-5 sm:px-8 overflow-hidden bg-slate-900">
       <div class="swiper heroBgSwiper absolute inset-0 w-full h-full z-0">
         <div class="swiper-wrapper">
           ${heroBgSlides.map((ph) => `
             <div class="swiper-slide relative w-full h-full overflow-hidden">
-              <img src="${esc(ph.url)}" alt="${esc(ph.alt || lead.businessName)}" class="w-full h-full object-cover object-[50%_8%] scale-[1.02]" onerror="this.style.display='none'" />
+              <img src="${esc(ph.url)}" alt="${esc(ph.alt || lead.businessName)}" class="w-full h-full object-cover object-[50%_18%] scale-[1.01] brightness-[1.03] saturate-[1.06]" onerror="this.style.display='none'" />
             </div>
           `).join('')}
         </div>
         <div class="swiper-pagination !bottom-5 !right-6 !left-auto !w-auto"></div>
       </div>
-      <div class="absolute inset-0 z-[1] pointer-events-none" style="background:linear-gradient(100deg, color-mix(in srgb, ${p.dark} 88%, #050811) 0%, color-mix(in srgb, ${p.dark} 62%, #050811) 44%, rgba(10,15,28,0.18) 100%);"></div>
+      <div class="absolute inset-0 z-[1] pointer-events-none" style="background:linear-gradient(95deg, rgba(10,15,28,0.52) 0%, rgba(10,15,28,0.20) 52%, rgba(10,15,28,0.06) 100%);"></div>
 
       <div class="max-w-7xl mx-auto w-full relative z-10">
-        <div class="max-w-xl text-white">
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-[0.14em] bg-white/12 backdrop-blur-md border border-white/20 text-white/90 mb-4">
+        <div class="max-w-xl text-white rounded-3xl p-6 sm:p-8 bg-slate-950/60 backdrop-blur-xl border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.28)]">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-[0.14em] bg-white/12 border border-white/20 text-white/95 mb-4">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-            <span>${esc(cityShort)}</span>
+            <span>${esc(cityShort)} • Verified Brand</span>
           </div>
-          <h1 class="text-3xl sm:text-4xl lg:text-[3rem] font-bold leading-[1.12] tracking-tight mb-3.5 text-white drop-shadow-sm" style="font-family:var(--font-head);">${esc(content.headline)}</h1>
-          <p class="text-white/88 text-sm sm:text-base leading-relaxed mb-7 max-w-lg">${esc(heroLeadCopy)}</p>
+          <h1 class="text-2xl sm:text-4xl lg:text-[2.65rem] font-semibold leading-[1.15] tracking-[-0.02em] mb-3.5 text-white" style="font-family:var(--font-head);">${esc(content.headline)}</h1>
+          <p class="text-white/90 text-sm sm:text-[15px] leading-relaxed mb-6 max-w-lg">${esc(heroLeadCopy)}</p>
           <div class="flex flex-wrap items-center gap-3">
-            <button type="button" onclick="switchSitePage('services')" class="shimmer-cta px-6 py-3 rounded-xl font-bold text-sm text-white shadow-xl transition hover:opacity-95 inline-flex items-center gap-2" style="background:var(--primary);">
+            <button type="button" onclick="switchSitePage('services')" class="shimmer-cta px-6 py-3 rounded-full font-bold text-sm text-white shadow-xl transition hover:opacity-95 inline-flex items-center gap-2" style="background:var(--primary);">
               <span data-i18n-ta="சேவைகளைப் பார்க்க">Explore ${esc(p.navServiceWord)}</span> ${SVG.arrow}
             </button>
-            <button type="button" onclick="switchSitePage('contact')" class="px-5 py-3 rounded-xl font-bold text-sm bg-white/95 text-slate-900 shadow-xl hover:bg-white transition inline-flex items-center gap-2">
+            <button type="button" onclick="switchSitePage('contact')" class="px-5 py-3 rounded-full font-bold text-sm bg-white text-slate-900 shadow-lg hover:bg-slate-50 transition inline-flex items-center gap-2">
               ${SVG.phone} <span>${esc(primaryPhoneClean)}</span>
             </button>
           </div>
@@ -1698,9 +1698,17 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     footer p, footer li, footer div, footer span, footer a { color: #e2e8f0 !important; }
     footer h3, footer h4, footer strong { color: #ffffff !important; }
     ` : ''}
+    .nav-tab {
+      padding: 6px 14px;
+      border-radius: 9999px;
+      transition: all 180ms ease;
+    }
+    .nav-tab:hover { color: #0f172a; }
     .nav-tab.active {
+      background: #ffffff;
       color: var(--primary);
       font-weight: 800;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
     }
     .swiper-pagination-bullet-active { background: var(--primary) !important; }
     details > summary { list-style: none; }
@@ -1803,44 +1811,44 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     </div>
   </div>
 
-  <!-- Skill 08: UNBREAKABLE 72px SINGLE-ROW STICKY HEADER -->
-  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 h-[72px] shadow-[0_2px_16px_rgba(15,23,42,0.04)]">
+  <!-- Skill 08: UNBREAKABLE 72px SINGLE-ROW STICKY GLASS HEADER -->
+  <header class="sticky top-0 z-40 bg-white/92 backdrop-blur-xl border-b border-slate-200/75 h-[72px] shadow-[0_4px_24px_-4px_rgba(15,23,42,0.06)]">
     <div class="max-w-7xl mx-auto px-4 sm:px-7 h-full flex items-center justify-between flex-nowrap gap-3">
-      <a href="#home" onclick="switchSitePage('home');return false;" class="flex items-center gap-3 min-w-0 no-underline">
+      <a href="#home" onclick="switchSitePage('home');return false;" class="flex items-center gap-3 min-w-0 no-underline group">
         ${
           logoUrl
-            ? `<div class="px-2.5 py-1 rounded-xl bg-white border border-slate-200/75 shadow-2xs shrink-0"><img src="${esc(logoUrl)}" class="official-logo" alt="${esc(lead.businessName)}" onerror="this.parentElement.style.display='none';this.parentElement.nextElementSibling.style.display='flex';" /></div><div class="hidden shrink-0">${renderBespokeBrandCrestSvg(initials, p.primary, p.accent, recipe.vertical)}</div>`
+            ? `<div class="px-2.5 py-1 rounded-xl bg-white border border-slate-200/80 shadow-2xs shrink-0"><img src="${esc(logoUrl)}" class="official-logo" alt="${esc(lead.businessName)}" onerror="this.parentElement.style.display='none';this.parentElement.nextElementSibling.style.display='flex';" /></div><div class="hidden shrink-0">${renderBespokeBrandCrestSvg(initials, p.primary, p.accent, recipe.vertical)}</div>`
             : renderBespokeBrandCrestSvg(initials, p.primary, p.accent, recipe.vertical)
         }
         <div class="min-w-0">
-          <div class="font-extrabold text-sm sm:text-[15.5px] text-slate-900 truncate max-w-[195px] sm:max-w-[300px] xl:max-w-[360px]" title="${esc(lead.businessName)}">${esc(lead.businessName)}</div>
-          <div class="text-[11px] font-medium text-slate-500 truncate max-w-[195px] sm:max-w-[260px] xl:max-w-[320px]">${esc(cityShort)} • ${esc(String(lead.category || '').split(',')[0].trim().slice(0, 28))}</div>
+          <div class="font-extrabold text-sm sm:text-[15.5px] text-slate-900 truncate max-w-[195px] sm:max-w-[290px] xl:max-w-[340px] tracking-tight" title="${esc(lead.businessName)}">${esc(lead.businessName)}</div>
+          <div class="text-[11px] font-semibold truncate max-w-[195px] sm:max-w-[260px]" style="color:var(--primary);">${esc(cityShort)}</div>
         </div>
       </a>
 
-      <nav class="hidden lg:flex items-center gap-6 text-[13.5px] font-semibold text-slate-600 whitespace-nowrap shrink-0">
-        <button type="button" data-nav="home" onclick="switchSitePage('home')" class="nav-tab active hover:text-slate-950 transition" data-i18n-ta="முகப்பு">Home</button>
-        <button type="button" data-nav="about" onclick="switchSitePage('about')" class="nav-tab hover:text-slate-950 transition" data-i18n-ta="எங்களைப் பற்றி">About</button>
-        <button type="button" data-nav="services" onclick="switchSitePage('services')" class="nav-tab hover:text-slate-950 transition" data-i18n-ta="சேவைகள்">${esc(p.navServiceWord)}</button>
-        ${photoList.length > 0 ? `<button type="button" data-nav="gallery" onclick="switchSitePage('gallery')" class="nav-tab hover:text-slate-950 transition" data-i18n-ta="புகைப்படங்கள்">Gallery</button>` : ''}
-        <button type="button" data-nav="contact" onclick="switchSitePage('contact')" class="nav-tab hover:text-slate-950 transition" data-i18n-ta="தொடர்புக்கு">Contact</button>
+      <nav class="hidden lg:flex items-center gap-1 bg-slate-100/90 border border-slate-200/75 p-1 rounded-full text-[13px] font-semibold text-slate-600 whitespace-nowrap shrink-0">
+        <button type="button" data-nav="home" onclick="switchSitePage('home')" class="nav-tab active" data-i18n-ta="முகப்பு">Home</button>
+        <button type="button" data-nav="about" onclick="switchSitePage('about')" class="nav-tab" data-i18n-ta="எங்களைப் பற்றி">About</button>
+        <button type="button" data-nav="services" onclick="switchSitePage('services')" class="nav-tab" data-i18n-ta="சேவைகள்">${esc(p.navServiceWord)}</button>
+        ${photoList.length > 0 ? `<button type="button" data-nav="gallery" onclick="switchSitePage('gallery')" class="nav-tab" data-i18n-ta="புகைப்படங்கள்">Gallery</button>` : ''}
+        <button type="button" data-nav="contact" onclick="switchSitePage('contact')" class="nav-tab" data-i18n-ta="தொடர்புக்கு">Contact</button>
       </nav>
 
       <div class="no-print flex items-center gap-2 shrink-0">
         ${isTN ? `
-          <button type="button" id="lang-btn" onclick="toggleSiteLanguage()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-700 whitespace-nowrap transition">
+          <button type="button" id="lang-btn" onclick="toggleSiteLanguage()" class="px-3 py-1.5 rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-700 whitespace-nowrap transition">
             EN | தமிழ்
           </button>
         ` : ''}
         ${lead._activeBackend && lead._activeBackend.hasCommerceCart ? `
-          <button type="button" onclick="toggleCartDrawer(true)" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-900 text-xs font-extrabold shadow-2xs whitespace-nowrap transition" title="View Shopping Cart">
+          <button type="button" onclick="toggleCartDrawer(true)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-900 text-xs font-extrabold shadow-2xs whitespace-nowrap transition" title="View Shopping Cart">
             <span>🛒</span> <span id="hdr-cart-badge-count">0</span>
           </button>
         ` : ''}
-        <button type="button" onclick="switchSitePage('contact')" class="hidden lg:inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-white text-xs font-bold shadow-sm hover:opacity-95 whitespace-nowrap transition" style="background:var(--primary);">
+        <button type="button" onclick="switchSitePage('contact')" class="hidden lg:inline-flex items-center gap-1.5 px-4.5 py-2 rounded-full text-white text-xs font-bold shadow-md hover:opacity-95 whitespace-nowrap transition" style="background:linear-gradient(135deg, var(--primary), var(--accent));">
           ${SVG.phone} <span data-i18n-ta="தொடர்பு கொள்ள">Enquire Now</span>
         </button>
-        <button type="button" id="mob-menu-btn" onclick="toggleMobileDrawer(true)" aria-label="Open Menu" class="lg:hidden w-10 h-10 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-800">
+        <button type="button" id="mob-menu-btn" onclick="toggleMobileDrawer(true)" aria-label="Open Menu" class="lg:hidden w-10 h-10 rounded-full border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-800">
           ${SVG.menu}
         </button>
       </div>
@@ -2516,7 +2524,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         <button type="button" data-legal-tab="terms" onclick="openLegalPolicyModal('terms')" class="px-3 py-1.5 rounded-lg border border-slate-200">Terms &amp; Conditions</button>
         <button type="button" data-legal-tab="refund" onclick="openLegalPolicyModal('refund')" class="px-3 py-1.5 rounded-lg border border-slate-200">Refund &amp; Delivery Policy</button>
       </div>
-      <div id="legal-modal-body" class="p-6 overflow-y-auto text-xs sm:text-sm text-slate-700 leading-relaxed space-y-3.5"></div>
+      <div id="legal-modal-body" class="vims-modal-scroll p-6 overflow-y-auto text-xs sm:text-sm text-slate-700 leading-relaxed space-y-3.5"></div>
       <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3 text-xs text-slate-500">
         <span class="truncate">${esc(lead.businessName)} • ${esc(primaryPhoneClean)}</span>
         <button type="button" onclick="closeLegalPolicyModal()" class="px-4 py-2 rounded-xl text-white font-bold shrink-0" style="background:var(--primary);">Close</button>
@@ -2528,7 +2536,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   ${lead._activeBackend.hasCommerceCart ? `
     <div id="cart-drawer" class="fixed inset-0 z-50 hidden overscroll-contain">
       <div class="fixed inset-0 bg-slate-950/55 backdrop-blur-xs" onclick="toggleCartDrawer(false)"></div>
-      <aside class="absolute right-0 top-0 bottom-0 w-full max-w-md bg-white shadow-2xl p-6 flex flex-col justify-between overflow-y-auto overscroll-contain">
+      <aside class="vims-modal-scroll absolute right-0 top-0 bottom-0 w-full max-w-md bg-white shadow-2xl p-6 flex flex-col justify-between overflow-y-auto overscroll-contain">
         <div>
           <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-200">
             <div>
@@ -2567,7 +2575,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   <!-- Universal Razorpay Online Payment Modal (Active on 100% of ALL Developed Websites!) -->
   <div id="rzp-pay-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 overflow-y-auto overscroll-contain">
     <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs" onclick="closeRazorpayPayModal()"></div>
-    <div class="relative z-10 bg-white rounded-3xl max-w-md w-full max-h-[88vh] overflow-y-auto overscroll-contain p-6 sm:p-7 shadow-2xl border border-slate-200 my-auto">
+    <div class="vims-modal-scroll relative z-10 bg-white rounded-3xl max-w-md w-full max-h-[88vh] overflow-y-auto overscroll-contain p-6 sm:p-7 shadow-2xl border border-slate-200 my-auto">
       <div class="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
         <div>
           <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-emerald-700">🔒 Razorpay Verified Gateway</div>
@@ -2603,9 +2611,9 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   <!-- Skill 09: Interactive Item Detail Modal Popup -->
   <div id="item-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 overflow-y-auto overscroll-contain">
     <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs" onclick="closeItemModal()"></div>
-    <div class="relative z-10 bg-white rounded-3xl max-w-lg w-full max-h-[88vh] overflow-y-auto overscroll-contain shadow-2xl border border-slate-200 my-auto">
-      <div id="m-img-wrap" class="aspect-[16/9] max-h-56 bg-slate-100 overflow-hidden hidden">
-        <img id="m-img" src="" alt="" class="w-full h-full object-cover object-[50%_8%]" />
+    <div class="vims-modal-scroll relative z-10 bg-white rounded-3xl max-w-lg w-full max-h-[88vh] overflow-y-auto overscroll-contain shadow-2xl border border-slate-200 my-auto">
+      <div id="m-img-wrap" class="w-full h-52 sm:h-56 bg-slate-100 overflow-hidden hidden">
+        <img id="m-img" src="" alt="" class="w-full h-full block object-cover object-[50%_8%]" />
       </div>
       <div class="p-6 sm:p-7">
         <div class="flex items-center justify-between gap-2 mb-2">
@@ -2695,8 +2703,33 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         const el = document.getElementById(id);
         return el && !el.classList.contains('hidden');
       });
-      document.documentElement.style.overflow = anyOpen ? 'hidden' : '';
-      document.body.style.overflow = anyOpen ? 'hidden' : '';
+      if (anyOpen) {
+        if (!window.__vimsScrollLockAttached) {
+          window.__vimsScrollLockAttached = true;
+          window.__vimsModalWheelGuard = (ev) => {
+            const dlg = ev.target && ev.target.closest ? ev.target.closest('.vims-modal-scroll') : null;
+            if (!dlg || dlg.scrollHeight <= dlg.clientHeight + 2) {
+              ev.preventDefault();
+              return;
+            }
+            const atTop = dlg.scrollTop <= 0 && ev.deltaY < 0;
+            const atBottom = dlg.scrollTop + dlg.clientHeight >= dlg.scrollHeight - 1 && ev.deltaY > 0;
+            if (atTop || atBottom) ev.preventDefault();
+          };
+          window.addEventListener('wheel', window.__vimsModalWheelGuard, { passive: false, capture: true });
+          window.addEventListener('touchmove', window.__vimsModalWheelGuard, { passive: false, capture: true });
+        }
+        document.documentElement.style.overflow = 'hidden';
+        document.body.style.overflow = 'hidden';
+      } else {
+        if (window.__vimsScrollLockAttached && window.__vimsModalWheelGuard) {
+          window.removeEventListener('wheel', window.__vimsModalWheelGuard, { capture: true });
+          window.removeEventListener('touchmove', window.__vimsModalWheelGuard, { capture: true });
+          window.__vimsScrollLockAttached = false;
+        }
+        document.documentElement.style.overflow = '';
+        document.body.style.overflow = '';
+      }
     }
 
     function toggleCartDrawer(open) {
