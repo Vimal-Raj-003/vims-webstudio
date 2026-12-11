@@ -11,7 +11,13 @@ const { selectFrontendMicroserviceRecipe } = require('./vimsSkillEngine');
 const { isQualityProductOrShowcaseBuffer } = require('./brandExtractor');
 
 function esc(str) {
-  return String(str || '')
+  const decoded = String(str || '')
+    .replace(/&#8211;|&ndash;/g, '–')
+    .replace(/&#8212;|&mdash;/g, '—')
+    .replace(/&#8217;|&#039;|&rsquo;|&apos;/g, "'")
+    .replace(/&#8220;|&#8221;|&ldquo;|&rdquo;/g, '"')
+    .replace(/&#038;|&amp;/g, '&');
+  return decoded
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -1054,10 +1060,11 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const photoList = galleryRawList
     .filter((x, idx, arr) => x && x.url && arr.findIndex(y => y.url === x.url) === idx);
 
+  const junkCopyRe = /cookie|copyright|all rights|javascript|fill the form|make a booking|room enquiry|2343151|product is unavailable|choose a different combination|out of stock|enable cookies/i;
   const extractedParas = Array.isArray(audit.aboutParagraphs)
-    ? audit.aboutParagraphs.filter((x) => x && x.length >= 55 && x.length <= 380 && !/cookie|copyright|all rights|javascript|fill the form|make a booking|room enquiry|2343151/i.test(x))
+    ? audit.aboutParagraphs.filter((x) => x && x.length >= 55 && x.length <= 380 && !junkCopyRe.test(x))
     : [];
-  const cleanMetaDesc = (audit.metaDescription && audit.metaDescription.length >= 45 && audit.metaDescription.length <= 320 && !/wordpress|just another|lorem ipsum|cookie/i.test(audit.metaDescription))
+  const cleanMetaDesc = (audit.metaDescription && audit.metaDescription.length >= 45 && audit.metaDescription.length <= 320 && !/wordpress|just another|lorem ipsum/i.test(audit.metaDescription) && !junkCopyRe.test(audit.metaDescription))
     ? String(audit.metaDescription).trim()
     : '';
   const heroLeadRaw = customEdits.intro || trimCrispCopy(cleanMetaDesc || content.intro, customEdits.compactCopy ? 90 : 112);
@@ -1129,6 +1136,11 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       photo: itemSlotPhotos[idx]?.url || (photoList.length ? photoList[idx % photoList.length]?.url : '')
     });
   }
+
+  const { analyzeBackendRecipe: analyzeBkEarly } = require('./vimsBackendSkillEngine');
+  const earlyBk = lead.backendRecipe || analyzeBkEarly(lead);
+  const earlyPrices = (earlyBk && earlyBk.taxConfig && earlyBk.taxConfig.baseUnitPrices) || [240, 480, 180, 350, 620, 290];
+  offerings.forEach((o, i) => { o.unitPrice = o.customUnitPrice || earlyPrices[i % earlyPrices.length] || 250; });
 
   const initials = String(lead.businessName || 'B')
     .split(/\s+/)
