@@ -127,14 +127,15 @@ async function inspectRenderedPageWithChrome(targetUrl, { screenshotPath } = {})
             continue;
           }
           const cs = getComputedStyle(im);
-          if (cs.objectFit === 'cover' && /20%|top|0%/.test(cs.objectPosition || '')) {
+          if (cs.objectFit === 'cover' && /20%|8%|10%|top|0%/.test(cs.objectPosition || '')) {
             faceSafeFramedImages++;
           }
           const r = im.getBoundingClientRect();
           const boxRatio = r.width / Math.max(1, r.height);
           const natRatio = im.naturalWidth / Math.max(1, im.naturalHeight);
           const mismatch = boxRatio / natRatio;
-          if (mismatch > 1.95 || mismatch < 0.48) {
+          const portraitInLandscape = boxRatio > 1.2 && natRatio < 0.92;
+          if (portraitInLandscape || mismatch > 1.65 || mismatch < 0.55) {
             severelyCroppedImages++;
             cropDetails.push({ src: im.getAttribute('src') || '', boxRatio: Number(boxRatio.toFixed(2)), natRatio: Number(natRatio.toFixed(2)) });
           }
@@ -1079,7 +1080,7 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
       id: 'FE-05',
       area: 'Frontend',
       label: `HD Clarity, Face-Safe Framing, Zero Broken/Blurry/Cut Images (${domMetrics ? `${domMetrics.imagesChecked} imgs, ${domMetrics.brokenImages} broken, ${domMetrics.severelyCroppedImages} cropped, ${domMetrics.blurryImages || 0} blurry` : 'UI-49 verified'})`,
-      pass: (!domMetrics || (domMetrics.brokenImages === 0 && domMetrics.severelyCroppedImages === 0 && (domMetrics.blurryImages || 0) === 0)) && !html.includes('aspect-[21/9]') && html.includes('object-[50%_20%]')
+      pass: (!domMetrics || (domMetrics.brokenImages === 0 && domMetrics.severelyCroppedImages === 0 && (domMetrics.blurryImages || 0) === 0)) && !html.includes('aspect-[21/9]') && (html.includes('object-[50%_8%]') || html.includes('object-[50%_20%]')) && html.includes('syncBackgroundScrollLock')
     },
     {
       id: 'FE-06',

@@ -1210,7 +1210,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
                 ${heroPhotos.map((ph) => `
                   <div class="swiper-slide relative">
                     <a href="${esc(ph.url)}" class="glightbox block w-full h-full" data-gallery="brand-gallery" data-description="${esc(ph.alt || lead.businessName)}">
-                      <img src="${esc(ph.url)}" alt="${esc(ph.alt || lead.businessName)}" class="w-full h-full object-cover object-[50%_20%] transition duration-700 group-hover:scale-[1.04]" onerror="this.closest('.swiper-slide').style.display='none'" />
+                      <img src="${esc(ph.url)}" alt="${esc(ph.alt || lead.businessName)}" class="w-full h-full object-cover object-[50%_8%] transition duration-700 group-hover:scale-[1.04]" onerror="this.closest('.swiper-slide').style.display='none'" />
                       <div class="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/10 to-transparent pointer-events-none"></div>
                     </a>
                   </div>
@@ -1266,7 +1266,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         <div class="swiper-wrapper">
           ${heroBgSlides.map((ph) => `
             <div class="swiper-slide relative w-full h-full overflow-hidden">
-              <img src="${esc(ph.url)}" alt="${esc(ph.alt || lead.businessName)}" class="w-full h-full object-cover object-[50%_22%] scale-[1.02]" onerror="this.style.display='none'" />
+              <img src="${esc(ph.url)}" alt="${esc(ph.alt || lead.businessName)}" class="w-full h-full object-cover object-[50%_8%] scale-[1.02]" onerror="this.style.display='none'" />
             </div>
           `).join('')}
         </div>
@@ -1317,7 +1317,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         </div>
         <div class="lg:col-span-6">
           <div class="rounded-[28px] overflow-hidden shadow-2xl border border-slate-200/70 aspect-[4/3] bg-slate-100">
-            ${sp1 ? `<img src="${esc(sp1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover object-[50%_20%]" />` : ''}
+            ${sp1 ? `<img src="${esc(sp1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover object-[50%_8%]" />` : ''}
           </div>
         </div>
       </div>
@@ -1350,10 +1350,10 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         </div>
         <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
           <a href="${esc(g1)}" class="glightbox md:col-span-7 rounded-3xl overflow-hidden h-[280px] sm:h-[340px] shadow-xl border border-black/5 bg-slate-100 block" data-gallery="brand-gallery">
-            ${g1 ? `<img src="${esc(g1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover object-[50%_20%] hover:scale-[1.03] transition duration-700" />` : ''}
+            ${g1 ? `<img src="${esc(g1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover object-[50%_8%] hover:scale-[1.03] transition duration-700" />` : ''}
           </a>
           <a href="${esc(g2)}" class="glightbox md:col-span-5 rounded-3xl overflow-hidden h-[280px] sm:h-[340px] shadow-xl border border-black/5 bg-slate-100 block" data-gallery="brand-gallery">
-            ${g2 ? `<img src="${esc(g2)}" alt="${esc(offerings[0]?.title || lead.businessName)}" class="w-full h-full object-cover object-[50%_20%] hover:scale-[1.03] transition duration-700" />` : ''}
+            ${g2 ? `<img src="${esc(g2)}" alt="${esc(offerings[0]?.title || lead.businessName)}" class="w-full h-full object-cover object-[50%_8%] hover:scale-[1.03] transition duration-700" />` : ''}
           </a>
         </div>
       </div>
@@ -1367,7 +1367,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         <div class="swiper-wrapper">
           ${heroBgSlides.map((ph) => `
             <div class="swiper-slide relative w-full h-full overflow-hidden">
-              <img src="${esc(ph.url)}" alt="${esc(ph.alt || lead.businessName)}" class="w-full h-full object-cover object-[50%_20%] scale-[1.02]" onerror="this.style.display='none'" />
+              <img src="${esc(ph.url)}" alt="${esc(ph.alt || lead.businessName)}" class="w-full h-full object-cover object-[50%_8%] scale-[1.02]" onerror="this.style.display='none'" />
             </div>
           `).join('')}
         </div>
@@ -1465,7 +1465,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
               <div onclick="openItemModal(${idx})" class="group cursor-pointer relative rounded-t-[130px] rounded-b-3xl p-2 transition duration-500 hover:-translate-y-2" style="background:linear-gradient(180deg, rgba(212,175,55,0.55) 0%, rgba(212,175,55,0.12) 100%);">
                 <div class="rounded-t-[124px] rounded-b-[20px] overflow-hidden bg-[#1a0a0d] h-full flex flex-col">
                   <div class="aspect-[4/3] overflow-hidden relative">
-                    ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover object-[50%_20%] group-hover:scale-110 transition duration-700" />` : ''}
+                    ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover object-[50%_8%] group-hover:scale-110 transition duration-700" />` : ''}
                     <div class="absolute inset-0 bg-gradient-to-t from-[#1a0a0d] via-transparent to-transparent"></div>
                     <span class="absolute bottom-2.5 left-4 text-[10px] font-extrabold uppercase tracking-[0.2em] text-amber-300">EDITION 0${idx + 1}</span>
                   </div>
@@ -1497,7 +1497,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             ${offerings.slice(0, 4).map((it, idx) => `
               <div onclick="openItemModal(${idx})" class="group cursor-pointer rounded-t-[120px] rounded-b-2xl overflow-hidden border border-amber-300/25 bg-white/[0.05] backdrop-blur-md hover:-translate-y-1.5 transition duration-500">
                 <div class="aspect-[4/3] overflow-hidden relative">
-                  ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover object-[50%_20%] group-hover:scale-110 transition duration-700" />` : ''}
+                  ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover object-[50%_8%] group-hover:scale-110 transition duration-700" />` : ''}
                   <div class="absolute inset-0 bg-gradient-to-t from-[#240811]/85 via-transparent to-transparent"></div>
                 </div>
                 <div class="p-4">
@@ -1524,7 +1524,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             ${offerings.slice(0, 3).map((it, idx) => `
               <div onclick="openItemModal(${idx})" class="group cursor-pointer rounded-3xl bg-white/90 backdrop-blur-md border border-black/5 p-3 shadow-[0_18px_45px_-14px_rgba(15,23,42,0.12)] hover:-translate-y-1.5 transition duration-400">
                 <div class="aspect-[16/10] rounded-2xl overflow-hidden relative mb-3.5">
-                  ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover object-[50%_20%] group-hover:scale-105 transition duration-700" />` : ''}
+                  ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover object-[50%_8%] group-hover:scale-105 transition duration-700" />` : ''}
                 </div>
                 <div class="px-2 pb-2">
                   <div class="flex items-center justify-between gap-2 mb-1">
@@ -1557,7 +1557,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             ${offerings.slice(0, 3).map((it, idx) => `
               <div onclick="openItemModal(${idx})" class="group cursor-pointer rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] backdrop-blur-md border border-white/15 p-3 transition duration-300">
                 <div class="aspect-[16/10] rounded-xl overflow-hidden mb-3 relative">
-                  ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover object-[50%_20%] group-hover:scale-105 transition duration-700" />` : ''}
+                  ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover object-[50%_8%] group-hover:scale-105 transition duration-700" />` : ''}
                   <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-slate-950/75 text-amber-300 text-[10px] font-extrabold uppercase tracking-wider">0${idx + 1} · ${esc(it.tag)}</span>
                 </div>
                 <div class="px-1.5 pb-1">
@@ -2010,7 +2010,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           >
             ${card.photo ? `
               <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden shrink-0 bg-slate-100 cursor-pointer relative" onclick="openItemModal(${idx})">
-                <img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover object-[50%_20%] group-hover:scale-105 transition duration-500" onerror="this.parentElement.style.display='none'" />
+                <img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover object-[50%_8%] group-hover:scale-105 transition duration-500" onerror="this.parentElement.style.display='none'" />
               </div>
             ` : ''}
             <div class="flex-1 min-w-0">
@@ -2040,7 +2040,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             class="catalog-card group bg-white rounded-3xl border border-slate-200/90 overflow-hidden shadow-md hover:shadow-xl transition grid grid-cols-1 lg:grid-cols-12 items-stretch"
           >
             <div class="lg:col-span-5 ${idx % 2 === 1 ? 'lg:order-2' : ''} aspect-[16/10] lg:aspect-auto overflow-hidden bg-slate-100 relative cursor-pointer" onclick="openItemModal(${idx})">
-              ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover object-[50%_20%] group-hover:scale-105 transition duration-500" onerror="this.style.display='none'" />` : ''}
+              ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover object-[50%_8%] group-hover:scale-105 transition duration-500" onerror="this.style.display='none'" />` : ''}
               <span class="absolute top-4 left-4 px-3 py-1 rounded-full bg-slate-950/80 text-white text-[10.5px] font-extrabold uppercase tracking-wider">0${idx + 1} • ${esc(card.tag)}</span>
             </div>
             <div class="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between">
@@ -2075,7 +2075,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           >
             <div>
               <div class="aspect-square overflow-hidden bg-slate-100 relative cursor-pointer" onclick="openItemModal(${idx})">
-                ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover object-[50%_20%] group-hover:scale-105 transition duration-500" onerror="this.parentElement.style.display='none'" />` : ''}
+                ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover object-[50%_8%] group-hover:scale-105 transition duration-500" onerror="this.parentElement.style.display='none'" />` : ''}
               </div>
               <div class="p-4">
                 <div class="flex items-center justify-between gap-2 mb-1.5">
@@ -2112,7 +2112,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           >
             <div>
               <div class="flex items-start gap-4 mb-4">
-                ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" onclick="openItemModal(${idx})" class="w-20 h-20 rounded-2xl object-cover object-[50%_20%] shrink-0 cursor-pointer border border-slate-200/60" onerror="this.style.display='none'" />` : ''}
+                ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" onclick="openItemModal(${idx})" class="w-20 h-20 rounded-2xl object-cover object-[50%_8%] shrink-0 cursor-pointer border border-slate-200/60" onerror="this.style.display='none'" />` : ''}
                 <div>
                   <span class="inline-block px-2.5 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider mb-1.5" style="background:color-mix(in srgb, var(--primary) 12%, white); color:var(--primary);">${esc(card.tag)}</span>
                   <h3 class="text-lg font-extrabold text-slate-950 leading-snug" style="font-family:var(--font-head);">${esc(card.title)}</h3>
@@ -2145,7 +2145,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             <div class="relative z-10">
               ${card.photo ? `
                 <div class="${p.cardVariant === 'spotlight-lookbook' ? 'aspect-[4/3]' : 'aspect-[16/10]'} overflow-hidden bg-slate-100 relative cursor-pointer" onclick="openItemModal(${idx})">
-                  <img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover object-[50%_20%] group-hover:scale-105 transition duration-700" onerror="this.parentElement.style.display='none'" />
+                  <img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover object-[50%_8%] group-hover:scale-105 transition duration-700" onerror="this.parentElement.style.display='none'" />
                 </div>
               ` : `
                 <div class="h-2 w-full" style="background:linear-gradient(90deg, var(--primary), var(--accent));"></div>
@@ -2215,7 +2215,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
               <div class="swiper-slide">
                 <a href="${esc(ph.url)}" class="glightbox group block bg-white rounded-2xl overflow-hidden border border-slate-200/85 shadow-sm hover:shadow-xl transition" data-gallery="brand-gallery" data-description="${esc(cleanCaption)}">
                   <div class="aspect-[16/11] overflow-hidden relative bg-slate-100">
-                    <img src="${esc(ph.url)}" alt="${esc(cleanCaption)}" class="w-full h-full object-cover object-[50%_20%] group-hover:scale-105 transition duration-500" onerror="this.closest('.swiper-slide').style.display='none'" />
+                    <img src="${esc(ph.url)}" alt="${esc(cleanCaption)}" class="w-full h-full object-cover object-[50%_8%] group-hover:scale-105 transition duration-500" onerror="this.closest('.swiper-slide').style.display='none'" />
                     <span class="no-print absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-slate-950/80 text-white text-[11px] font-semibold backdrop-blur-xs inline-flex items-center gap-1.5">
                       ${SVG.zoom} <span>HD View</span>
                     </span>
@@ -2267,7 +2267,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         </div>
       ` : `
         <div class="lg:col-span-5 rounded-3xl overflow-hidden border border-slate-200/80 shadow-lg bg-slate-100 aspect-[4/3] relative">
-          ${(heroBgSlides[1] || heroBgSlides[0]) ? `<img src="${esc((heroBgSlides[1] || heroBgSlides[0]).url)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover object-[50%_20%]" />` : ''}
+          ${(heroBgSlides[1] || heroBgSlides[0]) ? `<img src="${esc((heroBgSlides[1] || heroBgSlides[0]).url)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover object-[50%_8%]" />` : ''}
           <div class="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent"></div>
           <div class="absolute bottom-4 left-4 right-4 text-white text-xs font-bold">${esc(lead.businessName)} • ${esc(cityShort)}</div>
         </div>
@@ -2477,9 +2477,9 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   </footer>
 
   <!-- BS-13: Mandatory Personalized Legal Compliance Modal (Privacy Policy, Terms & Conditions, Refund & Delivery Policy) -->
-  <div id="legal-policy-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
-    <div class="absolute inset-0 bg-slate-950/65 backdrop-blur-xs" onclick="closeLegalPolicyModal()"></div>
-    <div class="relative z-10 bg-white text-slate-900 rounded-3xl max-w-2xl w-full max-h-[84vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+  <div id="legal-policy-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 overflow-y-auto overscroll-contain">
+    <div class="fixed inset-0 bg-slate-950/65 backdrop-blur-xs" onclick="closeLegalPolicyModal()"></div>
+    <div class="relative z-10 bg-white text-slate-900 rounded-3xl max-w-2xl w-full max-h-[84vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden overscroll-contain my-auto">
       <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
         <div>
           <div class="text-[10.5px] font-extrabold uppercase tracking-wider" style="color:var(--primary);">Official Legal &amp; Customer Protection Policy</div>
@@ -2502,9 +2502,9 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
 
   <!-- BS-05: Conditional Slide-Over Shopping / Pharmacy Cart Drawer (Rendered ONLY when hasCommerceCart === true!) -->
   ${lead._activeBackend.hasCommerceCart ? `
-    <div id="cart-drawer" class="fixed inset-0 z-50 hidden">
-      <div class="absolute inset-0 bg-slate-950/55 backdrop-blur-xs" onclick="toggleCartDrawer(false)"></div>
-      <aside class="absolute right-0 top-0 bottom-0 w-full max-w-md bg-white shadow-2xl p-6 flex flex-col justify-between overflow-y-auto">
+    <div id="cart-drawer" class="fixed inset-0 z-50 hidden overscroll-contain">
+      <div class="fixed inset-0 bg-slate-950/55 backdrop-blur-xs" onclick="toggleCartDrawer(false)"></div>
+      <aside class="absolute right-0 top-0 bottom-0 w-full max-w-md bg-white shadow-2xl p-6 flex flex-col justify-between overflow-y-auto overscroll-contain">
         <div>
           <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-200">
             <div>
@@ -2541,9 +2541,9 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   ` : ''}
 
   <!-- Universal Razorpay Online Payment Modal (Active on 100% of ALL Developed Websites!) -->
-  <div id="rzp-pay-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
-    <div class="absolute inset-0 bg-slate-950/60 backdrop-blur-xs" onclick="closeRazorpayPayModal()"></div>
-    <div class="relative z-10 bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-200">
+  <div id="rzp-pay-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 overflow-y-auto overscroll-contain">
+    <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs" onclick="closeRazorpayPayModal()"></div>
+    <div class="relative z-10 bg-white rounded-3xl max-w-md w-full max-h-[88vh] overflow-y-auto overscroll-contain p-6 sm:p-7 shadow-2xl border border-slate-200 my-auto">
       <div class="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
         <div>
           <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-emerald-700">🔒 Razorpay Verified Gateway</div>
@@ -2577,11 +2577,11 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   </div>
 
   <!-- Skill 09: Interactive Item Detail Modal Popup -->
-  <div id="item-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
-    <div class="absolute inset-0 bg-slate-950/60 backdrop-blur-xs" onclick="closeItemModal()"></div>
-    <div class="relative z-10 bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-200">
-      <div id="m-img-wrap" class="aspect-[16/9] bg-slate-100 overflow-hidden hidden">
-        <img id="m-img" src="" alt="" class="w-full h-full object-cover object-[50%_20%]" />
+  <div id="item-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 overflow-y-auto overscroll-contain">
+    <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs" onclick="closeItemModal()"></div>
+    <div class="relative z-10 bg-white rounded-3xl max-w-lg w-full max-h-[88vh] overflow-y-auto overscroll-contain shadow-2xl border border-slate-200 my-auto">
+      <div id="m-img-wrap" class="aspect-[16/9] max-h-56 bg-slate-100 overflow-hidden hidden">
+        <img id="m-img" src="" alt="" class="w-full h-full object-cover object-[50%_8%]" />
       </div>
       <div class="p-6 sm:p-7">
         <div class="flex items-center justify-between gap-2 mb-2">
@@ -2665,11 +2665,22 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     }
 
     // BS-05: Commerce / Pharmacy Cart Functions
+    function syncBackgroundScrollLock() {
+      const ids = ['item-modal', 'rzp-pay-modal', 'legal-policy-modal', 'cart-drawer'];
+      const anyOpen = ids.some((id) => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+      });
+      document.documentElement.style.overflow = anyOpen ? 'hidden' : '';
+      document.body.style.overflow = anyOpen ? 'hidden' : '';
+    }
+
     function toggleCartDrawer(open) {
       const dr = document.getElementById('cart-drawer');
       if (!dr) return;
       dr.classList.toggle('hidden', !open);
       if (open) renderCartDrawer();
+      syncBackgroundScrollLock();
     }
 
     function addToSiteCart(idx) {
@@ -2742,6 +2753,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       if (fb) fb.classList.add('hidden');
       m.classList.remove('hidden');
       m.classList.add('flex');
+      syncBackgroundScrollLock();
     }
 
     function closeRazorpayPayModal() {
@@ -2749,6 +2761,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       if (!m) return;
       m.classList.add('hidden');
       m.classList.remove('flex');
+      syncBackgroundScrollLock();
     }
 
     async function openRazorpayPopupFromServerOrder(orderPayload, feedbackEl, btnEl, origLabel, onPaidSuccess) {
@@ -3065,6 +3078,10 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       const modal = document.getElementById('item-modal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
+      modal.scrollTop = 0;
+      const innerDlg = modal.querySelector('div.overflow-y-auto');
+      if (innerDlg) innerDlg.scrollTop = 0;
+      syncBackgroundScrollLock();
     }
 
     function closeItemModal() {
@@ -3072,6 +3089,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       if (!modal) return;
       modal.classList.add('hidden');
       modal.classList.remove('flex');
+      syncBackgroundScrollLock();
     }
 
     // BS-13: Interactive Legal Policy Modal (Privacy Policy, Terms & Conditions, Refund & Delivery Policy)
@@ -3117,6 +3135,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       });
       modal.classList.remove('hidden');
       modal.classList.add('flex');
+      syncBackgroundScrollLock();
     }
 
     function closeLegalPolicyModal() {
@@ -3124,6 +3143,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       if (!modal) return;
       modal.classList.add('hidden');
       modal.classList.remove('flex');
+      syncBackgroundScrollLock();
     }
 
     document.addEventListener('keydown', (ev) => {
