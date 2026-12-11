@@ -787,6 +787,7 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
   const isFoodVert = ['indian_sweets_mithai', 'bakery', 'restaurant', 'deli_sub_cafe', 'grocery', 'seafood_agro_food'].includes(activeVertNow);
   const isMedicalVert = ['healthcare', 'dental_optical'].includes(activeVertNow);
   const isIndustrialVert = ['industrial', 'home_trades', 'automotive', 'electronics_appliances'].includes(activeVertNow);
+  const isJewelleryVert = ['jewellery'].includes(activeVertNow);
 
   if (!isFoodVert && /Ingredients &amp; Details|Ingredients & Details/i.test(visibleBodyOnly)) {
     issuesDetected.push('Food-template label ("Ingredients & Details") leaked onto a non-food business website.');
@@ -805,6 +806,13 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
     lead.frontendRecipe = null;
     lead.aiBlueprint = null;
     fixesApplied.push('Purged industrial hardware boilerplate and regenerated authentic domain copy.');
+    needsRebuild = true;
+  }
+  if (!isJewelleryVert && /Kuthuvilakku|18K &amp; 22K chains|18K & 22K chains|BIS 916|gold purchase savings scheme/i.test(visibleBodyOnly)) {
+    issuesDetected.push(`Jewellery/gold copy leaked onto non-jewellery [${activeVertNow}] website.`);
+    lead.frontendRecipe = null;
+    lead.aiBlueprint = null;
+    fixesApplied.push(`Replaced mismatched gold/jewellery copy with authentic [${activeVertNow}] copy.`);
     needsRebuild = true;
   }
   if (/User-Selected UI Framework: Ant Design|border-radius:\s*6px\s*!important/i.test(html)) {

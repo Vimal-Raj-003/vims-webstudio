@@ -512,7 +512,7 @@ const VERTICAL_FRONTEND_RECIPES = {
 
   perfume_cosmetics: {
     vertical: 'perfume_cosmetics',
-    contentFamily: 'jewellery',
+    contentFamily: 'perfume_cosmetics',
     verticalLabel: 'Luxury Perfumes, Arabic Oud, Attar & Cosmetics Boutique',
     layoutStyle: 'bento',
     cardVariant: 'spotlight-lookbook',

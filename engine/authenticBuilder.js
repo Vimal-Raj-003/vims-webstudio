@@ -477,6 +477,30 @@ function buildHumanBrandContent(lead, recipe, cityShort, loc, cleanPhoneOverride
       ]
     },
 
+    perfume_cosmetics: {
+      headline: `Rare Arabic Oud, Long-Lasting Attars & Artisanal Perfumes in ${cityShort}`,
+      intro: `${biz} crafts aged Dehn Al Oud, pure alcohol-free attars, luxury Eau de Parfum blends, bakhoor incense, and bespoke bridal & corporate gift coffrets in ${cityShort}.`,
+      pillars: [
+        { icon: SVG.award, title: 'Pure Aged Oud & Botanicals', desc: 'Ethically sourced Cambodian, Indian, and French fragrance oils with lasting sillage.' },
+        { icon: SVG.shield, title: 'Skin-Safe Pure Extrait', desc: 'Concentrated oil-based attars and Eau de Parfum crafted for all-day longevity.' },
+        { icon: SVG.clock, title: 'Custom Scent Layering', desc: `Personalized fragrance pairing and engraved flacons prepared in ${cityShort}.` },
+        { icon: SVG.users, title: 'VIP & Bridal Gift Boxes', desc: 'Velvet crystal gift hampers tailored for weddings, Eid, and corporate gifting.' }
+      ],
+      process: [
+        { step: '01', title: 'Explore Fragrance Families', desc: 'Select smoky oud, floral attar, fresh citrus, or amber musk blends.' },
+        { step: '02', title: 'Sample & Personalize Blend', desc: 'Request concentration advice, bottle size, and custom name engraving.' },
+        { step: '03', title: 'Luxury Coffret Delivery', desc: `Dispatched safely in sealed crystal flacons across ${cityShort} & beyond.` }
+      ],
+      offeringsDesc: [
+        ['Deep, aged Dehn Al Oud & royal agarwood oil macerated for rich, long-lasting ceremonial sillage.', ['100% Pure Oud Oil', 'Aged Reserve Notes', 'Crystal Tola Flacon']],
+        ['Long-wear concentrated Eau de Parfum and alcohol-free attar blends balancing rose, amber, and sandalwood.', ['24-Hour Longevity', 'Zero Harsh Synthetics', 'Travel & Full Flacons']],
+        ['Hand-rolled aromatic bakhoor bricks, fragrant oud wood chips, and artisan ceramic or brass mabkhara burners.', ['Slow-Burn Rich Aroma', 'Clean Charcoal Pairing', 'Gift-Ready Tins']],
+        ['Velvet-lined wedding and corporate gift coffrets pairing miniature attars, sprays, and bakhoor.', ['Custom Ribbon & Card', 'Corporate Bulk Rates', 'Ready Gift Packing']],
+        ['Nourishing botanical body mists, oud-infused lotions, and alcohol-free silk hair perfumes.', ['Gentle Botanical Base', 'Non-Staining Mist', 'Light Daily Fragrance']],
+        ['Private custom fragrance layering consultations and hand-engraved monogrammed perfume bottles.', ['Bespoke Note Blending', 'Custom Bottle Engraving', 'Signature Gift Card']]
+      ]
+    },
+
     healthcare: {
       headline: `Accurate Diagnostics, Specialist Doctors & Compassionate Care in ${cityShort}`,
       intro: `${biz} delivers dependable outpatient consultations, modern diagnostic imaging, pathology testing, and patient-first medical care in ${cityShort}.`,
