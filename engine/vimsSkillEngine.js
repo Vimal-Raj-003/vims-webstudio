@@ -243,7 +243,7 @@ const VERTICAL_FRONTEND_RECIPES = {
     selectedSkills: ['Tailwind CSS (v3/v4)', 'Playfair + Plus Jakarta Heritage Typography', 'UI-45 Saffron & Royal Maroon Ivory Palette', 'UI-46 Authentic Mithai & Zero Stock Lock', 'DaisyUI Weight Pills (250g / 500g / 1kg)', 'Magic UI Festive Mithai Marquee', 'Mantine Instant Sweet Search', 'Swiper.js + GLightbox'],
     itemSpecs: [
       { title: 'Signature Pure Ghee Mysurpa & Heritage Mithai', tag: 'Signature', packSizes: ['250g', '500g', '1kg Box'], query: 'mysore pak indian sweet', fallbackUrl: 'https://theindianeye.com/wp-content/uploads/2023/07/Mysore-Pak.jpg' },
-      { title: 'Kaju Katli, Badam & Premium Nut Confections', tag: 'Signature', packSizes: ['250g', '500g', '1kg Gift'], query: 'kaju katli indian sweet', fallbackUrl: 'https://www.seema.com/wp-content/uploads/2022/06/Kaju-Katli2.jpg' },
+      { title: 'Kaju Katli, Badam & Premium Nut Confections', tag: 'Signature', packSizes: ['250g', '500g', '1kg Gift'], query: 'kaju katli indian sweet', fallbackUrl: 'https://recipes.net/wp-content/uploads/2022/07/kaju-katli.jpg' },
       { title: 'Traditional Ghee Laddus, Pedas & Halwa', tag: 'Popular', packSizes: ['250g', '500g', '1kg'], query: 'motichoor laddu indian sweet', fallbackUrl: 'https://hebbarskitchen.com/wp-content/uploads/mainPhotos/motichoor-ladoo-recipe-motichoor-laddu-motichur-ladoo-2.jpeg' },
       { title: 'Crisp Mixtures, Butter Murukku & Savory Karas', tag: 'Popular', packSizes: ['200g', '500g', 'Family Pack'], query: 'murukku south indian mixture snack', fallbackUrl: 'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=960&q=80' },
       { title: 'Festive Assorted Mithai & Dry-Fruit Gift Boxes', tag: 'Signature', packSizes: ['500g Assorted', '1kg Royal Box'], query: 'diwali indian mithai gift box', fallbackUrl: 'https://recipes.net/wp-content/uploads/2022/07/kaju-katli.jpg' },
@@ -1588,6 +1588,9 @@ async function persistLocalSiteAssets(lead, repoDir) {
         fs.unlinkSync(path.join(assetsDir, existingF));
       }
     }
+    if (verticalOrVersionChanged && fs.existsSync(manifestFile)) {
+      fs.unlinkSync(manifestFile);
+    }
     fs.writeFileSync(markerFile, `${recipe.vertical}:v8_exact_item_matched`, 'utf8');
   } catch (e) {}
 
@@ -1669,7 +1672,9 @@ async function persistLocalSiteAssets(lead, repoDir) {
         if (cleanSpecUrl && !hasBannedDishUrl) candidateUrls.push(cleanSpecUrl);
 
         for (const cUrl of candidateUrls) {
-          const downloaded = await proxyBusinessAsset(cUrl, 'https://www.bing.com/').catch(() => null);
+          let refOrigin = '';
+          try { refOrigin = new URL(cUrl).origin + '/'; } catch (e) {}
+          const downloaded = await proxyBusinessAsset(cUrl, refOrigin).catch(() => null);
           if (downloaded && downloaded.buffer && isQualityProductOrShowcaseBuffer(downloaded.buffer)) {
             fs.writeFileSync(path.join(assetsDir, fname), downloaded.buffer);
             nextManifest[fname] = cUrl;
