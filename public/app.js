@@ -113,17 +113,43 @@ function hideStudioAuthGate() {
   if (errEl) errEl.classList.add('hidden');
 }
 
+const STUDIO_DEVICE_TOKEN_KEY = 'vims_studio_device_token';
+
 async function checkStudioAuthSession() {
   try {
     const res = await fetch('/api/auth/session?_t=' + Date.now());
     const data = await res.json();
     if (data && data.authenticated) {
+      if (data.deviceToken) {
+        try { localStorage.setItem(STUDIO_DEVICE_TOKEN_KEY, data.deviceToken); } catch (e) {}
+      }
       hideStudioAuthGate();
       fetchState();
       loadSkillsCatalog();
-    } else {
-      showStudioAuthGate();
+      return;
     }
+    // If cookie cleared/expired on this already-verified device, silently resume once-signed-in session
+    let savedToken = '';
+    try { savedToken = localStorage.getItem(STUDIO_DEVICE_TOKEN_KEY) || ''; } catch (e) {}
+    if (savedToken) {
+      const rRes = await fetch('/api/auth/resume', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: savedToken })
+      });
+      const rData = await rRes.json().catch(() => null);
+      if (rRes.ok && rData && rData.ok) {
+        if (rData.deviceToken) {
+          try { localStorage.setItem(STUDIO_DEVICE_TOKEN_KEY, rData.deviceToken); } catch (e) {}
+        }
+        hideStudioAuthGate();
+        fetchState();
+        loadSkillsCatalog();
+        return;
+      }
+      try { localStorage.removeItem(STUDIO_DEVICE_TOKEN_KEY); } catch (e) {}
+    }
+    showStudioAuthGate();
   } catch (e) {
     showStudioAuthGate();
   }
@@ -146,6 +172,9 @@ window.submitStudioAdminLogin = async function submitStudioAdminLogin() {
     });
     const data = await res.json();
     if (res.ok && data.ok) {
+      if (data.deviceToken) {
+        try { localStorage.setItem(STUDIO_DEVICE_TOKEN_KEY, data.deviceToken); } catch (e) {}
+      }
       hideStudioAuthGate();
       if (inp) inp.value = '';
       fetchState();
@@ -162,6 +191,7 @@ window.submitStudioAdminLogin = async function submitStudioAdminLogin() {
 };
 
 window.logoutStudioAdmin = async function logoutStudioAdmin() {
+  try { localStorage.removeItem(STUDIO_DEVICE_TOKEN_KEY); } catch (e) {}
   try { await fetch('/api/auth/logout', { method: 'POST' }); } catch (e) {}
   showStudioAuthGate();
 };

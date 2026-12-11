@@ -39,7 +39,7 @@ const STUDIO_AUTH_SECRET = crypto
 
 function signStudioAdminToken(email) {
   const clean = String(email || '').trim().toLowerCase();
-  const exp = Date.now() + 30 * 24 * 60 * 60 * 1000;
+  const exp = Date.now() + 365 * 24 * 60 * 60 * 1000;
   const payload = `${clean}|${exp}`;
   const sig = crypto.createHmac('sha256', STUDIO_AUTH_SECRET).update(payload).digest('hex');
   return `${payload}|${sig}`;
@@ -59,12 +59,10 @@ function parseCookies(req) {
   return out;
 }
 
-function verifyStudioAdminSession(req) {
+function verifyStudioAdminTokenString(token) {
   try {
-    const cookies = parseCookies(req);
-    const token = cookies.vims_studio_admin || '';
     if (!token) return false;
-    const parts = token.split('|');
+    const parts = String(token).split('|');
     if (parts.length !== 3) return false;
     const [email, expStr, sigHex] = parts;
     if (email !== ADMIN_ALLOWED_EMAIL) return false;
@@ -74,6 +72,16 @@ function verifyStudioAdminSession(req) {
     const a = Buffer.from(sigHex, 'hex');
     const b = Buffer.from(expectedSig, 'hex');
     return a.length === b.length && crypto.timingSafeEqual(a, b);
+  } catch (e) {
+    return false;
+  }
+}
+
+function verifyStudioAdminSession(req) {
+  try {
+    const cookies = parseCookies(req);
+    const token = cookies.vims_studio_admin || req.headers['x-studio-admin-token'] || '';
+    return verifyStudioAdminTokenString(token);
   } catch (e) {
     return false;
   }
@@ -2546,10 +2554,12 @@ const server = http.createServer(async (req, res) => {
   // Single-Admin Passwordless Email Auth Gate (vims2023@gmail.com ONLY)
   if (req.method === 'GET' && pathname === '/api/auth/session') {
     const authed = verifyStudioAdminSession(req);
+    const deviceToken = authed ? signStudioAdminToken(ADMIN_ALLOWED_EMAIL) : '';
     return sendJson(res, 200, {
       ok: true,
       authenticated: authed,
-      email: authed ? ADMIN_ALLOWED_EMAIL : ''
+      email: authed ? ADMIN_ALLOWED_EMAIL : '',
+      ...(authed ? { deviceToken } : {})
     });
   }
 
@@ -2563,8 +2573,19 @@ const server = http.createServer(async (req, res) => {
       });
     }
     const token = signStudioAdminToken(entered);
-    res.setHeader('Set-Cookie', `vims_studio_admin=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`);
-    return sendJson(res, 200, { ok: true, authenticated: true, email: ADMIN_ALLOWED_EMAIL });
+    res.setHeader('Set-Cookie', `vims_studio_admin=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000`);
+    return sendJson(res, 200, { ok: true, authenticated: true, email: ADMIN_ALLOWED_EMAIL, deviceToken: token });
+  }
+
+  if (req.method === 'POST' && pathname === '/api/auth/resume') {
+    const body = await readJsonBody(req);
+    const rawToken = String(body.token || '').trim();
+    if (!verifyStudioAdminTokenString(rawToken)) {
+      return sendJson(res, 401, { ok: false, authenticated: false });
+    }
+    const freshToken = signStudioAdminToken(ADMIN_ALLOWED_EMAIL);
+    res.setHeader('Set-Cookie', `vims_studio_admin=${encodeURIComponent(freshToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000`);
+    return sendJson(res, 200, { ok: true, authenticated: true, email: ADMIN_ALLOWED_EMAIL, deviceToken: freshToken });
   }
 
   if (req.method === 'POST' && pathname === '/api/auth/logout') {
