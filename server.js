@@ -3086,11 +3086,12 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'GET' && pathname === '/api/skills/catalog') {
-    const { selectFrontendMicroserviceRecipe } = require('./engine/vimsSkillEngine');
+    const { selectFrontendMicroserviceRecipe, INDUSTRY_PRESET_MAP } = require('./engine/vimsSkillEngine');
     const { TOP_10_BACKEND_SKILLS_REGISTRY } = require('./engine/vimsBackendSkillEngine');
     const { TOP_10_SECURITY_SKILLS_REGISTRY } = require('./engine/vimsSecuritySkillEngine');
     return sendJson(res, 200, {
       ok: true,
+      industryPresets: Object.values(INDUSTRY_PRESET_MAP || {}),
       frontendSkills: selectFrontendMicroserviceRecipe.FRONTEND_54_SKILLS_VAULT || [],
       frontendPresets: selectFrontendMicroserviceRecipe.getFrontendPresetsSummary
         ? selectFrontendMicroserviceRecipe.getFrontendPresetsSummary()

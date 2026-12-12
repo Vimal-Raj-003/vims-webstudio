@@ -721,39 +721,123 @@
     }
     .skills-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      column-gap: 24px;
-      row-gap: 6px;
-      margin-top: 10px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 12px;
     }
-    .plain-skill-link {
-      display: inline-flex;
-      align-items: baseline;
-      gap: 7px;
-      padding: 5px 2px;
-      border: none !important;
-      background: transparent !important;
-      box-shadow: none !important;
-      color: var(--ink);
-      font-family: inherit;
-      font-size: 0.85rem;
-      font-weight: 600;
+    @media (max-width: 1080px) {
+      .skills-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 680px) {
+      .skills-grid { grid-template-columns: 1fr; }
+    }
+    .sk-tpl-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 15px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card);
       text-align: left;
       cursor: pointer;
-      transition: color 0.14s ease;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+      min-width: 0;
     }
-    .plain-skill-link:hover {
-      color: var(--green);
-      text-decoration: underline;
+    .sk-tpl-card:hover {
+      border-color: var(--accent, #7c3aed);
+      box-shadow: 0 8px 22px -8px rgba(15, 23, 42, 0.12);
+      transform: translateY(-1px);
     }
-    .plain-skill-link.is-active {
-      color: var(--green);
+    .sk-tpl-card.is-active {
+      border-color: var(--green);
+      box-shadow: 0 0 0 1px var(--green-border);
+    }
+    .sk-tpl-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sk-tpl-title {
+      font-size: 0.9rem;
       font-weight: 800;
+      color: var(--ink);
+      line-height: 1.3;
+      min-width: 0;
+      word-break: break-word;
     }
-    .plain-skill-num {
-      color: var(--ink-muted);
+    .sk-tpl-badge {
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.68rem;
       font-weight: 700;
-      min-width: 22px;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .sk-badge-blue { background: rgba(37, 99, 235, 0.12); color: #2563eb; border-color: rgba(37, 99, 235, 0.25); }
+    .sk-badge-purple { background: rgba(124, 58, 237, 0.12); color: #7c3aed; border-color: rgba(124, 58, 237, 0.25); }
+    .sk-badge-green { background: rgba(16, 185, 129, 0.12); color: #059669; border-color: rgba(16, 185, 129, 0.25); }
+    .sk-badge-amber { background: rgba(217, 119, 6, 0.12); color: #b45309; border-color: rgba(217, 119, 6, 0.25); }
+    .sk-tpl-desc {
+      font-size: 0.78rem;
+      line-height: 1.5;
+      color: var(--ink-muted);
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .sk-tpl-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      font-size: 0.72rem;
+      color: var(--ink-muted);
+    }
+    .sk-sub-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .sk-filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .sk-filter-pill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      border: 1px solid var(--border-strong);
+      background: transparent;
+      color: var(--ink-muted);
+      cursor: pointer;
+    }
+    .sk-filter-pill.active {
+      background: rgba(124, 58, 237, 0.12);
+      border-color: #7c3aed;
+      color: #7c3aed;
+    }
+    .sk-sec-label {
+      font-size: 0.74rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin: 16px 0 8px;
     }
     .skill-item-card {
       display: flex;
@@ -1030,18 +1114,32 @@
           <button type="button" class="btn-ghost" onclick="closeSkillsVaultToStudio()">← Back</button>
         </div>
 
-        <div id="sk-panel-frontend" class="hidden" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
-          <div style="margin-bottom:10px;">
+        <div id="sk-panel-frontend" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
+          <div class="sk-sub-bar">
+            <div class="sk-filter-pills">
+              <button type="button" class="sk-filter-pill active" data-sk-filter="ALL" onclick="setSkillsFrontendFilter('ALL', this)">All Templates &amp; Skills</button>
+              <button type="button" class="sk-filter-pill" data-sk-filter="PRESETS" onclick="setSkillsFrontendFilter('PRESETS', this)">12 Industry Templates</button>
+              <button type="button" class="sk-filter-pill" data-sk-filter="UI" onclick="setSkillsFrontendFilter('UI', this)">UI &amp; Design Styles</button>
+              <button type="button" class="sk-filter-pill" data-sk-filter="MOTION" onclick="setSkillsFrontendFilter('MOTION', this)">Motion, 3D &amp; Polish</button>
+              <button type="button" class="sk-filter-pill" data-sk-filter="CORE" onclick="setSkillsFrontendFilter('CORE', this)">Core Frameworks</button>
+            </div>
             <input
               type="text"
               id="sk-fe-search"
               class="field-input"
-              style="max-width:280px;"
-              placeholder="Search skill..."
+              style="max-width:260px;"
+              placeholder="Search template or skill..."
               oninput="renderSkillsVaultGrids()"
             />
           </div>
-          <div id="sk-grid-frontend" class="skills-grid"></div>
+          <div id="sk-presets-wrap">
+            <div class="sk-sec-label">12 Industry Architecture Templates (Auto-Matched per Business)</div>
+            <div id="sk-presets-frontend" class="skills-grid"></div>
+          </div>
+          <div id="sk-skills-wrap">
+            <div class="sk-sec-label" id="sk-fe-skills-heading">Frontend Skills &amp; UI Component Templates</div>
+            <div id="sk-grid-frontend" class="skills-grid"></div>
+          </div>
         </div>
 
         <div id="sk-panel-backend" class="hidden" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
@@ -1332,6 +1430,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261211_seo_clean_v5"></script>
+  <script src="app.js?v=20261212_skills_tpl_v6"></script>
 </body>
 </html>

@@ -320,13 +320,13 @@ function openSkillsVaultPage() {
   if (studioWrap) studioWrap.classList.add('hidden');
   if (skillsPage) skillsPage.classList.remove('hidden');
 
-  // Start with NO skills shown until the user clicks Frontend, Backend, or Security!
-  activeSkillsVaultTab = '';
+  // Open Frontend Template Gallery immediately when entering Skills!
+  activeSkillsVaultTab = 'frontend';
   ['frontend', 'backend', 'security'].forEach(k => {
     const tBtn = document.getElementById('sk-tab-' + k);
     const pan = document.getElementById('sk-panel-' + k);
-    if (tBtn) tBtn.classList.remove('active');
-    if (pan) pan.classList.add('hidden');
+    if (tBtn) tBtn.classList.toggle('active', k === 'frontend');
+    if (pan) pan.classList.toggle('hidden', k !== 'frontend');
   });
 
   loadSkillsCatalog();
@@ -345,11 +345,7 @@ function closeSkillsVaultToStudio() {
 }
 
 function switchSkillsVaultTab(tab) {
-  if (!['frontend', 'backend', 'security'].includes(tab)) {
-    activeSkillsVaultTab = '';
-  } else {
-    activeSkillsVaultTab = (activeSkillsVaultTab === tab) ? '' : tab;
-  }
+  activeSkillsVaultTab = ['frontend', 'backend', 'security'].includes(tab) ? tab : 'frontend';
   ['frontend', 'backend', 'security'].forEach(k => {
     const tBtn = document.getElementById('sk-tab-' + k);
     const pan = document.getElementById('sk-panel-' + k);
@@ -512,40 +508,160 @@ window.openSkillInfoModal = function openSkillInfoModal(vault, code, ev) {
   m.classList.remove('hidden');
 };
 
-function renderPlainSkillListHtml(vault, items, activeSet) {
-  return items.map((s, idx) => {
-    const isSelected = activeSet.has(s.code);
+let activeFrontendSkillFilter = 'ALL';
+window.setSkillsFrontendFilter = function setSkillsFrontendFilter(filterKey, btnEl) {
+  activeFrontendSkillFilter = filterKey || 'ALL';
+  document.querySelectorAll('[data-sk-filter]').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-sk-filter') === activeFrontendSkillFilter);
+  });
+  renderSkillsVaultGrids();
+};
+
+const PRESET_TO_RECIPE_VERTICAL = {
+  hotel: 'hospitality',
+  florist: 'florist',
+  boutique: 'boutique',
+  grocery: 'grocery',
+  bakery: 'bakery',
+  jewellery: 'jewellery',
+  healthcare: 'healthcare',
+  restaurant: 'restaurant',
+  tech: 'tech',
+  education: 'education',
+  salon: 'salon',
+  industrial: 'industrial'
+};
+
+const PRESET_TEMPLATE_DETAILS = {
+  hotel: { surfaceTag: 'Glassmorphism', badgeCls: 'sk-badge-blue', summary: 'Real backdrop-filter blur(16px) navbar & floating booking bar, alternating split suite rows, Swiper hero, GLightbox gallery.' },
+  florist: { surfaceTag: 'Soft Petal UI', badgeCls: 'sk-badge-purple', summary: 'Asymmetric Bento lookbook grid, soft pastel card shadows, occasion filter pills, GLightbox floral zoom.' },
+  boutique: { surfaceTag: 'Editorial Lookbook', badgeCls: 'sk-badge-purple', summary: 'Editorial lookbook tiles, silk collection marquee, hover radial spotlight cards, macro fabric zoom.' },
+  grocery: { surfaceTag: 'Crisp Storefront', badgeCls: 'sk-badge-green', summary: 'Search-first header & hero bar, 4-col compact product cards, weight/pack pills (500g / 1kg), slide-out Cart drawer.' },
+  bakery: { surfaceTag: 'Warm Artisan', badgeCls: 'sk-badge-amber', summary: '2-col artisan menu board, dotted price leaders, portion weight pills, quick pre-order cart modal.' },
+  jewellery: { surfaceTag: 'Dark Luxury', badgeCls: 'sk-badge-amber', summary: 'Obsidian #0B090D & gold hairline borders, dramatic spotlight cards, Cinzel serif headings, macro GLightbox zoom.' },
+  healthcare: { surfaceTag: 'Calm Clinical', badgeCls: 'sk-badge-blue', summary: 'Split hero with instant Appointment booking widget, 2-col department cards, FAQ accordion (3D & marquee blocked).' },
+  restaurant: { surfaceTag: 'Culinary Warmth', badgeCls: 'sk-badge-amber', summary: '2-col digital menu board with dish thumbnails, dotted price leaders, table booking CTA, Swiper dish slider.' },
+  tech: { surfaceTag: 'Cyber-3D Glass', badgeCls: 'sk-badge-purple', summary: 'Dark slate glassmorphism cards (backdrop blur 16px), 1px glowing borders, interactive 3D Canvas hero, GSAP reveals.' },
+  education: { surfaceTag: 'Academic Portal', badgeCls: 'sk-badge-blue', summary: 'Merriweather serif, Admission enquiry card, Notice/Events strip, Course tabs, FAQ accordion (3D blocked).' },
+  salon: { surfaceTag: 'Luxe Soft UI', badgeCls: 'sk-badge-purple', summary: 'Pastel Soft UI elevated cards, treatment filter tabs, instant priority slot booking modal.' },
+  industrial: { surfaceTag: 'Bold Precision', badgeCls: 'sk-badge-green', summary: 'High-contrast steel dark hero, 4-col animated stat counters, numbered 4-step workflow, RFQ quote spec cards.' }
+};
+
+function renderIndustryPresetsGridHtml(presets, q) {
+  const filtered = (presets || []).filter(p => {
+    if (!q) return true;
+    const hay = `${p.industry || ''} ${p.layoutArchetype || ''} ${p.surfaceMode || ''} ${p.fontHead || ''}`.toLowerCase();
+    return hay.includes(q);
+  });
+  if (!filtered.length) return '<div style="font-size:0.8rem;color:var(--ink-muted);padding:8px 0;">No matching industry templates.</div>';
+  return filtered.map(p => {
+    const meta = PRESET_TEMPLATE_DETAILS[p.key] || { surfaceTag: p.surfaceMode, badgeCls: 'sk-badge-blue', summary: p.layoutArchetype };
+    const recipeVert = PRESET_TO_RECIPE_VERTICAL[p.key] || p.key;
+    const isCurrent = draftSkillSelection.presetVertical === recipeVert;
+    const fHeadClean = String(p.fontHead || '').split(',')[0].replace(/['"]/g, '').trim();
+    const fBodyClean = String(p.fontBody || '').split(',')[0].replace(/['"]/g, '').trim();
     return `
-      <button
-        type="button"
-        class="plain-skill-link ${isSelected ? 'is-active' : ''}"
+      <div
+        class="sk-tpl-card ${isCurrent ? 'is-active' : ''}"
+        onclick="previewBusinessPresetDefaults('${escapeHtml(recipeVert)}')"
+        title="Click to apply ${escapeHtml(p.industry)} template defaults"
+      >
+        <div>
+          <div class="sk-tpl-head">
+            <div class="sk-tpl-title">${escapeHtml(p.industry)}</div>
+            <span class="sk-tpl-badge ${meta.badgeCls}">${escapeHtml(meta.surfaceTag)}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;margin:7px 0 6px;">
+            <span style="width:12px;height:12px;border-radius:50%;border:1px solid var(--border-strong);background:${escapeHtml(p.bg)};"></span>
+            <span style="width:12px;height:12px;border-radius:50%;background:${escapeHtml(p.primary)};"></span>
+            <span style="width:12px;height:12px;border-radius:50%;background:${escapeHtml(p.accent)};"></span>
+            <span style="font-size:0.7rem;font-weight:600;color:var(--ink-muted);margin-left:4px;">${escapeHtml(fHeadClean)} / ${escapeHtml(fBodyClean)}</span>
+          </div>
+          <div class="sk-tpl-desc">${escapeHtml(meta.summary)}</div>
+        </div>
+        <div class="sk-tpl-foot">
+          <span style="font-weight:700;">${escapeHtml(p.layoutArchetype)}</span>
+          <span style="font-weight:700;color:${isCurrent ? 'var(--green)' : '#7c3aed'};">${isCurrent ? '✓ Active Preset' : 'Apply Template →'}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function getSkillBadgeMeta(vault, s) {
+  if (vault === 'backend') return { tag: s.code || 'Backend', cls: 'sk-badge-blue' };
+  if (vault === 'security') return { tag: s.code || 'Security', cls: 'sk-badge-green' };
+  const ms = String(s.ms || '').toUpperCase();
+  if (ms === 'MS2') return { tag: 'Style / Fonts', cls: 'sk-badge-purple' };
+  if (ms === 'MS4') return { tag: 'Motion / 3D', cls: 'sk-badge-amber' };
+  if (ms === 'MS1') return { tag: 'Layout / Grid', cls: 'sk-badge-blue' };
+  if (ms === 'MS6' || ms === 'MS7' || ms === 'MS8' || ms === 'MS9') return { tag: 'Craft & QA', cls: 'sk-badge-green' };
+  return { tag: 'UI Component', cls: 'sk-badge-purple' };
+}
+
+function renderTemplateCardGridHtml(vault, items, activeSet) {
+  return (items || []).map((s) => {
+    const isSelected = activeSet.has(s.code);
+    const desc = s.description || describeSkillSimply(vault, s);
+    const meta = getSkillBadgeMeta(vault, s);
+    return `
+      <div
+        class="sk-tpl-card ${isSelected ? 'is-active' : ''}"
         onclick="openSkillInfoModal('${escapeHtml(vault)}', '${escapeHtml(s.code)}', event)"
       >
-        <span class="plain-skill-num">${idx + 1}.</span>
-        <span>${escapeHtml(s.name)}</span>
-      </button>
+        <div>
+          <div class="sk-tpl-head">
+            <div class="sk-tpl-title">${escapeHtml(s.name)}</div>
+            <span class="sk-tpl-badge ${meta.cls}">${escapeHtml(meta.tag)}</span>
+          </div>
+          <div class="sk-tpl-desc" style="margin-top:7px;">${escapeHtml(desc)}</div>
+        </div>
+        <div class="sk-tpl-foot">
+          <span style="truncate;max-width:65%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(s.repo || s.code)}</span>
+          <span style="font-weight:700;color:${isSelected ? 'var(--green)' : 'var(--ink-muted)'};white-space:nowrap;">
+            ${isSelected ? '✓ Active' : 'View / Enable'}
+          </span>
+        </div>
+      </div>
     `;
   }).join('');
 }
 
 function renderSkillsVaultGrids() {
   const q = ((document.getElementById('sk-fe-search') || {}).value || '').trim().toLowerCase();
+  const presetsWrap = document.getElementById('sk-presets-wrap');
+  const presetsGrid = document.getElementById('sk-presets-frontend');
+  const skillsWrap = document.getElementById('sk-skills-wrap');
   const feGrid = document.getElementById('sk-grid-frontend');
-  if (feGrid) {
-    const items = (skillsCatalogData.frontendSkills || []).filter(s =>
-      !q || s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q)
-    );
-    feGrid.innerHTML = renderPlainSkillListHtml('frontend', items, draftSkillSelection.frontendCodes);
+
+  const showPresets = activeFrontendSkillFilter === 'ALL' || activeFrontendSkillFilter === 'PRESETS';
+  const showSkills = activeFrontendSkillFilter !== 'PRESETS';
+  if (presetsWrap) presetsWrap.classList.toggle('hidden', !showPresets);
+  if (skillsWrap) skillsWrap.classList.toggle('hidden', !showSkills);
+
+  if (presetsGrid && showPresets) {
+    presetsGrid.innerHTML = renderIndustryPresetsGridHtml(skillsCatalogData.industryPresets || [], q);
+  }
+
+  if (feGrid && showSkills) {
+    const items = (skillsCatalogData.frontendSkills || []).filter(s => {
+      if (q && !s.name.toLowerCase().includes(q) && !s.code.toLowerCase().includes(q)) return false;
+      if (activeFrontendSkillFilter === 'UI') return ['MS2', 'MS3', 'MS5', 'MS6', 'MS7'].includes(s.ms);
+      if (activeFrontendSkillFilter === 'MOTION') return ['MS4', 'MS8', 'MS9'].includes(s.ms);
+      if (activeFrontendSkillFilter === 'CORE') return s.ms === 'MS1';
+      return true;
+    });
+    feGrid.innerHTML = renderTemplateCardGridHtml('frontend', items, draftSkillSelection.frontendCodes);
   }
 
   const beGrid = document.getElementById('sk-grid-backend');
   if (beGrid) {
-    beGrid.innerHTML = renderPlainSkillListHtml('backend', skillsCatalogData.backendSkills || [], draftSkillSelection.backendCodes);
+    beGrid.innerHTML = renderTemplateCardGridHtml('backend', skillsCatalogData.backendSkills || [], draftSkillSelection.backendCodes);
   }
 
   const secGrid = document.getElementById('sk-grid-security');
   if (secGrid) {
-    secGrid.innerHTML = renderPlainSkillListHtml('security', skillsCatalogData.securitySkills || [], draftSkillSelection.securityCodes);
+    secGrid.innerHTML = renderTemplateCardGridHtml('security', skillsCatalogData.securitySkills || [], draftSkillSelection.securityCodes);
   }
 }
 
