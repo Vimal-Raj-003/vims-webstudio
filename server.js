@@ -3766,6 +3766,9 @@ const server = http.createServer(async (req, res) => {
     }
     if (body.regenerateTheme) {
       lead.themeVariant = (lead.themeVariant || 0) + 1;
+    } else if (body.resetTheme) {
+      lead.themeVariant = 0;
+      lead.frontendRecipe = null;
     }
     // Clear any old stuck 'universal_custom' global lock unless user explicitly sent per-lead custom skillOverrides!
     const activeSkillProf = body.skillOverrides || loadActiveSkillProfile();

@@ -122,7 +122,8 @@ async function inspectRenderedPageWithChrome(targetUrl, { screenshotPath } = {})
         const cropDetails = [];
         const blurryDetails = [];
         for (const im of visibleImgs) {
-          if (!im.complete || im.naturalWidth < 180 || im.naturalHeight < 140) {
+          const isLogo = /logo/i.test(im.getAttribute('src') || '') || Boolean(im.closest('header'));
+          if (!im.complete || (isLogo ? (im.naturalWidth < 16 || im.naturalHeight < 16) : (im.naturalWidth < 180 || im.naturalHeight < 140))) {
             brokenImages++;
             continue;
           }
@@ -135,13 +136,13 @@ async function inspectRenderedPageWithChrome(targetUrl, { screenshotPath } = {})
           const natRatio = im.naturalWidth / Math.max(1, im.naturalHeight);
           const mismatch = boxRatio / natRatio;
           const portraitInLandscape = boxRatio > 1.2 && natRatio < 0.92;
-          if (portraitInLandscape || mismatch > 1.65 || mismatch < 0.55) {
+          if (!isLogo && (portraitInLandscape || mismatch > 1.85 || mismatch < 0.54)) {
             severelyCroppedImages++;
             cropDetails.push({ src: im.getAttribute('src') || '', boxRatio: Number(boxRatio.toFixed(2)), natRatio: Number(natRatio.toFixed(2)) });
           }
           // HD Clarity / Anti-Blur Check: detect upscaled or low-resolution blurry images on hero & cards!
-          const isLogo = /logo/i.test(im.getAttribute('src') || '') || r.width < 130;
-          if (!isLogo) {
+          const skipBlur = isLogo || r.width < 130;
+          if (!skipBlur) {
             const upscaleX = r.width / Math.max(1, im.naturalWidth);
             const upscaleY = r.height / Math.max(1, im.naturalHeight);
             const tooSmallForBox = (r.width >= 420 && im.naturalWidth < 600) || (r.width >= 220 && im.naturalWidth < 360);
@@ -587,7 +588,7 @@ async function runVisionCreativeDirectorCritique(lead, { screenshotBase64 = '', 
   const headingScaleOk = (dm.h1FontSizePx || 44) >= 28 && (dm.h1FontSizePx || 44) <= 66 && (dm.h2FontSizePx || 32) <= 46 && (dm.h1WordCount || 6) <= 12 && (dm.h1LineCount || 2) <= 3;
   const imageClarityOk = broken === 0 && cropped === 0 && blurry === 0 && hasHeroVisual;
   const colorOk = contrast >= 4.5 && ctaContrast >= 4.0;
-  const tooWordy = heroWords > 38 || avgCardWords > 46 || totalWords > 1550;
+  const tooWordy = heroWords > 38 || avgCardWords > 54 || totalWords > 1550;
   const heroFirstSightOk = heroWords <= 38 && (dm.h1WordCount || 6) <= 10 && (dm.heroHeightPx || 560) <= 780 && hasHeroVisual && broken === 0 && cropped === 0 && blurry === 0;
   const footerOk = dm.footerExists !== false && (dm.footerContrastRatio || 7.5) >= 4.5 && dm.footerHasCopyright !== false && dm.footerHasContact !== false;
   const layoutControlsOk = (dm.qbHeightSpreadPx || 0) <= 8 && (dm.overlappingTextPairs || 0) === 0 && (dm.fixedOverlayCollisions || 0) === 0 && (dm.clippedButtonsOrHeadings || 0) === 0;

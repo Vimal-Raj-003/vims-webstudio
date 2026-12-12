@@ -801,7 +801,7 @@ function isUsableShowcasePhoto(ph) {
   const u = String(ph?.url || '').toLowerCase();
   const a = String(ph?.alt || '').toLowerCase();
   if (!u) return false;
-  if (/(logo|favicon|icon|sprite|whatsapp|facebook|instagram|twitter|youtube|linkedin|btn|button|arrow|loader|spinner|spacer|pixel|badge|visa|mastercard|upi|footer|1x1|avatar)/i.test(u + ' ' + a)) {
+  if (/(logo|favicon|icon|sprite|whatsapp|facebook|instagram|twitter|youtube|linkedin|btn|button|arrow|loader|spinner|spacer|pixel|badge|nabh|iso[-_ ]?\d*|certif|accredit|award|emblem|stamp|seal|ribbon|partner|sponsor|client[-_]?logo|footer[-_]?logo|trusted[-_]?by|visa|mastercard|upi|razorpay|qrcode|footer|1x1|avatar)/i.test(u + ' ' + a)) {
     return false;
   }
   return true;
@@ -895,7 +895,7 @@ function deduplicateParagraphs(list = [], maxCount = 2) {
 function extractRealWebsiteHeadline(lead, audit, fallbackHeadline) {
   const titleRaw = String(audit?.pageTitle || '').trim();
   const bizLower = String(lead?.businessName || '').toLowerCase().trim();
-  const isJunkHead = (s) => /403|404|error|just a moment|cloudflare|home\s*[-|]|@|https?:\/\/|\bwww\.|welcome|contact|login|cookie|copyright|follow us|subscribe/i.test(s);
+  const isJunkHead = (s) => /403|404|error|just a moment|cloudflare|home\s*[-|]|@|https?:\/\/|\bwww\.|welcome|contact|login|cookie|copyright|follow us|subscribe|followers|subscribers/i.test(s);
   if (titleRaw && titleRaw.length >= 10 && titleRaw.length <= 85 && !isJunkHead(titleRaw)) {
     const segments = titleRaw.split(/\s*[-|–—]\s*/).map(x => x.replace(/\.+$/, '').trim()).filter(Boolean);
     const cleaned = segments.slice(0, 2).join(' — ').trim();
@@ -1144,7 +1144,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const heroPhotos = (heroDedicatedPool.length ? heroDedicatedPool : photoList).slice(0, 5);
   const firstHeroImg = heroPhotos[0]?.url || offerings[0]?.photo || '';
   const canonicalUrl = lead.deployedLiveUrl || `https://${lead.shortSubdomain || lead.slug}.vimsenterprise.com`;
-  const fullStreetAddress = String(lead.fullAddress || audit.extractedAddress || normalizedCity || cityShort).trim();
+  const fullStreetAddress = String(lead.fullAddress || audit.extractedAddress || normalizedCity || cityShort).replace(/,\s*Tamil Nadu,\s*India$/i, ', Tamil Nadu').trim();
   const mapQuery = encodeURIComponent(`${lead.businessName}, ${fullStreetAddress}`);
 
   const jsonLd = JSON.stringify({
@@ -1254,8 +1254,19 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     ? p.layoutArchetype
     : (ALL_8_ARCHETYPES.includes(recipe.layoutArchetype) ? recipe.layoutArchetype : 'bento-showcase');
   const baseArchIdx = Math.max(0, ALL_8_ARCHETYPES.indexOf(baseLayoutArchetype));
+  const SAFE_SWITCH_POOLS = {
+    'clinical-portal': ['clinical-portal', 'bento-showcase'],
+    'compact-store-4col': ['compact-store-4col', 'bento-showcase'],
+    'menu-board': ['menu-board', 'bento-showcase', 'compact-store-4col'],
+    'zigzag-suites': ['zigzag-suites', 'bento-showcase', 'dark-luxury'],
+    'bento-showcase': ['bento-showcase', 'zigzag-suites', 'dark-luxury'],
+    'dark-luxury': ['dark-luxury', 'bento-showcase', 'zigzag-suites'],
+    'cyber-3d': ['cyber-3d', 'bento-showcase', 'industrial-counter'],
+    'industrial-counter': ['industrial-counter', 'bento-showcase', 'compact-store-4col']
+  };
+  const safePool = SAFE_SWITCH_POOLS[baseLayoutArchetype] || ['bento-showcase', 'zigzag-suites'];
   const activeLayoutArchetype = tv >= 1
-    ? ALL_8_ARCHETYPES[(baseArchIdx + tv) % ALL_8_ARCHETYPES.length]
+    ? safePool[tv % safePool.length]
     : baseLayoutArchetype;
   const designArchetype = activeLayoutArchetype;
   const activeCatalogLayout = activeLayoutArchetype;
@@ -2523,7 +2534,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}"
             class="catalog-card group rounded-3xl overflow-hidden shadow-md hover:shadow-xl transition grid grid-cols-1 lg:grid-cols-12 items-stretch"
           >
-            <div class="lg:col-span-5 ${idx % 2 === 1 ? 'lg:order-2' : ''} aspect-[16/10] lg:aspect-auto overflow-hidden bg-slate-100 relative cursor-pointer" onclick="openItemModal(${idx})">
+            <div class="lg:col-span-5 ${idx % 2 === 1 ? 'lg:order-2' : ''} aspect-[16/10] lg:aspect-[4/3] lg:self-center lg:m-4 lg:rounded-2xl overflow-hidden bg-slate-100 relative cursor-pointer" onclick="openItemModal(${idx})">
               ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover object-[50%_8%] group-hover:scale-105 transition duration-500" onerror="this.style.display='none'" />` : ''}
               <span class="absolute top-4 left-4 px-3 py-1 rounded-full bg-slate-950/80 text-white text-[10.5px] font-extrabold uppercase tracking-wider">SUITE 0${idx + 1} • ${esc(card.tag)}</span>
             </div>
@@ -2737,7 +2748,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             data-spotlight="${recipe.enableSpotlight ? 'true' : 'false'}"
             class="catalog-card group bg-white overflow-hidden flex ${idx === 0 ? 'lg:col-span-2 lg:flex-row flex-col' : 'flex-col'} justify-between h-full"
           >
-            <div class="${idx === 0 ? 'lg:w-1/2' : ''} overflow-hidden bg-slate-100 relative cursor-pointer ${idx === 0 ? 'aspect-[16/10] lg:aspect-auto' : 'aspect-[4/3]'}" onclick="openItemModal(${idx})">
+            <div class="${idx === 0 ? 'lg:w-1/2' : ''} overflow-hidden bg-slate-100 relative cursor-pointer ${idx === 0 ? 'aspect-[16/10] lg:aspect-[4/3] lg:self-center lg:m-4 lg:rounded-2xl' : 'aspect-[4/3]'}" onclick="openItemModal(${idx})">
               ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover object-[50%_8%] group-hover:scale-105 transition duration-700" onerror="this.parentElement.style.display='none'" />` : ''}
             </div>
             <div class="${idx === 0 ? 'lg:w-1/2 p-7' : 'p-6'} flex flex-col justify-between flex-1">

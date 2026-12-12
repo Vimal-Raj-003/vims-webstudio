@@ -860,10 +860,10 @@ function matchVerticalFromText(txt = '') {
   if (/\b(sweets|sweet\s*stall|sweet\s*shop|mithai|mysurpa|mysore\s*pak|halwa|laddu|ladoo|kaju\s*katli|jangiri|badusha|peda|soan\s*papdi|savories|savouries|namkeen|mixture|murukku|karas|seer\s*bhakshanam)\b|ஸ்வீட்|ஸ்வீட்ஸ்|இனிப்பு|அல்வா|மைசூர்பா/i.test(txt)) return 'indian_sweets_mithai';
   if (/\b(pattu|kanchipuram|kanjeevaram|handloom|korvai|silk\s*saree|silk\s*sarees|silks|wedding\s*silk|sarees?\s*emporium|pattu\s*center|pattu\s*centre|thari|zari\s*saree)\b|பட்டு|கைத்தறி|சில்க்ஸ்|சேலை/i.test(txt)) return 'silk_sarees_handloom';
   if (/\b(sub\s*shop|sub\s*sandwich|sandwiches|sandwich|subs|deli|hoagie|panini|bagel\s*shop|burger|burgers|pizzeria|pizza|taco|tacos)\b/i.test(txt)) return 'deli_sub_cafe';
-  if (/\b(flower|flowers|florist|bouquet|garland|blossom|orchid|pooja\s*flower)\b|பூக்கடை|மலர்/i.test(txt)) return 'florist';
+  if (/\b(flower|flowers|florist|bouquet|garland|pooja\s*flower|pookadai)\b|பூக்கடை|மலர்/i.test(txt)) return 'florist';
   if (/\b(perfume|perfumes|oud|attar|attars|fragrance|fragrances|bakhoor|cosmetic|cosmetics)\b/i.test(txt)) return 'perfume_cosmetics';
   if (/\b(jewel|jewels|jeweller|jewellers|jewellery|jewelry|thanga|thangam|diamond|diamonds|silver\s*palace|bullion|916|hallmark|gems)\b|நகை|தங்க/i.test(txt)) return 'jewellery';
-  if (/\b(grocery|groceries|supermarket|hypermarket|provision|departmental|maligai|kirana|pulses|payaru|payiru|dal|rice\s*mart|organic\s*mart|organic\s*store|minimart|baqala)\b|மளிகை/i.test(txt)) return 'grocery';
+  if (/\b(grocery|groceries|supermarket|hypermarket|provision|departmental|maligai|kirana|pulses|payaru|payiru|dal|rice\s*mart|organic\s*mart|organic\s*store|minimart|baqala|shopping\s*store|shopping\s*mart|mega\s*mart|megamart|super\s*store|general\s*store|retail\s*store|emporium)\b|மளிகை/i.test(txt)) return 'grocery';
   if (/\b(seafood|sea\s*food|fish\s*market|meat\s*shop|butcher|poultry|cashew\s*export|cashew\s*factory|kailis|ditters|al\s*adil|flour\s*mill|rice\s*mill|agro|cold\s*storage)\b/i.test(txt)) return 'seafood_agro_food';
   if (/\b(boutique|churidar|salwar|kurti|saree|sarees|silk|readymade|readymades|apparel|fashion|menswear|lehenga|tailor|abaya|kaftan|garment|textile|textiles)\b|சுடிதார்|பொட்டிக்/i.test(txt)) return 'boutique';
   if (/\b(jewel|jewels|jeweller|jewellers|jewellery|jewelry|gold|diamond|diamonds|silver\s*palace|bullion|thangam|916|hallmark|gems)\b|நகை/i.test(txt)) return 'jewellery';
@@ -873,12 +873,13 @@ function matchVerticalFromText(txt = '') {
   if (/\b(hotel|hotels|residency|resort|resorts|inn|lodge|mahal|banquet|banquets|woodlands|motel|palace\s*stay)\b|ஹோட்டல்/i.test(txt)) return 'hospitality';
   if (/\b(bakery|bakeries|cake|cakes|pastry|pastries|patisserie|pasticceria|puffs|croissant|sourdough|biscuit|cookie|cookies|confectionery|pies)\b|பேக்கரி/i.test(txt)) return 'bakery';
   if (/\b(restaurant|restaurants|biryani|chettinad|mess|bhavan|catering|cafe|coffee|bistro|steakhouse|grill|grills|dine|dining|kitchen|shawarma|mandi)\b|உணவகம்|பிரியாணி/i.test(txt)) return 'restaurant';
+  if (/\b(salon|spa|parlour|parlor|makeup|bridal\s*studio|beauty\s*salon|barber|hair\s*studio|nail\s*studio)\b/i.test(txt)) return 'salon';
   if (/(wellness|holistic|mindfulness|naturopathy|nutritionist|dietitian|dietician)/i.test(txt) || /\b(lifestyle\s*advisory|rehab|counselling|counseling|psycholog|therapy\s*desk|advisory\s*desk)\b/i.test(txt)) return 'wellness_advisory';
   if (/\b(musical|music\s*store|veena|violin|guitar|piano|harmonium|mridangam|tabla|drums|instruments?\s*palace|luthier)\b/i.test(txt)) return 'musical_instruments';
   if (/\b(handicraft|handicrafts|crochet|handmade|gift\s*shop|gifts?\s*boutique|curio|souvenir|toy\s*store|fireworks|crackers|pyrotechnic)\b/i.test(txt)) return 'handicrafts_gifts';
   if (/\b(gym|fitness|crossfit|yoga|pilates|martial\s*arts|karate|turf|badminton|sports\s*academy|health\s*club)\b/i.test(txt)) return 'fitness_sports';
-  if (/\b(salon|spa|parlour|parlor|makeup|bridal\s*studio|beauty\s*salon|barber|hair\s*studio|nail\s*studio)\b/i.test(txt)) return 'salon';
   if (/\b(school|schools|college|colleges|academy|university|matric|cbse|institute|polytechnic|coaching|tuition|montessori|kindergarten)\b|பள்ளி|கல்லூரி/i.test(txt)) return 'education';
+  if (/\b(blossom|orchid|rose|lotus|lily|jasmine)\b/i.test(txt)) return 'florist';
   if (/\b(roofing|roofer|hvac|plumbing|plumber|plumbers|electrician|air\s*conditioning|pest\s*control|janitorial|landscaping|handyman|waterproofing|locksmith|garage\s*door|mep)\b/i.test(txt)) return 'home_trades';
   if (/\b(auto\s*repair|car\s*wash|car\s*care|car\s*dealer|automobile|tyre|tyres|tire|tires|mechanic|motor\s*service|detailing|wheel\s*alignment|spare\s*parts)\b/i.test(txt)) return 'automotive';
   if (/\b(fan\s*house|rathna|appliance|appliances|electronics|mobile\s*shop|laptop|cctv|solar|inverter|battery\s*shop)\b/i.test(txt)) return 'electronics_appliances';
@@ -1882,7 +1883,7 @@ async function searchCleanItemImageUrls(query = '', vertical = '') {
         let m;
         while ((m = re.exec(body)) !== null) {
           const u = m[1].replace(/\\u002f/g, '/');
-          if (/shutterstock|istock|getty|alamy|depositphotos|123rf|dreamstime|vecteezy|canva|pinterest|wikimedia|wikipedia|fbcdn|instagram/i.test(u)) continue;
+          if (/shutterstock|istock|getty|alamy|depositphotos|123rf|dreamstime|vecteezy|canva|pinterest|wikimedia|wikipedia|fbcdn|instagram|nabh|iso[-_ ]?\d*|certif|accredit|badge|seal|award|emblem|stamp|ribbon|partner|client[-_]?logo|footer[-_]?logo|sponsor/i.test(u)) continue;
           if (vertical === 'indian_sweets_mithai' && /cheesecake|strawberry|cupcake|donut|croissant|muffin|brownie|pastry/i.test(u)) continue;
           if (!out.includes(u)) out.push(u);
           if (out.length >= 4) break;
@@ -1921,13 +1922,13 @@ async function persistLocalSiteAssets(lead, repoDir) {
   const realPhotos = rawRealPhotos.filter((ph) => {
     const u = String(ph?.rawUrl || '');
     const alt = String(ph?.alt || '');
-    return u && !/wikimedia|wikipedia|nasa\.gov|hubble|galaxy|nebula|anniversary|favicon|sprite|badge|sedoparking|hugedomains|godaddy|qrcode|qr-code|barcode|captcha/i.test(u + ' ' + alt);
+    return u && !/wikimedia|wikipedia|nasa\.gov|hubble|galaxy|nebula|anniversary|favicon|sprite|badge|nabh|iso[-_ ]?\d*|certif|accredit|award|emblem|stamp|seal|ribbon|partner|client[-_]?logo|footer[-_]?logo|trusted[-_]?by|sponsor|sedoparking|hugedomains|godaddy|qrcode|qr-code|barcode|captcha/i.test(u + ' ' + alt);
   });
   // Clean stale /assets/photo-* and /assets/item-* / hero-* when vertical or asset version changes so polluted Wikimedia/Hubble or portrait images NEVER survive on disk!
   const markerFile = path.join(assetsDir, '.vertical_lock');
   const manifestFile = path.join(assetsDir, '.asset_manifest.json');
   const prevVertical = fs.existsSync(markerFile) ? fs.readFileSync(markerFile, 'utf8').trim() : '';
-  const verticalOrVersionChanged = prevVertical !== `${recipe.vertical}:v8_exact_item_matched`;
+  const verticalOrVersionChanged = prevVertical !== `${recipe.vertical}:v9_clean_showcase`;
   let prevManifest = {};
   try {
     if (!verticalOrVersionChanged && fs.existsSync(manifestFile)) {
@@ -1944,7 +1945,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
     if (verticalOrVersionChanged && fs.existsSync(manifestFile)) {
       fs.unlinkSync(manifestFile);
     }
-    fs.writeFileSync(markerFile, `${recipe.vertical}:v8_exact_item_matched`, 'utf8');
+    fs.writeFileSync(markerFile, `${recipe.vertical}:v9_clean_showcase`, 'utf8');
   } catch (e) {}
 
   for (let i = 0; i < realPhotos.length; i++) {
@@ -1967,7 +1968,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
   const heroSlotPhotos = [];
   // UI-46 Zero Stock-Pollution & Zero Wikimedia Junk Lock:
   // Always ensure dedicated 1600x900 UHD Hero Background Slider assets + landscape item photography when client photos < 4!
-  if (localPhotos.length < 4) {
+  if (localPhotos.length < 6) {
     const heroUrlsRaw = [
       ...(Array.isArray(recipe.heroFallbackUrls) ? recipe.heroFallbackUrls : []),
       ...((recipe.itemSpecs || []).map((s) => s && s.fallbackUrl).filter(Boolean))
