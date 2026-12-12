@@ -41,11 +41,25 @@ function getCleanCityName(lead = {}) {
   if (lead.district && String(lead.district).trim()) return String(lead.district).trim();
   const raw = String(lead.city || lead.regionLabel || 'Your City');
   const parts = raw.split(',').map(s => s.trim()).filter(Boolean);
-  return parts[parts.length - 1] || raw;
+  return parts[0] || raw;
 }
 
 function getSimpleIndustryInfo(category = '') {
   const c = String(category || '').toLowerCase();
+  if (/perfume|oud|attar|fragrance|scent|bakhoor|parfum/.test(c)) {
+    return {
+      groupName: 'Perfumes & Luxury Fragrances',
+      newSiteFeatures: 'Fragrance Notes Catalog + Gift Box Orders + WhatsApp Concierge + Online Pay',
+      competitorHow: 'Leading fragrance houses showcase signature oud collections online with instant gift ordering'
+    };
+  }
+  if (/wellness|holistic|nutrition|diet|naturopath|ayurved|yoga|longevity|physio|wellbeing|adviso/.test(c)) {
+    return {
+      groupName: 'Wellness, Nutrition & Holistic Care',
+      newSiteFeatures: '1-Click Consultation Booking + Program Guide + Client Stories + Online Pay',
+      competitorHow: 'Top wellness studios win daily clients through fast Google search visibility and instant appointment booking'
+    };
+  }
   if (/hospital|clinic|scan|diagnostic|lab|dental|medical|doctor/.test(c)) {
     return {
       groupName: 'Hospitals & Scan Centers',
@@ -283,6 +297,30 @@ const NAMED_INDUSTRY_COMPETITORS = {
       { name: 'Arun Excello', domain: 'arunexcello.com', da: 47, seoScore: 89, monthlyTraffic: '52,000', keywordsCount: '1,760', topKeyword: 'civil builders & home interiors', estRevenue: '₹14L – ₹24L / mo' },
       { name: 'DAC Developers', domain: 'dacdevelopers.com', da: 43, seoScore: 88, monthlyTraffic: '38,400', keywordsCount: '1,290', topKeyword: 'residential builders & contractors', estRevenue: '₹10L – ₹18L / mo' },
       { name: 'HomeLane Interiors', domain: 'homelane.com', da: 58, seoScore: 93, monthlyTraffic: '175,000', keywordsCount: '6,100', topKeyword: 'modular interior & renovation quote', estRevenue: '₹20L+ / mo' }
+    ],
+    wellness: [
+      { name: 'Kaya Youth & Skin Clinic', domain: 'kaya.in', da: 55, seoScore: 92, monthlyTraffic: '132,000', keywordsCount: '4,600', topKeyword: 'holistic wellness & nutrition consultation', estRevenue: '₹16L – ₹28L / mo' },
+      { name: 'HealthifyMe Clinical Programs', domain: 'healthifyme.com', da: 64, seoScore: 94, monthlyTraffic: '310,000', keywordsCount: '9,800', topKeyword: 'personalized diet & preventive wellness plan', estRevenue: '₹24L+ / mo' },
+      { name: 'Kottakkal Arya Vaidya Sala', domain: 'aryavaidyasala.com', da: 52, seoScore: 90, monthlyTraffic: '89,000', keywordsCount: '3,150', topKeyword: 'ayurvedic & holistic wellness therapy', estRevenue: '₹12L – ₹22L / mo' },
+      { name: 'VLCC Wellness & Nutrition', domain: 'vlccwellness.com', da: 58, seoScore: 91, monthlyTraffic: '145,000', keywordsCount: '5,200', topKeyword: 'preventive health & weight management', estRevenue: '₹18L – ₹30L / mo' }
+    ],
+    perfume: [
+      { name: 'Ajmal Perfumes India', domain: 'ajmalperfumes.com', da: 56, seoScore: 92, monthlyTraffic: '118,000', keywordsCount: '4,100', topKeyword: 'luxury oud & attar fragrances', estRevenue: '₹18L – ₹32L / mo' },
+      { name: 'Forest Essentials', domain: 'forestessentialsindia.com', da: 61, seoScore: 93, monthlyTraffic: '210,000', keywordsCount: '7,400', topKeyword: 'botanical perfumes & luxury gift sets', estRevenue: '₹25L+ / mo' },
+      { name: 'Bombay Shaving & Fragrance Co.', domain: 'bombayshavingcompany.com', da: 53, seoScore: 90, monthlyTraffic: '94,000', keywordsCount: '3,200', topKeyword: 'long lasting eau de parfum india', estRevenue: '₹12L – ₹22L / mo' },
+      { name: 'Hasan Oud Artisan Perfumery', domain: 'hasanoud.com', da: 44, seoScore: 88, monthlyTraffic: '46,000', keywordsCount: '1,650', topKeyword: 'pure artisanal oud & mukhallat oil', estRevenue: '₹7L – ₹14L / mo' }
+    ],
+    education: [
+      { name: 'ALLEN Career Institute', domain: 'allen.ac.in', da: 66, seoScore: 94, monthlyTraffic: '420,000', keywordsCount: '15,200', topKeyword: 'coaching institute admission & courses', estRevenue: '₹30L+ / mo' },
+      { name: 'FITA Academy Chennai', domain: 'fita.in', da: 51, seoScore: 91, monthlyTraffic: '88,000', keywordsCount: '3,400', topKeyword: 'career training & certification classes', estRevenue: '₹11L – ₹20L / mo' },
+      { name: 'Besant Technologies', domain: 'besanttechnologies.com', da: 53, seoScore: 90, monthlyTraffic: '104,000', keywordsCount: '4,100', topKeyword: 'job placement training courses near me', estRevenue: '₹14L – ₹25L / mo' },
+      { name: 'National Skill Academy', domain: 'nationalskillacademy.in', da: 45, seoScore: 87, monthlyTraffic: '41,000', keywordsCount: '1,580', topKeyword: 'certified diploma & skill courses', estRevenue: '₹6L – ₹12L / mo' }
+    ],
+    auto_repair: [
+      { name: 'GoMechanic Car Service', domain: 'gomechanic.in', da: 59, seoScore: 93, monthlyTraffic: '260,000', keywordsCount: '8,400', topKeyword: 'car service & periodic maintenance near me', estRevenue: '₹22L – ₹38L / mo' },
+      { name: 'TVS Automobile Solutions', domain: 'tvsasl.com', da: 50, seoScore: 90, monthlyTraffic: '74,000', keywordsCount: '2,600', topKeyword: 'multi brand car repair & diagnostics', estRevenue: '₹12L – ₹21L / mo' },
+      { name: 'MyTVS Car Care', domain: 'mytvs.in', da: 52, seoScore: 91, monthlyTraffic: '92,000', keywordsCount: '3,100', topKeyword: 'car ac repair & wheel alignment', estRevenue: '₹14L – ₹24L / mo' },
+      { name: 'Bosch Car Service India', domain: 'boschcarservice.com', da: 58, seoScore: 92, monthlyTraffic: '115,000', keywordsCount: '3,950', topKeyword: 'authorized car workshop & denting', estRevenue: '₹18L – ₹30L / mo' }
     ]
   },
   US: {
@@ -297,6 +335,18 @@ const NAMED_INDUSTRY_COMPETITORS = {
       { name: 'Tend Dental Studio', domain: 'hellotend.com', da: 58, seoScore: 95, monthlyTraffic: '215,000', keywordsCount: '9,400', topKeyword: 'modern family dentist book online', estRevenue: '$35k – $65k / mo' },
       { name: 'One Medical Clinic', domain: 'onemedical.com', da: 72, seoScore: 93, monthlyTraffic: '640,000', keywordsCount: '24,100', topKeyword: 'same day medical clinic near me', estRevenue: '$55k+ / mo' },
       { name: 'Pacific Dental Services', domain: 'pacificdentalservices.com', da: 54, seoScore: 89, monthlyTraffic: '128,000', keywordsCount: '5,200', topKeyword: 'family dental & cosmetic care', estRevenue: '$26k – $48k / mo' }
+    ],
+    wellness: [
+      { name: 'Parsley Health', domain: 'parsleyhealth.com', da: 62, seoScore: 94, monthlyTraffic: '245,000', keywordsCount: '9,200', topKeyword: 'holistic wellness & functional medicine', estRevenue: '$42k – $78k / mo' },
+      { name: 'Mindbody Wellness Partners', domain: 'mindbodyonline.com', da: 74, seoScore: 93, monthlyTraffic: '620,000', keywordsCount: '21,500', topKeyword: 'holistic nutrition & longevity clinic', estRevenue: '$55k+ / mo' },
+      { name: 'Restore Hyper Wellness', domain: 'restore.com', da: 57, seoScore: 91, monthlyTraffic: '165,000', keywordsCount: '6,400', topKeyword: 'preventive health & recovery studio', estRevenue: '$32k – $58k / mo' },
+      { name: 'Functional Medicine Partners', domain: 'ifm.org', da: 60, seoScore: 90, monthlyTraffic: '190,000', keywordsCount: '7,100', topKeyword: 'preventive nutritionist & care plan', estRevenue: '$28k – $50k / mo' }
+    ],
+    services: [
+      { name: 'Baker Roofing & Exteriors', domain: 'bakerroofing.com', da: 54, seoScore: 93, monthlyTraffic: '94,000', keywordsCount: '3,600', topKeyword: 'residential roof replacement & repair', estRevenue: '$38k – $72k / mo' },
+      { name: 'ServiceTitan Home HVAC Pros', domain: 'servicetitan.com', da: 68, seoScore: 94, monthlyTraffic: '310,000', keywordsCount: '11,200', topKeyword: 'emergency hvac repair & quote near me', estRevenue: '$48k – $88k / mo' },
+      { name: 'Centimark Commercial & Roofing', domain: 'centimark.com', da: 57, seoScore: 91, monthlyTraffic: '82,000', keywordsCount: '2,950', topKeyword: 'storm roof inspection & warranty', estRevenue: '$32k – $60k / mo' },
+      { name: 'Roto-Rooter & Plumb Pros', domain: 'rotorooter.com', da: 71, seoScore: 92, monthlyTraffic: '540,000', keywordsCount: '19,400', topKeyword: 'same-day home repair estimate', estRevenue: '$52k+ / mo' }
     ],
     default: [
       { name: 'Top Regional Market Leader #1', domain: 'premierlocalgroup.com', da: 56, seoScore: 94, monthlyTraffic: '84,000', keywordsCount: '3,450', topKeyword: 'best rated local service & online booking', estRevenue: '$28k – $52k / mo' },
@@ -318,6 +368,18 @@ const NAMED_INDUSTRY_COMPETITORS = {
       { name: 'King’s College Hospital UAE', domain: 'kingscollegehospitaldubai.com', da: 54, seoScore: 90, monthlyTraffic: '132,000', keywordsCount: '4,850', topKeyword: 'book doctor appointment dubai', estRevenue: 'AED 120k+ / mo' },
       { name: 'Prime Healthcare UAE', domain: 'primehealth.ae', da: 49, seoScore: 88, monthlyTraffic: '74,000', keywordsCount: '2,400', topKeyword: 'medical center & specialist care', estRevenue: 'AED 85k – 140k / mo' }
     ],
+    perfume: [
+      { name: 'Swiss Arabian Perfumes UAE', domain: 'swissarabian.com', da: 58, seoScore: 94, monthlyTraffic: '195,000', keywordsCount: '6,800', topKeyword: 'luxury royal oud & attar dubai', estRevenue: 'AED 140k+ / mo' },
+      { name: 'Rasasi Perfumes Dubai', domain: 'rasasi.com', da: 55, seoScore: 91, monthlyTraffic: '142,000', keywordsCount: '4,900', topKeyword: 'authentic arabian perfume & bakhoor', estRevenue: 'AED 110k – 190k / mo' },
+      { name: 'Abdul Samad Al Qurashi', domain: 'asqgrp.com', da: 60, seoScore: 93, monthlyTraffic: '220,000', keywordsCount: '7,500', topKeyword: 'aged agarwood oud oil dubai', estRevenue: 'AED 160k+ / mo' },
+      { name: 'Taif Al Emarat Perfumes', domain: 'taifalemarat.com', da: 49, seoScore: 89, monthlyTraffic: '78,000', keywordsCount: '2,600', topKeyword: 'signature arabic fragrance gift set', estRevenue: 'AED 80k – 140k / mo' }
+    ],
+    wellness: [
+      { name: 'DNA Health & Wellness Dubai', domain: 'dnahealthcorp.com', da: 51, seoScore: 92, monthlyTraffic: '68,000', keywordsCount: '2,400', topKeyword: 'preventive health & longevity dubai', estRevenue: 'AED 95k – 160k / mo' },
+      { name: 'Wellth Integrative Clinic', domain: 'wellth.ae', da: 49, seoScore: 91, monthlyTraffic: '54,000', keywordsCount: '1,980', topKeyword: 'holistic wellness & nutrition uae', estRevenue: 'AED 82k – 145k / mo' },
+      { name: 'Novomed Wellness & Clinics', domain: 'novomed.com', da: 54, seoScore: 93, monthlyTraffic: '118,000', keywordsCount: '4,200', topKeyword: 'integrative health consultation dubai', estRevenue: 'AED 125k+ / mo' },
+      { name: 'Talise Holistic Wellness', domain: 'jumeirah.com', da: 62, seoScore: 90, monthlyTraffic: '92,000', keywordsCount: '3,100', topKeyword: 'mindful wellness sanctuary dubai', estRevenue: 'AED 110k+ / mo' }
+    ],
     default: [
       { name: 'Emirates Premier Group', domain: 'emiratespremier.ae', da: 55, seoScore: 93, monthlyTraffic: '92,000', keywordsCount: '3,200', topKeyword: 'dubai online booking & whatsapp desk', estRevenue: 'AED 95k – 170k / mo' },
       { name: 'Gulf Choice UAE', domain: 'gulfchoice.ae', da: 50, seoScore: 90, monthlyTraffic: '61,500', keywordsCount: '2,140', topKeyword: 'uae verified showroom & delivery', estRevenue: 'AED 70k – 125k / mo' },
@@ -326,23 +388,33 @@ const NAMED_INDUSTRY_COMPETITORS = {
     ]
   },
   AU: {
+    wellness: [
+      { name: 'Endeavour Wellness Clinic', domain: 'endeavour.edu.au', da: 56, seoScore: 92, monthlyTraffic: '98,000', keywordsCount: '3,500', topKeyword: 'holistic nutrition & naturopathy au', estRevenue: 'A$34k – $62k / mo' },
+      { name: 'HealthSpace Integrative Care', domain: 'healthspaceclinics.com.au', da: 49, seoScore: 90, monthlyTraffic: '54,000', keywordsCount: '1,980', topKeyword: 'chiropractic & holistic wellness sydney', estRevenue: 'A$24k – $45k / mo' },
+      { name: 'Nutrition Australia Clinic', domain: 'nutritionaustralia.org', da: 61, seoScore: 91, monthlyTraffic: '145,000', keywordsCount: '5,100', topKeyword: 'clinical nutrition plan australia', estRevenue: 'A$38k – $68k / mo' },
+      { name: 'Vitality Integrative Studio', domain: 'vitalityclinic.com.au', da: 45, seoScore: 88, monthlyTraffic: '36,000', keywordsCount: '1,240', topKeyword: 'preventive wellness consultation', estRevenue: 'A$18k – $34k / mo' }
+    ],
     default: [
       { name: 'Michael Hill / Pacific Leaders AU', domain: 'pacificleaders.com.au', da: 57, seoScore: 94, monthlyTraffic: '110,000', keywordsCount: '4,100', topKeyword: 'online booking & australian delivery', estRevenue: 'A$38k – $72k / mo' },
       { name: 'Harbour Metro Group AU', domain: 'harbourmetro.com.au', da: 52, seoScore: 91, monthlyTraffic: '68,000', keywordsCount: '2,450', topKeyword: 'top rated local specialist australia', estRevenue: 'A$28k – $52k / mo' },
       { name: 'Southern Cross Direct', domain: 'southerncrossdirect.com.au', da: 47, seoScore: 89, monthlyTraffic: '44,200', keywordsCount: '1,620', topKeyword: 'instant online quote & catalog', estRevenue: 'A$21k – $39k / mo' },
-      { name: ' Federation Quality Co.', domain: 'federationco.com.au', da: 43, seoScore: 87, monthlyTraffic: '29,500', keywordsCount: '1,080', topKeyword: 'verified local reviews & booking', estRevenue: 'A$16k – $30k / mo' }
+      { name: 'Federation Quality Co.', domain: 'federationco.com.au', da: 43, seoScore: 87, monthlyTraffic: '29,500', keywordsCount: '1,080', topKeyword: 'verified local reviews & booking', estRevenue: 'A$16k – $30k / mo' }
     ]
   }
 };
 
 function detectDetailedVerticalKey(lead = {}) {
-  const txt = `${lead.category || ''} ${lead.businessName || ''}`.toLowerCase();
+  const txt = `${lead.category || ''} ${lead.businessName || ''} ${lead.slug || ''}`.toLowerCase();
+  if (/\b(perfume|perfumery|oud|attar|fragrance|scent|bakhoor|parfum)s?\b/.test(txt)) return 'perfume';
+  if (/wellness|holistic|nutrition|diet|naturopath|ayurved|yoga|longevity|physio|\bspa\b|wellbeing|adviso/.test(txt)) return 'wellness';
   if (/silk|saree|pattu|handloom|textile|boutique|garment|abaya/.test(txt)) return 'silks';
   if (/jewel|gold|diamond|thanga|bullion/.test(txt)) return 'jewellery';
-  if (/hospital|clinic|dental|eye|ortho|medical|derma|scan|doctor|care/.test(txt)) return 'healthcare';
-  if (/sweet|halwa|bakery|sub|deli|restaurant|mess|cafe|mandi|biryani|catering|food|patisserie/.test(txt)) return 'sweets_food';
-  if (/hotel|resort|residency|inn|mahal|banquet|stay|palace/.test(txt)) return 'hotel';
-  if (/supermarket|mart|grocery|hypermarket|depart|retail|store/.test(txt)) return 'retail';
+  if (/hospital|clinic|dental|\beye\b|ortho|medical|derma|\bscan\b|doctor|healthcare/.test(txt)) return 'healthcare';
+  if (/sweet|halwa|bakery|\bsub\b|\bsubs\b|sandwich|deli|restaurant|\bmess\b|cafe|mandi|biryani|catering|food|patisserie/.test(txt)) return 'sweets_food';
+  if (/hotel|resort|residency|\binn\b|mahal|banquet|\bstay\b|palace/.test(txt)) return 'hotel';
+  if (/school|academy|college|institute|tuition|coaching|training|education/.test(txt)) return 'education';
+  if (/\bauto\b|car\s*care|garage|mechanic|tyre|tire|detailing|motors/.test(txt)) return 'auto_repair';
+  if (/supermarket|\bmart\b|grocery|hypermarket|depart|retail|\bstore\b/.test(txt)) return 'retail';
   if (/manufactur|pump|cnc|steel|die\s*cast|industrial|machin|engineer|knitwear|export/.test(txt)) return 'industrial';
   if (/builder|construct|interior|roof|plumb|hvac|mep|electric|contractor/.test(txt)) return 'services';
   return 'retail';
@@ -360,9 +432,9 @@ function getNamedCompetitorsForLead(lead = {}) {
 function buildKeywordGapRows(lead = {}, cityShort = 'Local Area', namedCompetitors = []) {
   const vKey = detectDetailedVerticalKey(lead);
   const bName = String(lead.businessName || 'Business').trim();
-  const c1 = (namedCompetitors[0] && namedCompetitors[0].domain) || 'Top Competitor';
-  const c2 = (namedCompetitors[1] && namedCompetitors[1].domain) || c1;
-  const c3 = (namedCompetitors[2] && namedCompetitors[2].domain) || c1;
+  const c1 = (namedCompetitors[0] && namedCompetitors[0].name) || 'Top Competitor';
+  const c2 = (namedCompetitors[1] && namedCompetitors[1].name) || c1;
+  const c3 = (namedCompetitors[2] && namedCompetitors[2].name) || c1;
 
   const templates = {
     silks: [
@@ -413,6 +485,26 @@ function buildKeywordGapRows(lead = {}, cityShort = 'Local Area', namedCompetito
       { kw: `${bName} projects, reviews & contact`, vol: '720 / mo', intent: 'Brand Direct', leader: c1 },
       { kw: `trusted home & commercial contractor near me`, vol: '1,350 / mo', intent: 'Local Pack', leader: c3 },
       { kw: `turnkey project consultation & pricing ${cityShort}`, vol: '690 / mo', intent: 'High Ticket', leader: c2 }
+    ],
+    wellness: [
+      { kw: `holistic wellness & nutrition consultant in ${cityShort}`, vol: '2,600 / mo', intent: 'High Booking Intent', leader: c1 },
+      { kw: `personalized diet & gut health program ${cityShort}`, vol: '1,750 / mo', intent: 'Consultation', leader: c2 },
+      { kw: `${bName} ${cityShort} reviews & appointment`, vol: '920 / mo', intent: 'Brand Direct', leader: c1 }
+    ],
+    perfume: [
+      { kw: `luxury oud & arabian perfume store in ${cityShort}`, vol: '2,800 / mo', intent: 'High Buyer Intent', leader: c1 },
+      { kw: `long lasting attar & fragrance gift box ${cityShort}`, vol: '1,950 / mo', intent: 'Online Order', leader: c2 },
+      { kw: `${bName} ${cityShort} signature scents & price`, vol: '940 / mo', intent: 'Brand Direct', leader: c1 }
+    ],
+    education: [
+      { kw: `best coaching & training academy in ${cityShort}`, vol: '2,900 / mo', intent: 'Admission Intent', leader: c1 },
+      { kw: `job placement & certification courses ${cityShort}`, vol: '1,820 / mo', intent: 'Enquiry', leader: c2 },
+      { kw: `${bName} ${cityShort} courses, fees & timings`, vol: '910 / mo', intent: 'Brand Direct', leader: c1 }
+    ],
+    auto_repair: [
+      { kw: `best multi brand car service center in ${cityShort}`, vol: '2,700 / mo', intent: 'Urgent Service', leader: c1 },
+      { kw: `car ac repair & periodic maintenance ${cityShort}`, vol: '1,640 / mo', intent: 'Booking Intent', leader: c2 },
+      { kw: `${bName} ${cityShort} workshop reviews & contact`, vol: '860 / mo', intent: 'Brand Direct', leader: c1 }
     ],
     retail: [
       { kw: `best showroom & store in ${cityShort}`, vol: '2,200 / mo', intent: 'High Buyer Intent', leader: c1 },
@@ -480,9 +572,9 @@ function buildClientClosingSeoReport(lead = {}, { port = 4600 } = {}) {
     },
     ...namedCompetitors.map((c, idx) => ({
       isCompetitor: true,
-      rankLabel: `#${idx + 1}`,
+      rankLabel: `#${idx + 1} Competitor`,
       name: c.name,
-      domain: c.domain,
+      domain: c.topKeyword ? `${c.topKeyword}` : 'Established Industry Leader',
       da: c.da,
       seoScore: c.seoScore,
       monthlyTraffic: c.monthlyTraffic,

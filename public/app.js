@@ -4199,19 +4199,18 @@ function buildSeoReportHtmlView(rep, leadId) {
         `).join('')}
       </div>
 
-      <!-- 3. COMPETITOR COMPARISON (TOP 3 NAMED COMPETITORS) -->
+      <!-- 3. EASY-TO-READ COMPARISON (CLIENT OLD SITE VS TOP COMPETITORS VS NEW SITE) -->
       <div style="${secTitleStyle}">
-        <span>2. Competitor Benchmark (${escapeHtml(fullLoc)} vs Market Leaders)</span>
+        <span>2. How You Compare in ${escapeHtml(fullLoc)} (Easy Overview)</span>
       </div>
-      <div style="overflow-x:auto;border-top:1px solid var(--border);">
-        <table style="width:100%;border-collapse:collapse;min-width:600px;">
+      <div style="border-top:1px solid var(--border);">
+        <table style="width:100%;border-collapse:collapse;table-layout:auto;">
           <thead>
             <tr>
-              <th style="${thStyle}">Brand &amp; Domain</th>
-              <th style="${thStyle}">DA</th>
-              <th style="${thStyle}">SEO Score</th>
-              <th style="${thStyle}">Monthly Traffic</th>
-              <th style="${thStyle}">Est. Impact</th>
+              <th style="${thStyle}">Business</th>
+              <th style="${thStyle}">Google Score</th>
+              <th style="${thStyle}">Monthly Visitors</th>
+              <th style="${thStyle}">Business Result</th>
             </tr>
           </thead>
           <tbody>
@@ -4222,23 +4221,34 @@ function buildSeoReportHtmlView(rep, leadId) {
               const badgeCls = row.isClientCurrent
                 ? 'tag-amber'
                 : (row.isClientProjected ? 'tag-emerald' : 'tag-indigo');
+              const badgeText = row.isClientCurrent
+                ? 'TODAY'
+                : (row.isClientProjected ? 'NEW SITE' : row.rankLabel);
               const scoreColor = Number(row.seoScore) >= 85 ? '#10b981' : (Number(row.seoScore) >= 50 ? '#f59e0b' : '#ef4444');
-              const domClean = String(row.domain || '').trim();
-              const domUrl = domClean && /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domClean) ? ('https://' + domClean) : '';
+              const clientOldUrl = (rep.hasOldWebsite && rep.oldWebsiteUrl && /^https?:\/\//i.test(String(rep.oldWebsiteUrl).trim()))
+                ? String(rep.oldWebsiteUrl).trim()
+                : '';
+              const clientOldDomain = String(row.domain || rep.cleanDomain || '').trim();
+              let subHtml = '';
+              if (row.isClientCurrent) {
+                subHtml = clientOldUrl
+                  ? `<div style="margin-top:2px;"><a href="${escapeHtml(clientOldUrl)}" target="_blank" rel="noopener" style="font-size:0.69rem;color:#6d28d9;font-weight:600;text-decoration:underline;">🌐 ${escapeHtml(clientOldDomain || clientOldUrl)} ↗</a></div>`
+                  : `<div style="font-size:0.69rem;color:#b45309;margin-top:2px;">No website online yet</div>`;
+              } else if (row.isClientProjected) {
+                subHtml = `<div style="font-size:0.69rem;color:#047857;margin-top:2px;">Fast Mobile + Google SEO Ready</div>`;
+              } else {
+                subHtml = `<div style="font-size:0.68rem;color:var(--ink-muted);margin-top:2px;">Industry Leader (${escapeHtml(String(row.domain || 'High Google Visibility'))})</div>`;
+              }
               return `
                 <tr style="background:${rowBg};">
-                  <td style="${tdStyle}">
-                    <span class="flat-tag ${badgeCls}" style="font-size:0.61rem;padding:1px 6px;margin-right:5px;">${escapeHtml(row.rankLabel)}</span>
-                    <strong style="color:var(--ink);font-size:0.77rem;">${escapeHtml(row.name)}</strong>
-                    ${domUrl
-                      ? `<a href="${escapeHtml(domUrl)}" target="_blank" rel="noopener" style="font-size:0.7rem;color:#7c3aed;margin-left:6px;text-decoration:underline;">${escapeHtml(domClean)} ↗</a>`
-                      : `<span style="font-size:0.7rem;color:var(--ink-muted);margin-left:6px;">${escapeHtml(domClean)}</span>`
-                    }
+                  <td style="${tdStyle};min-width:160px;">
+                    <span class="flat-tag ${badgeCls}" style="font-size:0.6rem;padding:1px 6px;margin-right:5px;">${escapeHtml(badgeText)}</span>
+                    <strong style="color:var(--ink);font-size:0.76rem;">${escapeHtml(row.name)}</strong>
+                    ${subHtml}
                   </td>
-                  <td style="${tdStyle};font-weight:600;color:var(--ink);white-space:nowrap;">${escapeHtml(String(row.da))}</td>
                   <td style="${tdStyle};font-weight:800;color:${scoreColor};white-space:nowrap;">${escapeHtml(String(row.seoScore))}/100</td>
-                  <td style="${tdStyle};color:var(--ink);white-space:nowrap;">${escapeHtml(row.monthlyTraffic)}/mo</td>
-                  <td style="${tdStyle};font-weight:700;color:${row.isClientCurrent ? '#ef4444' : (row.isClientProjected ? '#10b981' : 'var(--ink)')};white-space:nowrap;">
+                  <td style="${tdStyle};color:var(--ink);font-size:0.74rem;">${escapeHtml(row.monthlyTraffic)} / mo</td>
+                  <td style="${tdStyle};font-weight:700;font-size:0.74rem;line-height:1.35;color:${row.isClientCurrent ? '#ef4444' : (row.isClientProjected ? '#10b981' : 'var(--ink)')};">
                     ${escapeHtml(row.estRevenue)}
                   </td>
                 </tr>
@@ -4248,46 +4258,47 @@ function buildSeoReportHtmlView(rep, leadId) {
         </table>
       </div>
 
-      <!-- 4. TOP 3 KEYWORD GAPS -->
+      <!-- 4. TOP 3 CUSTOMER GOOGLE SEARCHES -->
       <div style="${secTitleStyle}">
-        <span>3. Top Local Search Keywords (${escapeHtml(rep.city)})</span>
+        <span>3. What Local Customers Search on Google (${escapeHtml(rep.city)})</span>
       </div>
-      <div style="overflow-x:auto;border-top:1px solid var(--border);">
-        <table style="width:100%;border-collapse:collapse;min-width:560px;">
+      <div style="border-top:1px solid var(--border);">
+        <table style="width:100%;border-collapse:collapse;">
           <thead>
             <tr>
-              <th style="${thStyle}">Google Search Keyword</th>
+              <th style="${thStyle}">Customer Search Phrase</th>
               <th style="${thStyle}">Searches</th>
               <th style="${thStyle}">Today</th>
-              <th style="${thStyle}">Top Competitor</th>
-              <th style="${thStyle}">New Site</th>
+              <th style="${thStyle}">With New Site</th>
             </tr>
           </thead>
           <tbody>
             ${kwGaps.map(k => `
               <tr>
-                <td style="${tdStyle};color:var(--ink);font-weight:600;">"${escapeHtml(k.kw)}"</td>
-                <td style="${tdStyle};white-space:nowrap;">${escapeHtml(k.vol)}</td>
-                <td style="${tdStyle};color:#ef4444;font-weight:600;white-space:nowrap;">${escapeHtml(k.currentPos)}</td>
-                <td style="${tdStyle};">${escapeHtml(k.leader)}</td>
-                <td style="${tdStyle};color:#10b981;font-weight:700;white-space:nowrap;">${escapeHtml(k.targetPos)}</td>
+                <td style="${tdStyle};color:var(--ink);font-weight:600;">
+                  "${escapeHtml(k.kw)}"
+                  <div style="font-size:0.68rem;color:var(--ink-muted);font-weight:500;margin-top:2px;">Currently led by: ${escapeHtml(k.leader)}</div>
+                </td>
+                <td style="${tdStyle};white-space:nowrap;font-size:0.73rem;">${escapeHtml(k.vol)}</td>
+                <td style="${tdStyle};color:#ef4444;font-weight:600;white-space:nowrap;font-size:0.73rem;">${escapeHtml(k.currentPos)}</td>
+                <td style="${tdStyle};color:#10b981;font-weight:700;white-space:nowrap;font-size:0.73rem;">${escapeHtml(k.targetPos)}</td>
               </tr>
             `).join('')}
           </tbody>
         </table>
       </div>
 
-      <!-- 5. 5-POINT CORE TECHNICAL & CONVERSION CHECKS -->
+      <!-- 5. WHAT WE IMPROVED FOR YOUR BUSINESS -->
       <div style="${secTitleStyle}">
-        <span>4. Technical SEO &amp; Conversion Checklist</span>
+        <span>4. Simple 5-Point Upgrade Checklist</span>
       </div>
-      <div style="overflow-x:auto;border-top:1px solid var(--border);">
-        <table style="width:100%;border-collapse:collapse;min-width:540px;">
+      <div style="border-top:1px solid var(--border);">
+        <table style="width:100%;border-collapse:collapse;">
           <thead>
             <tr>
-              <th style="${thStyle}">Check</th>
-              <th style="${thStyle}">Current Status</th>
-              <th style="${thStyle}">With Upgraded 2026 Website</th>
+              <th style="${thStyle}">What Customers Need</th>
+              <th style="${thStyle}">Before (Old Status)</th>
+              <th style="${thStyle}">Included in Your New Website</th>
             </tr>
           </thead>
           <tbody>

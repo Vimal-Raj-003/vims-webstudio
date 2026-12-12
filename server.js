@@ -2620,7 +2620,8 @@ const server = http.createServer(async (req, res) => {
     pathname === '/api/asset-proxy' ||
     pathname.startsWith('/api/site-enquiry/') ||
     pathname.startsWith('/api/site-enquiries/') ||
-    pathname.startsWith('/api/site-backend/');
+    pathname.startsWith('/api/site-backend/') ||
+    (req.method === 'GET' && /^\/api\/seo-report\/[^/]+\/pdf\/?$/i.test(pathname));
 
   if (pathname.startsWith('/api/') && !isPublicApi && !verifyStudioAdminSession(req)) {
     return sendJson(res, 401, {
@@ -3158,27 +3159,33 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, report: rep });
     }
 
-    const escH = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const escH = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const pillars = Array.isArray(rep.pillars) ? rep.pillars : [];
     const compMatrix = Array.isArray(rep.competitorMatrix) ? rep.competitorMatrix : [];
     const kwGaps = Array.isArray(rep.keywordGaps) ? rep.keywordGaps : [];
     const techRows = Array.isArray(rep.technicalAudit) ? rep.technicalAudit : [];
     const roadmap = Array.isArray(rep.roadmap) ? rep.roadmap : [];
+    const clientOldUrl = (rep.hasOldWebsite && rep.oldWebsiteUrl && /^https?:\/\//i.test(String(rep.oldWebsiteUrl).trim()))
+      ? String(rep.oldWebsiteUrl).trim()
+      : '';
+    const fullLoc = rep.fullLocation || rep.city || '';
+    const mapsUrl = (rep.mapsUrl && /^https?:\/\//i.test(String(rep.mapsUrl).trim())) ? String(rep.mapsUrl).trim() : '';
 
     const htmlDoc = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Executive SEO &amp; Competitor Audit — ${escH(rep.businessName)}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Website &amp; Google SEO Report — ${escH(rep.businessName)}</title>
   <style>
     * { box-sizing: border-box; }
-    body { font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; padding: 28px; }
-    .sheet { max-width: 960px; margin: 0 auto; background: #ffffff; border-radius: 12px; padding: 36px 40px; border: 1px solid #cbd5e1; box-shadow: 0 10px 30px rgba(15,23,42,0.06); }
-    .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 2px solid #0f172a; padding-bottom: 18px; margin-bottom: 18px; }
+    body { font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; padding: 24px; }
+    .sheet { max-width: 920px; margin: 0 auto; background: #ffffff; border-radius: 12px; padding: 34px 36px; border: 1px solid #cbd5e1; box-shadow: 0 10px 30px rgba(15,23,42,0.06); }
+    .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 2px solid #0f172a; padding-bottom: 18px; margin-bottom: 18px; flex-wrap: wrap; }
     .eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: #6d28d9; text-transform: uppercase; }
-    .meta-strip { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 8px; font-size: 12.5px; color: #334155; }
+    .meta-strip { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; font-size: 12.5px; color: #334155; }
     .diagnosis { background: #f8fafc; border-left: 4px solid #6d28d9; padding: 13px 16px; margin-bottom: 22px; font-size: 13.5px; line-height: 1.6; color: #1e293b; }
-    .sec-h { font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #0f172a; margin: 24px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; }
+    .sec-h { font-size: 12px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: #0f172a; margin: 24px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .pillar-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 8px; }
     .pbox { border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; }
     table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 10px; }
@@ -3189,6 +3196,7 @@ const server = http.createServer(async (req, res) => {
     .p-green { background: #d1fae5; color: #047857; }
     .p-indigo { background: #e0e7ff; color: #4338ca; }
     .road-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 8px; }
+    @media (max-width: 720px) { body { padding: 12px; } .sheet { padding: 20px 18px; } .pillar-grid, .road-grid { grid-template-columns: repeat(2, 1fr); } }
     @media print { body { background: #fff; padding: 0; } .sheet { border: 0; box-shadow: none; padding: 14px; } .no-print { display: none; } }
   </style>
 </head>
@@ -3196,24 +3204,24 @@ const server = http.createServer(async (req, res) => {
   <div class="sheet">
     <div class="top">
       <div>
-        <div class="eyebrow">${escH(rep.modeTitle)} • ${escH(rep.auditDate || '')}</div>
+        <div class="eyebrow">Simple Website &amp; Google Growth Report • ${escH(rep.auditDate || '')}</div>
         <h1 style="margin:6px 0 4px;font-size:24px;font-weight:800;">${escH(rep.businessName)}</h1>
         <div class="meta-strip">
-          <span><strong>Domain:</strong> ${escH(rep.cleanDomain || rep.oldWebsiteUrl)}</span>
+          <span><strong>Old Website:</strong> ${clientOldUrl ? `<a href="${escH(clientOldUrl)}" target="_blank" rel="noopener" style="color:#6d28d9;font-weight:600;">${escH(rep.cleanDomain || clientOldUrl)} ↗</a>` : 'No Website Currently'}</span>
           <span><strong>Industry:</strong> ${escH(rep.category)}</span>
-          <span><strong>Market:</strong> ${escH(rep.city)}</span>
+          <span><strong>Location:</strong> ${escH(fullLoc)}${mapsUrl ? ` (<a href="${escH(mapsUrl)}" target="_blank" rel="noopener" style="color:#6d28d9;">Google Maps ↗</a>)` : ''}</span>
           <span><strong>Google Rating:</strong> ${escH(rep.starOnly)} (${escH(rep.reviewsSub)})</span>
-          <span><strong>Monthly Demand:</strong> ${escH(rep.monthlySearches)}</span>
+          <span><strong>Local Monthly Searches:</strong> ${escH(rep.monthlySearches)}</span>
         </div>
       </div>
       <button class="no-print" onclick="window.print()" style="padding:10px 18px;border-radius:8px;background:#6d28d9;color:#fff;border:0;font-weight:700;cursor:pointer;white-space:nowrap;">⬇ Print / Save PDF</button>
     </div>
 
     <div class="diagnosis">
-      <strong>Executive Diagnosis:</strong> ${escH(rep.executiveDiagnosis || '')}
+      <strong>Simple Summary:</strong> ${escH(rep.executiveDiagnosis || '')}
     </div>
 
-    <div class="sec-h"><span>1. Lighthouse &amp; Search Visibility Scores</span><span>Current vs Upgraded 2026 Site</span></div>
+    <div class="sec-h"><span>1. Google &amp; Mobile Score Check</span><span>Before vs Your New 2026 Website</span></div>
     <div class="pillar-grid">
       ${pillars.map(p => `
         <div class="pbox">
@@ -3226,65 +3234,71 @@ const server = http.createServer(async (req, res) => {
       `).join('')}
     </div>
 
-    <div class="sec-h"><span>2. Named Competitor Comparison Matrix (${escH(rep.city)} &amp; Regional Leaders)</span><span>Semrush / SERP Benchmark</span></div>
+    <div class="sec-h"><span>2. How You Compare in ${escH(fullLoc)}</span><span>Clear Market Overview</span></div>
     <table>
       <thead>
         <tr>
-          <th>Brand &amp; Domain</th>
-          <th>Authority</th>
-          <th>SEO / Speed</th>
-          <th>Est. Monthly Traffic</th>
-          <th>Ranked Keywords &amp; Top Strength</th>
-          <th>Est. Web Impact</th>
+          <th>Business</th>
+          <th>Google SEO Score</th>
+          <th>Monthly Visitors</th>
+          <th>Business Impact</th>
         </tr>
       </thead>
       <tbody>
-        ${compMatrix.map(r => `
+        ${compMatrix.map(r => {
+          let subText = '';
+          if (r.isClientCurrent) {
+            subText = clientOldUrl
+              ? `<div style="font-size:11px;margin-top:3px;"><a href="${escH(clientOldUrl)}" target="_blank" rel="noopener" style="color:#6d28d9;font-weight:600;">🌐 ${escH(r.domain || clientOldUrl)} ↗</a></div>`
+              : `<div style="font-size:11px;color:#b45309;margin-top:3px;">No Website Currently</div>`;
+          } else if (r.isClientProjected) {
+            subText = `<div style="font-size:11px;color:#047857;margin-top:3px;">2026 Fast Mobile + Local Google SEO Site</div>`;
+          } else {
+            subText = `<div style="font-size:11px;color:#64748b;margin-top:3px;">Industry Leader (${escH(r.topKeyword || r.domain || 'High Google Visibility')})</div>`;
+          }
+          return `
           <tr style="${r.isClientCurrent ? 'background:#fff1f2;' : (r.isClientProjected ? 'background:#ecfdf5;' : '')}">
             <td>
-              <span class="pill ${r.isClientCurrent ? 'p-red' : (r.isClientProjected ? 'p-green' : 'p-indigo')}">${escH(r.rankLabel)}</span>
+              <span class="pill ${r.isClientCurrent ? 'p-red' : (r.isClientProjected ? 'p-green' : 'p-indigo')}">${escH(r.isClientCurrent ? 'TODAY' : (r.isClientProjected ? 'NEW SITE' : r.rankLabel))}</span>
               <strong style="margin-left:5px;">${escH(r.name)}</strong>
-              <div style="font-size:11px;color:#64748b;margin-top:2px;">${escH(r.domain)}</div>
+              ${subText}
             </td>
-            <td><strong>DA ${escH(String(r.da))}</strong></td>
-            <td style="font-weight:800;color:${Number(r.seoScore) >= 85 ? '#047857' : '#b91c1c'};">${escH(String(r.seoScore))} / 100</td>
-            <td><strong>${escH(r.monthlyTraffic)} / mo</strong></td>
-            <td><strong>${escH(r.keywordsCount)}</strong><div style="font-size:11px;color:#64748b;">${escH(r.topKeyword)}</div></td>
-            <td style="font-weight:700;color:${r.isClientCurrent ? '#b91c1c' : '#047857'};">${escH(r.estRevenue)}</td>
+            <td style="font-weight:800;color:${Number(r.seoScore) >= 85 ? '#047857' : '#b91c1c'};white-space:nowrap;">${escH(String(r.seoScore))} / 100</td>
+            <td style="white-space:nowrap;"><strong>${escH(r.monthlyTraffic)} / mo</strong></td>
+            <td style="font-weight:700;color:${r.isClientCurrent ? '#b91c1c' : (r.isClientProjected ? '#047857' : '#0f172a')};">${escH(r.estRevenue)}</td>
           </tr>
-        `).join('')}
+        `;
+        }).join('')}
       </tbody>
     </table>
 
-    <div class="sec-h"><span>3. High-Intent Local Keyword Opportunity Gap (${escH(rep.city)})</span><span>Buyer Queries</span></div>
+    <div class="sec-h"><span>3. What Customers Search on Google (${escH(rep.city)})</span><span>Local Buyer Searches</span></div>
     <table>
       <thead>
-        <tr><th>Search Keyword</th><th>Volume</th><th>Intent</th><th>Current Rank</th><th>Leading Competitor</th><th>Target Rank</th></tr>
+        <tr><th>Customer Search Phrase</th><th>Monthly Searches</th><th>Today</th><th>Leading Business</th><th>With New Site</th></tr>
       </thead>
       <tbody>
         ${kwGaps.map(k => `
           <tr>
             <td><strong>"${escH(k.kw)}"</strong></td>
-            <td>${escH(k.vol)}</td>
-            <td><span class="pill p-indigo">${escH(k.intent)}</span></td>
-            <td style="color:#b91c1c;font-weight:600;">${escH(k.currentPos)}</td>
+            <td style="white-space:nowrap;">${escH(k.vol)}</td>
+            <td style="color:#b91c1c;font-weight:600;white-space:nowrap;">${escH(k.currentPos)}</td>
             <td>${escH(k.leader)}</td>
-            <td style="color:#047857;font-weight:700;">${escH(k.targetPos)}</td>
+            <td style="color:#047857;font-weight:700;white-space:nowrap;">${escH(k.targetPos)}</td>
           </tr>
         `).join('')}
       </tbody>
     </table>
 
-    <div class="sec-h"><span>4. Technical SEO, Core Web Vitals &amp; Conversion Audit (10 Parameters)</span><span>Engineering Checklist</span></div>
+    <div class="sec-h"><span>4. Simple 5-Point Upgrade Checklist</span><span>What We Fixed For You</span></div>
     <table>
       <thead>
-        <tr><th>Audit Parameter</th><th>Category</th><th>Current Finding</th><th>Resolution in Upgraded 2026 Website</th></tr>
+        <tr><th>What Customers Need</th><th>Before (Old Status)</th><th>Included in Your Upgraded 2026 Website</th></tr>
       </thead>
       <tbody>
         ${techRows.map(t => `
           <tr>
             <td><strong>${escH(t.parameter)}</strong></td>
-            <td style="color:#64748b;">${escH(t.category)}</td>
             <td style="color:${t.status === 'pass' ? '#047857' : '#b91c1c'};font-weight:600;">${t.status === 'pass' ? '✓' : '✗'} ${escH(t.currentFinding)}</td>
             <td style="color:#047857;font-weight:600;">✓ ${escH(t.upgradedFix)}</td>
           </tr>
@@ -3292,7 +3306,8 @@ const server = http.createServer(async (req, res) => {
       </tbody>
     </table>
 
-    <div class="sec-h"><span>5. Prioritized 30-Day SEO &amp; Revenue Action Roadmap</span></div>
+    ${roadmap.length ? `
+    <div class="sec-h"><span>5. 30-Day Google Growth Plan</span></div>
     <div class="road-grid">
       ${roadmap.map(r => `
         <div class="pbox">
@@ -3301,11 +3316,11 @@ const server = http.createServer(async (req, res) => {
           <div style="font-size:11.5px;color:#475569;line-height:1.45;">${escH(r.outcome)}</div>
         </div>
       `).join('')}
-    </div>
+    </div>` : ''}
 
-    <div style="margin-top:20px;padding-top:12px;border-top:1px solid #e2e8f0;font-size:11.5px;color:#64748b;display:flex;justify-content:space-between;">
+    <div style="margin-top:20px;padding-top:12px;border-top:1px solid #e2e8f0;font-size:11.5px;color:#64748b;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
       <span>Prepared by VIMS Enterprise WebStudio (${escH(PRIMARY_COMPANY_EMAIL)})</span>
-      <span>Upgraded Live Preview: ${escH(rep.newPreviewUrl)}</span>
+      <span>Your New Live Website Demo: <a href="${escH(rep.newPreviewUrl)}" target="_blank" rel="noopener" style="color:#6d28d9;font-weight:600;">${escH(rep.newPreviewUrl)} ↗</a></span>
     </div>
   </div>
 </body>
