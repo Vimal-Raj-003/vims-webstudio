@@ -1116,7 +1116,7 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
       id: 'FE-08',
       area: 'Creative Dir',
       label: `2026 Industry-Signature Showcase & Aesthetic Craft (${recipe.vertical === 'jewellery' ? 'Royal Gold & Temple-Arch Vault + Bullion Ribbon' : recipe.vertical === 'silk_sarees_handloom' ? 'Handloom Arch Promenade + Video Drape Desk' : 'Bespoke Glass-Depth Industry Showcase'})`,
-      pass: html.includes('data-creative-signature=') && html.includes('backdrop-blur-md') && !html.includes('User-Selected UI Framework: Ant Design')
+      pass: html.includes('data-creative-signature=') && (html.includes('backdrop-blur-md') || html.includes('backdrop-blur-xl') || html.includes('backdrop-filter')) && !html.includes('User-Selected UI Framework: Ant Design')
     },
     {
       id: 'FE-09',
@@ -1128,7 +1128,7 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
       id: 'FE-10',
       area: 'UI Polish',
       label: `2026 Multi-Archetype Layout & Unobstructed Cards (Zero Floating Overlay Collisions: ${domMetrics ? `${domMetrics.fixedOverlayCollisions || 0} overlaps` : '0 overlaps'})`,
-      pass: /data-hero-mode="(full-bleed-bg-slider|editorial-split-arch|centered-atelier|magazine-glass-bento|bento-showcase)"/.test(html) &&
+      pass: /data-hero-mode="(full-bleed-bg-slider|editorial-split-arch|centered-atelier|magazine-glass-bento|bento-showcase|hotel-zigzag-glass|bento-lookbook|ecommerce-search-store|culinary-menu-hero|dark-luxury-heritage|clinical-portal-hero|academic-portal-hero|cyber-3d-aurora|industrial-precision-counter)"/.test(html) &&
         !html.includes('data-floating-dock=') &&
         (!domMetrics || (domMetrics.fixedOverlayCollisions || 0) === 0) &&
         !/Verified Establishment • Direct Official Desk/i.test(postVisible)

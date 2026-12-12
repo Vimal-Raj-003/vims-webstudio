@@ -983,24 +983,393 @@ function buildDynamicUniversalRecipe(lead = {}) {
   };
 }
 
+// ============================================================================
+// STRICT 12-INDUSTRY PRESET MAP (Anti-Generic Architecture & Design Lock)
+// Every business gets its dedicated Layout Archetype, Surface Mode, Exact
+// Google Fonts, Brand Palette & Industry-Matched Interactive Tools.
+// ============================================================================
+const INDUSTRY_PRESET_MAP = {
+  hotel: {
+    key: 'hotel',
+    industry: 'Hotel / Resort',
+    layoutArchetype: 'zigzag-suites',
+    layoutStyle: 'zigzag-suites',
+    catalogLayout: 'zigzag-suites',
+    surfaceMode: 'glassmorphic-luxury',
+    fontHead: "'Playfair Display', Georgia, serif",
+    fontBody: "'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
+    bg: '#FAF8F4',
+    surface: '#FFFFFF',
+    dark: '#0F172A',
+    primary: '#1E3A8A',
+    altPrimary: '#7C2D12',
+    accent: '#B45309',
+    text: '#0F172A',
+    muted: '#475569',
+    isDarkSurface: false,
+    motionProfile: 'cinematic-lenis-gsap',
+    enableGlassmorphism: true,
+    enableFloatingBookingBar: true,
+    enableMarquee: false,
+    enableSpotlight: false,
+    enable3dCanvas: false,
+    enablePackPills: false,
+    enableLiveSearch: false
+  },
+  florist: {
+    key: 'florist',
+    industry: 'Flower Shop / Florist',
+    layoutArchetype: 'bento-showcase',
+    layoutStyle: 'bento-showcase',
+    catalogLayout: 'bento-showcase',
+    surfaceMode: 'soft-botanical-petal',
+    fontHead: "'Cormorant Garamond', Georgia, serif",
+    fontBody: "'DM Sans', 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
+    bg: '#FFF8FA',
+    surface: '#FFFFFF',
+    dark: '#2A0A18',
+    primary: '#BE185D',
+    accent: '#15803D',
+    text: '#1F1218',
+    muted: '#644955',
+    isDarkSurface: false,
+    motionProfile: 'warm-artisan-spring',
+    enableSoftShadows: true,
+    enableOccasionPills: true,
+    enableMarquee: true,
+    enableSpotlight: false,
+    enable3dCanvas: false,
+    enablePackPills: false,
+    enableLiveSearch: false
+  },
+  boutique: {
+    key: 'boutique',
+    industry: 'Boutique / Silks',
+    layoutArchetype: 'bento-showcase',
+    layoutStyle: 'bento-showcase',
+    catalogLayout: 'bento-showcase',
+    surfaceMode: 'editorial-lookbook',
+    fontHead: "'Cormorant Garamond', Georgia, serif",
+    fontBody: "'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
+    bg: '#FDF8F6',
+    surface: '#FFFFFF',
+    dark: '#240811',
+    primary: '#881337',
+    accent: '#B45309',
+    text: '#1C1114',
+    muted: '#5F494F',
+    isDarkSurface: false,
+    motionProfile: 'cinematic-lenis-gsap',
+    enableMarquee: true,
+    enableSpotlight: true,
+    enable3dCanvas: false,
+    enablePackPills: false,
+    enableLiveSearch: true
+  },
+  grocery: {
+    key: 'grocery',
+    industry: 'Grocery / Supermarket',
+    layoutArchetype: 'compact-store-4col',
+    layoutStyle: 'compact-store-4col',
+    catalogLayout: 'compact-store-4col',
+    surfaceMode: 'crisp-ecommerce-clean',
+    fontHead: "'Outfit', sans-serif",
+    fontBody: "'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
+    bg: '#F6FBF7',
+    surface: '#FFFFFF',
+    dark: '#052E16',
+    primary: '#15803D',
+    accent: '#D97706',
+    text: '#0F172A',
+    muted: '#475569',
+    isDarkSurface: false,
+    motionProfile: 'ecommerce-fast-zero-jank',
+    enableSearchFirstHeader: true,
+    enablePackPills: true,
+    enableLiveSearch: true,
+    enableMarquee: false,
+    enableSpotlight: false,
+    enable3dCanvas: false
+  },
+  bakery: {
+    key: 'bakery',
+    industry: 'Bakery / Sweet Stall',
+    layoutArchetype: 'menu-board',
+    layoutStyle: 'menu-board',
+    catalogLayout: 'menu-board',
+    surfaceMode: 'warm-artisan-bakery',
+    fontHead: "'Fraunces', Georgia, serif",
+    fontBody: "'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
+    bg: '#FFFAF3',
+    surface: '#FFFFFF',
+    dark: '#2A1205',
+    primary: '#9A3412',
+    accent: '#D97706',
+    text: '#1C110A',
+    muted: '#6B4F3B',
+    isDarkSurface: false,
+    motionProfile: 'warm-artisan-spring',
+    menuStyle: 'bakery-artisan',
+    enableDottedLeaders: true,
+    enablePackPills: true,
+    enableMarquee: true,
+    enableSpotlight: false,
+    enable3dCanvas: false,
+    enableLiveSearch: true
+  },
+  jewellery: {
+    key: 'jewellery',
+    industry: 'Jewellery / Gold',
+    layoutArchetype: 'dark-luxury',
+    layoutStyle: 'dark-luxury',
+    catalogLayout: 'dark-luxury',
+    surfaceMode: 'heritage-luxury',
+    fontHead: "'Cinzel', Georgia, serif",
+    fontBody: "'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
+    bg: '#0B090D',
+    altBg: '#FCF9F2',
+    surface: '#141118',
+    dark: '#0B090D',
+    primary: '#7F1D1D',
+    accent: '#B45309',
+    text: '#FAF5E8',
+    muted: '#D6C7B2',
+    isDarkSurface: true,
+    motionProfile: 'cinematic-lenis-gsap',
+    enableGoldHairline: true,
+    enableSpotlight: true,
+    enableMarquee: true,
+    enable3dCanvas: false,
+    enablePackPills: false,
+    enableLiveSearch: true
+  },
+  healthcare: {
+    key: 'healthcare',
+    industry: 'Hospital / Clinic',
+    layoutArchetype: 'clinical-portal',
+    layoutStyle: 'clinical-portal',
+    catalogLayout: 'clinical-portal',
+    clinicalSubtype: 'medical',
+    surfaceMode: 'calm-clinical-contrast',
+    fontHead: "'Plus Jakarta Sans', sans-serif",
+    fontBody: "'Inter', 'Noto Sans Tamil', sans-serif",
+    bg: '#F4F9FD',
+    surface: '#FFFFFF',
+    dark: '#082F49',
+    primary: '#0369A1',
+    accent: '#0D9488',
+    text: '#0F172A',
+    muted: '#475569',
+    isDarkSurface: false,
+    motionProfile: 'calm-clinical-fade',
+    enableAppointmentHeroWidget: true,
+    enableMarquee: false,
+    enableSpotlight: false,
+    enable3dCanvas: false,
+    enablePackPills: false,
+    enableLiveSearch: true
+  },
+  restaurant: {
+    key: 'restaurant',
+    industry: 'Restaurant / Dining',
+    layoutArchetype: 'menu-board',
+    layoutStyle: 'menu-board',
+    catalogLayout: 'menu-board',
+    surfaceMode: 'culinary-warmth',
+    fontHead: "'Playfair Display', Georgia, serif",
+    fontBody: "'DM Sans', 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
+    bg: '#FFF9F4',
+    surface: '#FFFFFF',
+    dark: '#2A1006',
+    primary: '#C2410C',
+    accent: '#B45309',
+    text: '#1C100B',
+    muted: '#5E463A',
+    isDarkSurface: false,
+    motionProfile: 'warm-artisan-spring',
+    menuStyle: 'dining-thumbs',
+    enableDottedLeaders: true,
+    enableMarquee: true,
+    enableSpotlight: false,
+    enable3dCanvas: false,
+    enablePackPills: false,
+    enableLiveSearch: true
+  },
+  tech: {
+    key: 'tech',
+    industry: 'Tech / Startup / Studio',
+    layoutArchetype: 'cyber-3d',
+    layoutStyle: 'cyber-3d',
+    catalogLayout: 'cyber-3d',
+    surfaceMode: 'modern-aurora-tech',
+    fontHead: "'Space Grotesk', sans-serif",
+    fontBody: "'Inter', 'Noto Sans Tamil', sans-serif",
+    bg: '#070B16',
+    altBg: '#F5F7FF',
+    surface: '#0F172A',
+    dark: '#050814',
+    primary: '#4338CA',
+    accent: '#0891B2',
+    text: '#F8FAFC',
+    muted: '#CBD5E1',
+    isDarkSurface: true,
+    motionProfile: 'interactive-3d-aurora',
+    enableGlassmorphism: true,
+    enable3dCanvas: true,
+    enableGsapReveal: true,
+    enableSpotlight: true,
+    enableMarquee: false,
+    enablePackPills: false,
+    enableLiveSearch: true
+  },
+  education: {
+    key: 'education',
+    industry: 'School / College',
+    layoutArchetype: 'clinical-portal',
+    layoutStyle: 'clinical-portal',
+    catalogLayout: 'clinical-portal',
+    clinicalSubtype: 'academic',
+    surfaceMode: 'structured-academic',
+    fontHead: "'Merriweather', Georgia, serif",
+    fontBody: "'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
+    bg: '#F8FAFC',
+    surface: '#FFFFFF',
+    dark: '#0F172A',
+    primary: '#1E3A8A',
+    accent: '#D97706',
+    text: '#0F172A',
+    muted: '#475569',
+    isDarkSurface: false,
+    motionProfile: 'calm-clinical-fade',
+    enableAdmissionHeroCard: true,
+    enableNoticeStrip: true,
+    enableMarquee: false,
+    enableSpotlight: false,
+    enable3dCanvas: false,
+    enablePackPills: false,
+    enableLiveSearch: true
+  },
+  salon: {
+    key: 'salon',
+    industry: 'Salon / Spa / Wellness',
+    layoutArchetype: 'bento-showcase',
+    layoutStyle: 'bento-showcase',
+    catalogLayout: 'bento-showcase',
+    surfaceMode: 'luxe-studio-soft',
+    fontHead: "'Cormorant Garamond', Georgia, serif",
+    fontBody: "'Outfit', 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
+    bg: '#FDF7FA',
+    surface: '#FFFFFF',
+    dark: '#2E0A33',
+    primary: '#86198F',
+    accent: '#BE185D',
+    text: '#1E1122',
+    muted: '#614A68',
+    isDarkSurface: false,
+    motionProfile: 'warm-artisan-spring',
+    enableSoftShadows: true,
+    enableSlotBookingModal: true,
+    enableMarquee: true,
+    enableSpotlight: true,
+    enable3dCanvas: false,
+    enablePackPills: false,
+    enableLiveSearch: true
+  },
+  industrial: {
+    key: 'industrial',
+    industry: 'Industrial / Builders',
+    layoutArchetype: 'industrial-counter',
+    layoutStyle: 'industrial-counter',
+    catalogLayout: 'industrial-counter',
+    surfaceMode: 'bold-precision-grid',
+    fontHead: "'Sora', sans-serif",
+    fontBody: "'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
+    bg: '#F4F7FB',
+    surface: '#FFFFFF',
+    dark: '#0B1324',
+    primary: '#1D4ED8',
+    accent: '#D97706',
+    text: '#0F172A',
+    muted: '#475569',
+    isDarkSurface: false,
+    motionProfile: 'cinematic-lenis-gsap',
+    enableStatCounters: true,
+    enableTimelineProcess: true,
+    enableMarquee: false,
+    enableSpotlight: false,
+    enable3dCanvas: false,
+    enablePackPills: false,
+    enableLiveSearch: true
+  }
+};
+
+const VERTICAL_TO_INDUSTRY_PRESET_KEY = {
+  hospitality: 'hotel',
+  travel_tourism: 'hotel',
+  florist: 'florist',
+  boutique: 'boutique',
+  silk_sarees_handloom: 'boutique',
+  grocery: 'grocery',
+  bakery: 'bakery',
+  indian_sweets_mithai: 'bakery',
+  jewellery: 'jewellery',
+  perfume_cosmetics: 'jewellery',
+  handicrafts_gifts: 'jewellery',
+  musical_instruments: 'jewellery',
+  healthcare: 'healthcare',
+  dental_optical: 'healthcare',
+  pet_veterinary: 'healthcare',
+  restaurant: 'restaurant',
+  deli_sub_cafe: 'restaurant',
+  seafood_agro_food: 'restaurant',
+  tech: 'tech',
+  events_signage_media: 'tech',
+  education: 'education',
+  legal_finance: 'education',
+  salon: 'salon',
+  wellness_advisory: 'salon',
+  industrial: 'industrial',
+  home_trades: 'industrial',
+  real_estate_interior: 'industrial',
+  automotive: 'industrial',
+  electronics_appliances: 'industrial',
+  furniture_decor: 'industrial',
+  universal_custom: 'industrial'
+};
+
+function resolveIndustryPresetForVertical(vertical = '') {
+  const mappedKey = VERTICAL_TO_INDUSTRY_PRESET_KEY[String(vertical || '').toLowerCase()] || 'industrial';
+  return INDUSTRY_PRESET_MAP[mappedKey] || INDUSTRY_PRESET_MAP.industrial;
+}
+
 // STRICT ANTI-MINGLING GUARD: Blocks conflicting skills so a website NEVER becomes a mixed mess!
 function enforceZeroSkillMingling(recipe) {
-  // Rule 1: Calm clinical / legal / grocery-fast profiles MUST NOT mingle with heavy scroll/spotlight/3D/marquee!
-  if (recipe.motionProfile === 'ecommerce-fast-zero-jank' || recipe.motionProfile === 'calm-clinical-fade') {
+  const preset = resolveIndustryPresetForVertical(recipe.vertical);
+  // Rule 1: Calm clinical / academic / grocery-fast profiles strictly block 3D, marquee & spotlight distractions!
+  if (
+    preset.key === 'healthcare' ||
+    preset.key === 'education' ||
+    preset.key === 'grocery' ||
+    recipe.motionProfile === 'ecommerce-fast-zero-jank' ||
+    recipe.motionProfile === 'calm-clinical-fade'
+  ) {
     recipe.enableLenis = false;
     recipe.enableSpotlight = false;
     recipe.enableMarquee = false;
     recipe.enable3dCanvas = false;
   }
-  // Rule 2: 3D Particle Canvas is allowed for Tech, Media/Signage, or rotated Automotive/Studio builds!
-  if (!['tech', 'events_signage_media', 'automotive'].includes(recipe.vertical)) {
+  // Rule 2: Interactive 3D Canvas is strictly reserved for Tech / Studio / Cyber-3D
+  if (preset.layoutArchetype !== 'cyber-3d') {
     recipe.enable3dCanvas = false;
+  } else {
+    recipe.enable3dCanvas = true;
+    recipe.enableGlassmorphism = true;
   }
-  // Rule 3: Record exact count of selected vs strictly blocked skills out of 54!
+  // Rule 3: Record exact count of selected vs strictly blocked skills out of 54+!
   recipe.totalVaultSkills = FRONTEND_54_SKILLS_VAULT.length;
   recipe.selectedSkillsCount = recipe.selectedSkills.length;
   recipe.blockedSkillsCount = FRONTEND_54_SKILLS_VAULT.length - recipe.selectedSkills.length;
-  recipe.isolationGuardrail = `STRICT_ISOLATION_LOCKED: Using ONLY ${recipe.selectedSkillsCount} matched skills for [${recipe.vertical}]; ${recipe.blockedSkillsCount} unrelated skills strictly blocked from mingling`;
+  recipe.isolationGuardrail = `STRICT_ISOLATION_LOCKED (${preset.industry} -> ${preset.layoutArchetype}): Using ONLY ${recipe.selectedSkillsCount} matched skills; ${recipe.blockedSkillsCount} unrelated skills strictly blocked`;
   return recipe;
 }
 
@@ -1073,77 +1442,61 @@ function rotateFrontendSkillsAndArchetype(recipe = {}, lead = {}) {
     'UI-50'
   ]);
 
-  if (v === 'tech' || v === 'events_signage_media' || (v === 'automotive' && seed % 2 === 0)) {
+  // 5. Enforce Exact 12-Industry Preset Table (`INDUSTRY_PRESET_MAP`) — No Generic Clones!
+  const preset = resolveIndustryPresetForVertical(v);
+  recipe.industryPresetKey = preset.key;
+  recipe.industryPresetName = preset.industry;
+  recipe.layoutArchetype = preset.layoutArchetype;
+  recipe.layoutStyle = preset.layoutArchetype;
+  recipe.catalogLayout = preset.catalogLayout;
+  recipe.surfaceMode = preset.surfaceMode;
+  recipe.clinicalSubtype = preset.clinicalSubtype || '';
+  recipe.menuStyle = preset.menuStyle || '';
+  recipe.fontHead = preset.fontHead;
+  recipe.fontBody = preset.fontBody;
+  recipe.bg = preset.bg;
+  recipe.surface = preset.surface;
+  recipe.dark = preset.dark;
+  recipe.primary = (preset.altPrimary && seed % 2 === 1) ? preset.altPrimary : preset.primary;
+  recipe.accent = preset.accent;
+  recipe.text = preset.text;
+  recipe.muted = preset.muted;
+  recipe.isDarkSurface = !!preset.isDarkSurface;
+  recipe.motionProfile = preset.motionProfile;
+
+  recipe.enableGlassmorphism = !!preset.enableGlassmorphism;
+  recipe.enableFloatingBookingBar = !!preset.enableFloatingBookingBar;
+  recipe.enableSoftShadows = !!preset.enableSoftShadows;
+  recipe.enableOccasionPills = !!preset.enableOccasionPills;
+  recipe.enableSearchFirstHeader = !!preset.enableSearchFirstHeader;
+  recipe.enableDottedLeaders = !!preset.enableDottedLeaders;
+  recipe.enableGoldHairline = !!preset.enableGoldHairline;
+  recipe.enableAppointmentHeroWidget = !!preset.enableAppointmentHeroWidget;
+  recipe.enableAdmissionHeroCard = !!preset.enableAdmissionHeroCard;
+  recipe.enableNoticeStrip = !!preset.enableNoticeStrip;
+  recipe.enableSlotBookingModal = !!preset.enableSlotBookingModal;
+  recipe.enableStatCounters = !!preset.enableStatCounters;
+  recipe.enableTimelineProcess = !!preset.enableTimelineProcess;
+  recipe.enableMarquee = !!preset.enableMarquee;
+  recipe.enableSpotlight = !!preset.enableSpotlight;
+  recipe.enable3dCanvas = !!preset.enable3dCanvas;
+  if (typeof preset.enablePackPills === 'boolean') recipe.enablePackPills = preset.enablePackPills;
+  if (typeof preset.enableLiveSearch === 'boolean') recipe.enableLiveSearch = preset.enableLiveSearch;
+
+  if (preset.layoutArchetype === 'cyber-3d') {
     codes.add(canvas3dPool[seed % canvas3dPool.length]);
-    recipe.enable3dCanvas = true;
   }
-
-  // Map rotated System UI skill to real visual CSS geometry theme (NEVER flat boxy AntD 6px borders!)
-  const uiThemeCycle = ['editorial', 'heroui', 'shadcn', 'cult', 'daisyui'];
-  recipe.uiFrameworkTheme = uiThemeCycle[seed % uiThemeCycle.length];
-
-  // 5. Assign Distinct Visual Archetype, Brand-Harmonized Surface Mode (UI-45 Lock!), Hero Style & Catalog Layout!
-  const culinarySet = new Set(['indian_sweets_mithai', 'deli_sub_cafe', 'restaurant', 'bakery', 'seafood_agro_food']);
-  const luxurySet = new Set(['silk_sarees_handloom', 'jewellery', 'perfume_cosmetics', 'boutique', 'salon', 'musical_instruments', 'handicrafts_gifts']);
-  const staysSpacesSet = new Set(['hospitality', 'travel_tourism', 'real_estate_interior', 'furniture_decor']);
-  const clinicalTrustSet = new Set(['healthcare', 'dental_optical', 'pet_veterinary', 'education', 'legal_finance', 'wellness_advisory']);
-  const storeSet = new Set(['grocery', 'electronics_appliances', 'florist']);
-
-  if (culinarySet.has(v)) {
-    const heroes = v === 'indian_sweets_mithai'
-      ? ['culinary-split', 'editorial', 'bento']
-      : ['culinary-split', 'banner', 'bento'];
-    // UI-45 Lock: Food, Indian Sweets & Bakery ALWAYS use appetizing warm ivory/cream daylight surfaces (never pitch-black dark mode!)
-    const surfaces = ['warm', 'cream', 'ivory-editorial'];
-    recipe.layoutStyle = heroes[seed % heroes.length];
-    recipe.catalogLayout = v === 'indian_sweets_mithai'
-      ? ((seed % 2 === 0) ? 'compact-store-4col' : 'menu-board')
-      : 'menu-board';
-    recipe.surfaceMode = surfaces[(seed >>> 3) % surfaces.length];
-    recipe.enableMarquee = true;
-  } else if (luxurySet.has(v)) {
-    const heroes = ['editorial-luxury', 'bento', 'banner'];
-    // UI-45 Lock: Silks/Boutique & Salons stay crisp warm ivory by default; dark velvet allowed only for Oud/Perfume or redesign variants
-    const surfaces = (v === 'perfume_cosmetics' && seed % 2 === 1)
-      ? ['dark-luxury']
-      : ['ivory-editorial', 'warm', 'crisp-light'];
-    recipe.layoutStyle = heroes[seed % heroes.length];
-    recipe.catalogLayout = 'bento-showcase';
-    recipe.surfaceMode = surfaces[(seed >>> 3) % surfaces.length];
-    recipe.enableSpotlight = true;
-    recipe.enableMarquee = true;
-  } else if (staysSpacesSet.has(v)) {
-    const heroes = ['banner', 'editorial-luxury', 'bento'];
-    const surfaces = ['ivory-editorial', 'warm', 'crisp-light'];
-    recipe.layoutStyle = heroes[seed % heroes.length];
-    recipe.catalogLayout = 'zigzag-suites';
-    recipe.surfaceMode = surfaces[(seed >>> 3) % surfaces.length];
-  } else if (clinicalTrustSet.has(v)) {
-    const heroes = v === 'wellness_advisory' ? ['editorial', 'culinary-split', 'bento'] : ['clinical-split-portal', 'editorial', 'bento'];
-    recipe.layoutStyle = heroes[seed % heroes.length];
-    recipe.catalogLayout = v === 'wellness_advisory' ? 'bento-showcase' : 'clinical-2col';
-    recipe.surfaceMode = v === 'wellness_advisory' ? 'ivory-editorial' : 'crisp-light';
-    if (v === 'wellness_advisory') {
-      recipe.enableSpotlight = true;
-      recipe.enableMarquee = true;
-    }
-  } else if (storeSet.has(v)) {
-    const heroes = ['ecommerce', 'bento', 'culinary-split'];
-    recipe.layoutStyle = heroes[seed % heroes.length];
-    recipe.catalogLayout = 'compact-store-4col';
-    recipe.surfaceMode = 'crisp-light';
-  } else {
-    // Industrial, Trades, Automotive, Fitness, Tech, Universal
-    const heroes = ['industrial-metrics', 'bento', 'banner'];
-    const catalogs = ['clinical-2col', 'zigzag-suites', 'bento-showcase'];
-    const surfaces = ['crisp-light', 'ivory-editorial'];
-    recipe.layoutStyle = v === 'tech' ? 'bento' : heroes[seed % heroes.length];
-    recipe.catalogLayout = catalogs[(seed >>> 2) % catalogs.length];
-    recipe.surfaceMode = (v === 'tech' || v === 'events_signage_media') ? 'dark-luxury' : surfaces[(seed >>> 3) % surfaces.length];
+  if (preset.enableGlassmorphism || preset.enableSoftShadows) {
+    codes.add('UI-41');
+  }
+  if (preset.layoutArchetype === 'bento-showcase') {
+    codes.add('UI-40');
   }
 
   const trustStyles = ['stat-ribbon', 'process-strip', 'editorial-pillars'];
-  recipe.trustSectionStyle = trustStyles[(seed >>> 4) % trustStyles.length];
+  recipe.trustSectionStyle = preset.layoutArchetype === 'industrial-counter'
+    ? 'stat-ribbon'
+    : trustStyles[(seed >>> 4) % trustStyles.length];
   recipe.designSeed = seed;
 
   const codeArr = Array.from(codes);
@@ -1919,6 +2272,8 @@ async function runPostBuildVisualQA(localHostedUrl) {
 module.exports = {
   FRONTEND_54_SKILLS_VAULT,
   VERTICAL_FRONTEND_RECIPES,
+  INDUSTRY_PRESET_MAP,
+  resolveIndustryPresetForVertical,
   classifyBusinessVertical,
   selectFrontendMicroserviceRecipe,
   loadAll20SkillDocuments,
