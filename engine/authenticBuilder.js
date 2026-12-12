@@ -1260,11 +1260,24 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const designArchetype = activeLayoutArchetype;
   const activeCatalogLayout = activeLayoutArchetype;
   const clinicalSubtype = p.clinicalSubtype || recipe.clinicalSubtype || (recipe.vertical === 'education' ? 'academic' : 'medical');
-  const activeSurfaceMode = (activeLayoutArchetype === 'dark-luxury')
-    ? 'heritage-luxury'
-    : (activeLayoutArchetype === 'cyber-3d')
-      ? 'modern-aurora-tech'
-      : (p.surfaceMode || recipe.surfaceMode || 'crisp-ecommerce-clean');
+  const ARCHETYPE_SURFACE_MAP = {
+    'zigzag-suites': 'glassmorphic-luxury',
+    'bento-showcase': (recipe.vertical === 'boutique' || recipe.vertical === 'silk_sarees_handloom') ? 'editorial-lookbook' : 'soft-botanical-petal',
+    'compact-store-4col': 'crisp-ecommerce-clean',
+    'menu-board': 'warm-artisan-bakery',
+    'dark-luxury': 'heritage-luxury',
+    'clinical-portal': clinicalSubtype === 'academic' ? 'structured-academic' : 'calm-clinical-contrast',
+    'cyber-3d': 'modern-aurora-tech',
+    'industrial-counter': 'bold-precision-grid'
+  };
+  const activeSurfaceMode = tv >= 1
+    ? (ARCHETYPE_SURFACE_MAP[activeLayoutArchetype] || 'editorial-lookbook')
+    : (p.surfaceMode || recipe.surfaceMode || 'crisp-ecommerce-clean');
+  const effectiveDarkSurface = activeLayoutArchetype === 'dark-luxury' || activeLayoutArchetype === 'cyber-3d' || (tv === 0 && !!p.isDarkSurface);
+  const rootBg = activeLayoutArchetype === 'cyber-3d' ? '#070B16' : (activeLayoutArchetype === 'dark-luxury' ? '#0B090D' : (effectiveDarkSurface ? '#0B090D' : p.bg));
+  const rootSurface = activeLayoutArchetype === 'cyber-3d' ? '#0F172A' : (activeLayoutArchetype === 'dark-luxury' ? '#141118' : p.surface);
+  const rootText = effectiveDarkSurface ? '#FAF5E8' : (activeLayoutArchetype === 'clinical-portal' ? '#0F172A' : p.text);
+  const rootMuted = effectiveDarkSurface ? '#CBD5E1' : '#475569';
   const showThreeStepGuide = activeLayoutArchetype === 'clinical-portal' || activeLayoutArchetype === 'zigzag-suites';
 
   const renderHotelZigzagGlassHero = () => `
@@ -2004,13 +2017,13 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/glightbox/dist/css/glightbox.min.css" />
   <style>
     :root {
-      --bg: ${p.bg};
-      --surface: ${p.surface};
+      --bg: ${rootBg};
+      --surface: ${rootSurface};
       --dark: ${p.dark};
-      --primary: ${p.primary};
+      --primary: ${effectiveDarkSurface && p.primary === '#1e3a8a' ? '#b45309' : p.primary};
       --accent: ${p.accent};
-      --text: ${p.text};
-      --muted: ${p.muted};
+      --text: ${rootText};
+      --muted: ${rootMuted};
       --font-head: ${p.fontHead};
       --font-body: ${p.fontBody};
     }
