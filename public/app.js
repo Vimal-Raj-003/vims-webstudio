@@ -3696,11 +3696,22 @@ function renderInspectorContent() {
   if (activeInspectorTab === 'email') {
     const pitch = lead.emailPitch || { subject: '', body: '' };
     const { primaryEmail: ownerEm, secondaryEmail: secondEm } = getLeadAutoEmails(lead);
-    const cleanLiveUrl = `${INSTABOX_HOST_ORIGIN}/hosted/${lead.slug || lead.shortSubdomain || lead.id}`;
+    const slugKey = lead.slug || lead.shortSubdomain || lead.id;
+    const cleanLiveUrl = `${INSTABOX_HOST_ORIGIN}/hosted/${slugKey}`;
+    const cleanShotUrl = `${INSTABOX_HOST_ORIGIN}/hosted/${slugKey}/assets/qa-preview.jpg`;
+    const regUpper = String(lead.region || 'TN').toUpperCase();
+    const hasSiteFlag = Boolean(lead.hasWebsite && /^https?:\/\//i.test(lead.oldWebsiteUrl || ''));
+    const templateMetaLabel = regUpper === 'TN'
+      ? `Tamil Nadu (தமிழ் • No Price) • ${hasSiteFlag ? 'Existing Website Redesign' : 'New Business Website'}`
+      : `${regUpper === 'DUBAI' ? 'Dubai (1,000 → 800 AED)' : regUpper === 'AU' ? 'Australia (AUD $1,000 → $800)' : 'USA ($1,000 → $800 USD)'} • ${hasSiteFlag ? 'Existing Website Redesign' : 'New Business Website'}`;
     const syncedPitchBody = String(pitch.body || '')
       .replace(/https?:\/\/web\.vimsenterprise\.com\/hosted\/[a-z0-9_-]+/gi, cleanLiveUrl)
       .replace(/https?:\/\/[0-9a-z-]+\.instabox\.tech\/hosted\/[a-z0-9_-]+/gi, cleanLiveUrl);
     panel.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:8px 11px;border-radius:9px;background:rgba(109,40,217,0.06);border:1px solid rgba(109,40,217,0.18);">
+        <span style="font-size:0.74rem;font-weight:800;color:#5b21b6;">${escapeHtml(templateMetaLabel)}</span>
+        <span style="font-size:0.71rem;font-weight:700;color:var(--green);">✓ Clickable Website Screenshot Included in Email</span>
+      </div>
       <div class="field-block" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
@@ -3736,8 +3747,17 @@ function renderInspectorContent() {
         <input type="text" id="insp-email-subject" class="field-input" value="${escapeHtml(pitch.subject || '')}" />
       </div>
       <div class="field-block">
-        <label class="mini-label">POSITIVE PITCH EMAIL BODY (FROM vimal@vimsenterprise.com • BillionMail)</label>
-        <textarea id="insp-email-body" class="field-textarea">${escapeHtml(syncedPitchBody)}</textarea>
+        <label class="mini-label">COLD-CALL EMAIL BODY (FROM vimal@vimsenterprise.com • BillionMail)</label>
+        <textarea id="insp-email-body" class="field-textarea" style="min-height:210px;">${escapeHtml(syncedPitchBody)}</textarea>
+      </div>
+      <div class="field-block" style="padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg-soft);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span class="mini-label" style="margin:0;">WEBSITE SCREENSHOT EMBEDDED IN CLIENT EMAIL</span>
+          <a href="${escapeHtml(cleanLiveUrl)}" target="_blank" style="font-size:0.72rem;font-weight:700;color:var(--green);">Open Preview ↗</a>
+        </div>
+        <a href="${escapeHtml(cleanLiveUrl)}" target="_blank" style="display:block;">
+          <img src="${escapeHtml(cleanShotUrl)}" alt="${escapeHtml(lead.businessName || '')} Preview" style="width:100%;max-height:220px;object-fit:cover;object-position:top;border-radius:8px;border:1px solid var(--line);display:block;" onerror="this.parentElement.parentElement.style.display='none'" />
+        </a>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
         <button type="button" data-email-tab-send-btn class="btn-green" style="font-weight:800;" onclick="sendWebsiteFromEmailTab('both')">✉️ Send to Entered Email(s) (1 or Both)</button>

@@ -138,37 +138,60 @@ function formatIstTimeLabel(dateInput) {
   });
 }
 
-function buildMimeWithHtmlAndTracking({ fromName, fromEmail, recipient, subject, bodyText, leadId, forSmtp = true }) {
-  const encodedSubject = `=?UTF-8?B?${Buffer.from(subject || 'New 2026 Website Ready', 'utf8').toString('base64')}?=`;
-  const boundary = `----=_VimsPart_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`;
-  const cleanPlain = String(bodyText || '').replace(/\r?\n/g, '\r\n').replace(/^\./gm, '..');
-
+function buildBrandedEmailHtml({ bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '' }) {
   const escHtml = (s) => String(s || '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+  const trackedHref = (rawUrl) => {
+    let href = String(rawUrl || '').trim();
+    if (leadId && /\/hosted\/[a-z0-9_-]+$/i.test(href)) {
+      href = `${href}?lid=${encodeURIComponent(leadId)}`;
+    }
+    return href;
+  };
 
   const htmlParagraphs = escHtml(bodyText || '')
     .replace(/(https?:\/\/[^\s<]+)/g, (rawUrl) => {
-      let href = rawUrl;
-      if (leadId && /\/hosted\/[a-z0-9_-]+$/i.test(rawUrl)) {
-        href = `${rawUrl}?lid=${encodeURIComponent(leadId)}`;
-      }
+      const href = trackedHref(rawUrl);
       return `<a href="${href}" style="color:#6d28d9;font-weight:700;text-decoration:underline;">${rawUrl}</a>`;
     })
     .replace(/\r?\n/g, '<br/>');
 
-  const trackHost = INSTABOX_PUBLIC_URL;
-  const pixelTag = leadId
-    ? `<img src="${trackHost}/api/track/open/${encodeURIComponent(leadId)}.gif" width="1" height="1" alt="" style="display:none;border:0;" />`
+  const shotSrc = String(screenshotUrl || '').trim();
+  const shotHref = trackedHref(previewHref || '');
+  const shotCardHtml = (shotSrc && shotHref)
+    ? [
+        `<div style="margin:18px 0;padding:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;text-align:center;">`,
+        `  <a href="${escHtml(shotHref)}" target="_blank" style="text-decoration:none;display:block;">`,
+        `    <div style="font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#475569;margin-bottom:8px;">${escHtml(businessName || 'Live Business')} — 2026 Website Preview Screenshot</div>`,
+        `    <img src="${escHtml(shotSrc)}" alt="${escHtml((businessName || 'Website') + ' 2026 Preview')}" style="width:100%;max-width:560px;height:auto;border-radius:8px;border:1px solid #cbd5e1;display:block;margin:0 auto;" />`,
+        `    <div style="margin-top:12px;display:inline-block;background:#6d28d9;color:#ffffff;font-weight:700;font-size:13px;padding:10px 20px;border-radius:8px;">🔗 Open Live Interactive Website →</div>`,
+        `  </a>`,
+        `</div>`
+      ].join('')
     : '';
 
-  const htmlBody = [
+  const pixelTag = leadId
+    ? `<img src="${INSTABOX_PUBLIC_URL}/api/track/open/${encodeURIComponent(leadId)}.gif" width="1" height="1" alt="" style="display:none;border:0;" />`
+    : '';
+
+  return [
     '<!DOCTYPE html><html><body style="font-family:Segoe UI,Arial,sans-serif;color:#0f172a;line-height:1.65;font-size:15px;max-width:640px;margin:0 auto;padding:18px;">',
-    `<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:24px;">${htmlParagraphs}</div>`,
+    `<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:24px;">${htmlParagraphs}${shotCardHtml}</div>`,
     pixelTag,
     '</body></html>'
   ].join('');
+}
+
+function buildMimeWithHtmlAndTracking({ fromName, fromEmail, recipient, subject, bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '', forSmtp = true }) {
+  const encodedSubject = `=?UTF-8?B?${Buffer.from(subject || 'New 2026 Website Ready', 'utf8').toString('base64')}?=`;
+  const boundary = `----=_VimsPart_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`;
+  const cleanPlain = String(bodyText || '').replace(/\r?\n/g, '\r\n').replace(/^\./gm, '..');
+
+  const htmlBody = buildBrandedEmailHtml({ bodyText, leadId, screenshotUrl, previewHref, businessName });
 
   const safeHtml = forSmtp ? htmlBody.replace(/\r?\n/g, '\r\n').replace(/^\./gm, '..') : htmlBody.replace(/\r?\n/g, '\r\n');
   const msgId = `<${Date.now()}.${Math.random().toString(16).slice(2, 10)}@vimsenterprise.com>`;
@@ -202,7 +225,7 @@ function buildMimeWithHtmlAndTracking({ fromName, fromEmail, recipient, subject,
   return lines.join('\r\n');
 }
 
-function sendViaBillionMailSmtps465({ to, subject, bodyText, leadId }) {
+function sendViaBillionMailSmtps465({ to, subject, bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '' }) {
   return new Promise((resolve) => {
     const recipient = (to || '').trim();
     if (!recipient || !recipient.includes('@')) {
@@ -272,7 +295,10 @@ function sendViaBillionMailSmtps465({ to, subject, bodyText, leadId }) {
             recipient,
             subject,
             bodyText,
-            leadId
+            leadId,
+            screenshotUrl,
+            previewHref,
+            businessName
           });
           socket.write(mimeMessage);
         } else if (step === 8 && code === 250) {
@@ -289,7 +315,7 @@ function sendViaBillionMailSmtps465({ to, subject, bodyText, leadId }) {
   });
 }
 
-function sendViaBillionMailStartTls587({ to, subject, bodyText, leadId }) {
+function sendViaBillionMailStartTls587({ to, subject, bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '' }) {
   return new Promise((resolve) => {
     const recipient = (to || '').trim();
     const raw = net.connect(587, BILLIONMAIL_HOST);
@@ -356,7 +382,10 @@ function sendViaBillionMailStartTls587({ to, subject, bodyText, leadId }) {
             recipient,
             subject,
             bodyText,
-            leadId
+            leadId,
+            screenshotUrl,
+            previewHref,
+            businessName
           }));
         } else if (step === 10 && code === 250) {
           step = 11;
@@ -375,24 +404,14 @@ function sendViaBillionMailStartTls587({ to, subject, bodyText, leadId }) {
   });
 }
 
-function sendViaBillionMailHttpsApi({ to, subject, bodyText, leadId }) {
+function sendViaBillionMailHttpsApi({ to, subject, bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '' }) {
   return new Promise((resolve) => {
     const apiKey = (process.env.BILLIONMAIL_API_KEY || engineDb.getSetting('billionMailApiKey', '') || '').trim();
     if (!apiKey) return resolve({ ok: false, skipped: true, error: 'Missing BILLIONMAIL_API_KEY' });
     const recipient = (to || '').trim();
     if (!recipient || !recipient.includes('@')) return resolve({ ok: false, error: 'Invalid recipient email' });
 
-    const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const htmlBody = escHtml(bodyText || '')
-      .replace(/(https?:\/\/[^\s<]+)/g, (rawUrl) => {
-        let href = rawUrl;
-        if (leadId && /\/hosted\/[a-z0-9_-]+$/i.test(rawUrl)) {
-          href = `${rawUrl}?lid=${encodeURIComponent(leadId)}`;
-        }
-        return `<a href="${href}" style="color:#6d28d9;font-weight:700;text-decoration:underline;">${rawUrl}</a>`;
-      })
-      .replace(/\r?\n/g, '<br/>') +
-      (leadId ? `<img src="${INSTABOX_PUBLIC_URL}/api/track/open/${encodeURIComponent(leadId)}.gif" width="1" height="1" alt="" style="display:none;" />` : '');
+    const htmlBody = buildBrandedEmailHtml({ bodyText, leadId, screenshotUrl, previewHref, businessName });
 
     const payload = JSON.stringify({
       recipient,
@@ -885,28 +904,165 @@ const WEBSITE_MISTAKE_PROFILES = [
   }
 ];
 
-function buildPositiveEmailPitch(lead) {
-  const liveUrl = `${INSTABOX_PUBLIC_URL}/hosted/${lead.shortSubdomain || lead.slug}`;
-  const audit = lead.liveAuditData || {};
-  const mobScore = audit.mobileSpeedScore || 32;
-  const loadSec = audit.measuredLoadSec || '6.8s';
-  const photoCount = Array.isArray(audit.realPhotos) ? audit.realPhotos.length : 0;
-  const flawBullets = (audit.detectedFlaws && audit.detectedFlaws.length
-    ? audit.detectedFlaws.slice(0, 3)
-    : [lead.websiteAgeAndFlaws]
-  ).map(f => `  • ${f}`).join('\n');
+const EMAIL_PITCH_VERSION = 'v2026_coldcall_8';
 
-  if (lead.hasWebsite) {
+const REGION_PITCH_CONFIG = {
+  US: {
+    regularPrice: '$1,000 USD',
+    offerPrice: '$800 USD',
+    fallbackCity: 'Austin, TX',
+    greeting: (biz) => `Hi ${biz} Team,`,
+    signOff: 'Best regards,'
+  },
+  DUBAI: {
+    regularPrice: '1,000 AED',
+    offerPrice: '800 AED',
+    fallbackCity: 'Dubai, UAE',
+    greeting: (biz) => `Hello ${biz} Team,`,
+    signOff: 'Warm regards,'
+  },
+  AU: {
+    regularPrice: 'AUD $1,000',
+    offerPrice: 'AUD $800',
+    fallbackCity: 'Sydney, Australia',
+    greeting: (biz) => `Hi ${biz} Team,`,
+    signOff: 'Cheers,'
+  },
+  TN: {
+    regularPrice: '',
+    offerPrice: '',
+    fallbackCity: 'Tamil Nadu',
+    greeting: (biz) => `வணக்கம் ${biz} குழுவினருக்கு,`,
+    signOff: 'நன்றி,'
+  }
+};
+
+function buildPositiveEmailPitch(lead) {
+  const slugKey = lead.shortSubdomain || lead.slug || lead.id;
+  const liveUrl = `${INSTABOX_PUBLIC_URL}/hosted/${slugKey}`;
+  const screenshotUrl = `${INSTABOX_PUBLIC_URL}/hosted/${lead.slug || slugKey}/assets/qa-preview.jpg`;
+  const reg = normalizeRegion(lead.region, 'TN');
+  const cfg = REGION_PITCH_CONFIG[reg] || REGION_PITCH_CONFIG.TN;
+  const biz = String(lead.businessName || 'Your Business').trim();
+  const rawCity = String(lead.city || '').trim();
+  const city = (!rawCity || /^(tamil\s*nadu,\s*india|united\s*states|australia|dubai,\s*uae)$/i.test(rawCity))
+    ? cfg.fallbackCity
+    : rawCity.replace(/,\s*Tamil Nadu,\s*India$/i, ', Tamil Nadu');
+  const rawTrust = String(lead.rating || lead.businessStrength || '').replace(/•/g, '').replace(/\s+/g, ' ').trim();
+  const hasRealTrust = /\d+\.\d|★|review|since\s+\d{4}|\(\d+\s*yrs?\)/i.test(rawTrust);
+  const trustLabel = hasRealTrust ? rawTrust : 'strong local reputation';
+  const hasRealWebsite = Boolean(lead.hasWebsite && /^https?:\/\//i.test(lead.oldWebsiteUrl || ''));
+  const oldSite = String(lead.oldWebsiteUrl || '').trim();
+  const designSuffix = (Number(lead.themeVariant) || 0) >= 1 ? ` (Option #${(Number(lead.themeVariant) || 0) + 1})` : '';
+
+  if (reg === 'TN') {
+    if (hasRealWebsite) {
+      return {
+        version: EMAIL_PITCH_VERSION,
+        region: reg,
+        pitchType: 'OLD_WEBSITE',
+        screenshotUrl,
+        subject: `${biz}-க்கு புதிய 2026 Website Preview ரெடி பண்ணியிருக்கோம்${designSuffix} — பாருங்க`,
+        body: [
+          cfg.greeting(biz),
+          ``,
+          `${city} பகுதியில் ${biz} வாடிக்கையாளர்களிடம் நல்ல பெயரும் நம்பிக்கையும் (${trustLabel}) பெற்றுள்ளது.`,
+          ``,
+          `உங்கள் தற்போதைய வெப்சைட்டை (${oldSite}) மொபைலில் பார்த்தபோது கொஞ்சம் பழைய மாதிரி தெரிந்ததால், வெறும் பேச்சாகச் சொல்லாமல் உங்கள் பிசினஸ் விவரங்கள் மற்றும் போட்டோக்களை வைத்து நாங்களே ஒரு புதிய 2026 வெப்சைட் preview ரெடி பண்ணியிருக்கிறோம்.`,
+          ``,
+          `👉 இங்கே click செய்து உங்கள் புது வெப்சைட்டைப் பாருங்கள் (கீழே வெப்சைட் Screenshot-உம் இணைத்துள்ளோம்):`,
+          `${liveUrl}`,
+          ``,
+          `உங்கள் போனில் இதை ஒருமுறை open செய்து பாருங்கள் — இதில் உங்கள் services, Google Map, WhatsApp enquiry மற்றும் நேரடி call button எல்லாம் வேலை செய்யும். இதுபோல நவீன வெப்சைட் இருந்தால் வாடிக்கையாளர்களிடம் இருந்து நேரடி enquiries இன்னும் வேகமாக வரும்.`,
+          ``,
+          `இந்த preview உங்களுக்குப் பிடித்திருந்தால், இந்த மெயிலுக்கு reply பண்ணுங்கள் அல்லது எங்களுக்கு call பண்ணுங்கள் — உங்கள் domain-ல் இதே போல live பண்ணிக்கொடுக்கிறோம்.`,
+          ``,
+          cfg.signOff,
+          `VIMS Enterprise Web Studio`,
+          `${PRIMARY_COMPANY_EMAIL} | https://vimsenterprise.com`
+        ].join('\n')
+      };
+    }
     return {
-      subject: `We Upgraded ${lead.businessName}'s Website for 2026 (Mobile Score ${mobScore}/100 → 96/100) — Live Preview Inside`,
-      body: `Dear ${lead.businessName} Team,\n\nWe admire how strongly ${lead.businessName} (${lead.city}) has been serving customers (${lead.businessStrength}).\n\nWhile reviewing your current website (${lead.oldWebsiteUrl}), our technical audit found a few issues holding back mobile & online enquiries:\n• Current Mobile Speed Score: ${mobScore}/100 (Load time: ${loadSec})\n${flawBullets}\n\nTo show you the difference directly, our team has already custom-built a brand-new 2026 responsive website for ${lead.businessName} using your official brand identity${photoCount > 0 ? ` and ${photoCount} authentic photos from your business` : ''}:\n\n🔗 Live 2026 Website Preview:\n• ${liveUrl}\n\n✨ Key 2026 Upgrades Ready for ${lead.businessName}:\n• Official single-header brand logo, custom color theme & Full-Screen HD Photo Gallery\n• Industry-tailored instant enquiry / booking desk + 1-click WhatsApp (${lead.phone.split(/[;/]/)[0].trim()})\n• Mobile Performance upgraded from ${mobScore}/100 → 96/100 with full HTTPS security\n\nPlease open the preview link above on your mobile or desktop and reply to this email if you would like us to point it live to your official domain!\n\nWarm regards,\nVIMS Enterprise Web Studio\n${PRIMARY_COMPANY_EMAIL} | https://vimsenterprise.com`
-    };
-  } else {
-    return {
-      subject: `We Built a New 2026 Official Website for ${lead.businessName} — Live Preview Inside`,
-      body: `Dear ${lead.businessName} Team,\n\nWe admire how ${lead.businessName} in ${lead.city} has built strong customer trust (${lead.businessStrength}).\n\nSince your business does not currently have an active 2026 official website for mobile & online customers, we have already custom-designed and hosted a complete 2026 website tailored specifically for ${lead.businessName}:\n\n🔗 Live 2026 Website Preview:\n• ${liveUrl}\n\n✨ What We Built for ${lead.businessName}:\n• Custom brand identity & industry-specific online booking / enquiry desk\n• 1-click WhatsApp & direct phone connect (${lead.phone.split(/[;/]/)[0].trim()})\n• Fast 96/100 Mobile-Responsive 2026 design ready to go live immediately\n\nPlease check the live link above and reply to this email to let us know how you like it!\n\nWarm regards,\nVIMS Enterprise Web Studio\n${PRIMARY_COMPANY_EMAIL} | https://vimsenterprise.com`
+      version: EMAIL_PITCH_VERSION,
+      region: reg,
+      pitchType: 'NO_WEBSITE',
+      screenshotUrl,
+      subject: `${biz} (${city}) — உங்களுக்காக ஒரு Live 2026 Website Preview பண்ணியிருக்கோம்${designSuffix}`,
+      body: [
+        cfg.greeting(biz),
+        ``,
+        `${city} பகுதியில் ${biz} வாடிக்கையாளர்களிடம் நல்ல மதிப்பும் Google-ல் சிறந்த ரேட்டிங்கும் (${trustLabel}) பெற்றுள்ளது — உங்கள் பிசினஸுக்கு ஆன்லைனில் நல்ல scope உள்ளது.`,
+        ``,
+        `தற்போது உங்களுக்கு தனி அதிகாரப்பூர்வ 2026 வெப்சைட் இல்லாததால், Google-ல் தேடும் புதிய வாடிக்கையாளர்கள் உங்களைத் தாண்டி மற்றவர்களுக்குச் செல்ல வாய்ப்புள்ளது. நீங்களே நேரில் பார்த்துப் புரிந்துகொள்வதற்காக, நாங்களே ${biz}-க்கு ஒரு முழுமையான 2026 வெப்சைட் preview உருவாக்கி வைத்துள்ளோம்.`,
+        ``,
+        `👉 இங்கே click செய்து உங்கள் வெப்சைட்டை try பண்ணிப் பாருங்கள் (கீழே வெப்சைட் Screenshot-உம் இணைத்துள்ளோம்):`,
+        `${liveUrl}`,
+        ``,
+        `உங்கள் போனில் இதை open பண்ணி பாருங்கள் — இந்த design மற்றும் வசதிகள் உங்களுக்குப் பிடித்திருந்தால், இந்த மெயிலுக்கு reply பண்ணுங்கள் அல்லது நேரடியாக எங்களிடம் பேசுங்கள்.`,
+        ``,
+        cfg.signOff,
+        `VIMS Enterprise Web Studio`,
+        `${PRIMARY_COMPANY_EMAIL} | https://vimsenterprise.com`
+      ].join('\n')
     };
   }
+
+  if (hasRealWebsite) {
+    return {
+      version: EMAIL_PITCH_VERSION,
+      region: reg,
+      pitchType: 'OLD_WEBSITE',
+      screenshotUrl,
+      subject: `Quick preview for ${biz} in ${city} — rebuilt your 2026 website${designSuffix}`,
+      body: [
+        cfg.greeting(biz),
+        ``,
+        `I came across ${biz} in ${city} (${trustLabel}) — your customer reputation really stands out.`,
+        ``,
+        `When I pulled up your current website (${oldSite}), it looked a bit dated on mobile compared to how strong your actual business is. So instead of just pitching, our team went ahead and built a fresh 2026 preview for ${biz} using your real business details so you can click through it and see how much more work and direct enquiries it can bring in.`,
+        ``,
+        `👉 Try your live 2026 preview here (screenshot attached below):`,
+        `${liveUrl}`,
+        ``,
+        `Open it on your phone for 30 seconds — your services, booking/enquiry desk, WhatsApp & map are all live.`,
+        ``,
+        `Normally we build complete 2026 business websites like this for ${cfg.regularPrice}, and right now under our Year-End Offer we're launching full upgraded sites for ${cfg.offerPrice}.`,
+        ``,
+        `Have a look at the preview and screenshot below — if you like the direction, just reply "YES" or reach out and we can connect it live to your domain.`,
+        ``,
+        cfg.signOff,
+        `VIMS Enterprise Web Studio`,
+        `${PRIMARY_COMPANY_EMAIL} | https://vimsenterprise.com`
+      ].join('\n')
+    };
+  }
+
+  return {
+    version: EMAIL_PITCH_VERSION,
+    region: reg,
+    pitchType: 'NO_WEBSITE',
+    screenshotUrl,
+    subject: `${biz} (${trustLabel} in ${city}) — we built a live 2026 website preview for you${designSuffix}`,
+    body: [
+      cfg.greeting(biz),
+      ``,
+      `Your business ${biz} in ${city} already has strong customer trust and Google presence (${trustLabel}) — people are actively looking for what you offer, and adding a clean official website gives you huge scope to capture more direct jobs and enquiries.`,
+      ``,
+      `Instead of just explaining over a call, our team put together a complete, ready-to-launch 2026 website preview specifically for ${biz} so you can try it yourself first:`,
+      ``,
+      `👉 Check out your live website preview here (screenshot attached below):`,
+      `${liveUrl}`,
+      ``,
+      `Normally our complete setup is ${cfg.regularPrice}, and right now under our Year-End Offer we're offering it for ${cfg.offerPrice} all-inclusive.`,
+      ``,
+      `Take 30 seconds to try the link and check the screenshot below — if this fits ${biz}, reply to this email and we'll take care of getting it live for you!`,
+      ``,
+      cfg.signOff,
+      `VIMS Enterprise Web Studio`,
+      `${PRIMARY_COMPANY_EMAIL} | https://vimsenterprise.com`
+    ].join('\n')
+  };
 }
 
 const REGION_LISTS = {
@@ -3473,9 +3629,15 @@ const server = http.createServer(async (req, res) => {
     const requestedActiveId = String(parsedUrl.searchParams.get('activeId') || '').trim();
     const defaultActive = trackedList.length ? trackedList[trackedList.length - 1] : null;
     const effectiveActiveId = requestedActiveId || (defaultActive ? defaultActive.id : '');
-    const builtAndTrackedLeads = trackedList.map((l) =>
-      l.id === effectiveActiveId ? slimLead(l) : slimSummaryLead(l)
-    );
+    const builtAndTrackedLeads = trackedList.map((l) => {
+      if (l.id === effectiveActiveId) {
+        if (l.websiteDeveloped && !l.emailPitchCustomized && (!l.emailPitch || l.emailPitch.version !== EMAIL_PITCH_VERSION)) {
+          l.emailPitch = buildPositiveEmailPitch(l);
+        }
+        return slimLead(l);
+      }
+      return slimSummaryLead(l);
+    });
 
     const statePayload = {
       subscriptions: SUBSCRIPTIONS,
@@ -3542,6 +3704,9 @@ const server = http.createServer(async (req, res) => {
     const reqLeadId = decodeURIComponent(pathname.replace('/api/lead/', '').trim());
     const lead = ALL_CATALOG_MAP.get(reqLeadId);
     if (!lead) return sendJson(res, 404, { error: 'Lead not found' });
+    if (lead.websiteDeveloped && !lead.emailPitchCustomized && (!lead.emailPitch || lead.emailPitch.version !== EMAIL_PITCH_VERSION)) {
+      lead.emailPitch = buildPositiveEmailPitch(lead);
+    }
     const { aiGeneratedHtml, _computedOfferings, _archetypeSlotAfterServices, ...rest } = lead;
     return sendJson(res, 200, { ok: true, lead: rest });
   }
@@ -3796,8 +3961,8 @@ const server = http.createServer(async (req, res) => {
     if (!isFastEditRedesign) {
       lead.visualQaReport = await runPostBuildVisualQA(lead.localPreviewUrl);
     }
-    if ((lead.themeVariant || 0) >= 1 && lead.emailPitch) {
-      lead.emailPitch.subject = `New Alternative 2026 Website Design (#${lead.themeVariant + 1}) Built for ${lead.businessName} — Live Preview Inside`;
+    if (!lead.emailPitchCustomized) {
+      lead.emailPitch = buildPositiveEmailPitch(lead);
     }
     engineDb.upsertBusiness(lead);
 
@@ -3893,13 +4058,20 @@ const server = http.createServer(async (req, res) => {
       `${PRIMARY_COMPANY_EMAIL}`
     ].join('\n');
 
-    lead.emailPitch = { subject: newSubject, body: newBody };
+    const shotDiskAlt = path.join(GENERATED_SITES_DIR, lead.slug || lead.shortSubdomain || lead.id, 'assets', 'qa-preview.jpg');
+    const altScreenshotUrl = fs.existsSync(shotDiskAlt)
+      ? `${INSTABOX_PUBLIC_URL}/hosted/${lead.slug || lead.shortSubdomain || lead.id}/assets/qa-preview.jpg`
+      : '';
+    lead.emailPitch = { version: EMAIL_PITCH_VERSION, screenshotUrl: altScreenshotUrl, subject: newSubject, body: newBody };
 
     let smtpResult = await sendRealEmailViaGmail({
       to: lead.email,
       subject: newSubject,
       bodyText: newBody,
-      leadId: lead.id
+      leadId: lead.id,
+      screenshotUrl: altScreenshotUrl,
+      previewHref: lead.deployedLiveUrl || previewLink,
+      businessName: lead.businessName
     });
 
     const nowStr = formatIstTimeLabel();
@@ -4053,14 +4225,29 @@ const server = http.createServer(async (req, res) => {
 
     const finalBody = rawBodyTxt;
 
-    lead.emailPitch = { subject: finalSubject, body: finalBody };
+    const shotDiskPath = path.join(GENERATED_SITES_DIR, lead.slug || lead.shortSubdomain || lead.id, 'assets', 'qa-preview.jpg');
+    const isSameLeadShare = !customShareLink || customShareLink.toLowerCase().includes((lead.slug || lead.shortSubdomain || lead.id || '').toLowerCase());
+    const screenshotUrl = (isSameLeadShare && fs.existsSync(shotDiskPath))
+      ? `${INSTABOX_PUBLIC_URL}/hosted/${lead.slug || lead.shortSubdomain || lead.id}/assets/qa-preview.jpg`
+      : '';
+
+    lead.emailPitch = {
+      ...(lead.emailPitch || {}),
+      version: EMAIL_PITCH_VERSION,
+      screenshotUrl,
+      subject: finalSubject,
+      body: finalBody
+    };
 
     // Send real email through BillionMail (billionmail.vimsenterprise.com -> vimal@vimsenterprise.com)
     let smtpResult = await sendRealEmailViaGmail({
       to: targetRecipientEmail,
       subject: finalSubject,
       bodyText: finalBody,
-      leadId: lead.id
+      leadId: lead.id,
+      screenshotUrl,
+      previewHref: effectiveLiveUrl,
+      businessName: lead.businessName
     });
 
     lead.approvedOk = true;
