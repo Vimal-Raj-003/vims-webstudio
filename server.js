@@ -2907,7 +2907,7 @@ const server = http.createServer(async (req, res) => {
     for (const k of allowed) {
       if (typeof body[k] === 'string' && body[k].trim()) {
         if (k === 'autoDailyCap') {
-          const capNum = Math.max(10, Math.min(500, parseInt(body[k].trim(), 10) || 50));
+          const capNum = Math.max(5, Math.min(500, parseInt(body[k].trim(), 10) || 5));
           engineDb.setSetting('autoDailyCap', String(capNum));
         } else {
           engineDb.setSetting(k, body[k].trim());
@@ -3673,7 +3673,8 @@ const server = http.createServer(async (req, res) => {
         approvedAndEmailed: emailedLeads.length,
         emailsSent: emailedLeads.length,
         autoSentToday: engineDb.getAutoSentCountToday(),
-        autoDailyCap: Math.max(10, Math.min(500, parseInt(engineDb.getSetting('autoDailyCap', '50'), 10) || 50)),
+        autoByRegionToday: engineDb.getAutoSentCountsByRegionToday(),
+        autoDailyCap: Math.max(5, Math.min(500, parseInt(engineDb.getSetting('autoDailyCap', '5'), 10) || 5)),
         clientsViewed: viewedLeads.length,
         clientsReplied: repliedLeads.length
       },
@@ -3697,6 +3698,74 @@ const server = http.createServer(async (req, res) => {
       return res.end(gz);
     }
     return sendJson(res, 200, statePayload);
+  }
+
+  // GET /api/country-send-report — Date-wise & Country-wise sent emails + website links for TN, DUBAI, AU, US
+  if (req.method === 'GET' && pathname === '/api/country-send-report') {
+    const filterReg = String(parsedUrl.searchParams.get('region') || 'ALL').toUpperCase();
+    const filterDate = String(parsedUrl.searchParams.get('date') || 'ALL').trim();
+    const nowLocal = new Date();
+    const todayStr = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, '0')}-${String(nowLocal.getDate()).padStart(2, '0')}`;
+    const lockMap = engineDb.getSentDayMapByLeadId();
+    const byRegionToday = engineDb.getAutoSentCountsByRegionToday();
+    const perRegionCap = Math.max(5, Math.min(500, parseInt(engineDb.getSetting('autoDailyCap', '5'), 10) || 5));
+
+    const summary = {
+      TN: { todayTotal: 0, todayAuto: byRegionToday.TN || 0, total: 0, cap: perRegionCap },
+      DUBAI: { todayTotal: 0, todayAuto: byRegionToday.DUBAI || 0, total: 0, cap: perRegionCap },
+      AU: { todayTotal: 0, todayAuto: byRegionToday.AU || 0, total: 0, cap: perRegionCap },
+      US: { todayTotal: 0, todayAuto: byRegionToday.US || 0, total: 0, cap: perRegionCap }
+    };
+    const datesSet = new Set([todayStr]);
+    const rows = [];
+
+    for (const lead of ALL_CATALOG_MAP.values()) {
+      if (!lead || (!lead.approvedOk && (!lead.emailStatus || lead.emailStatus === 'not_sent'))) continue;
+      const reg = normalizeRegion(lead.region, 'TN');
+      const lockInfo = lockMap.get(lead.id) || {};
+      const sentDay = lead.emailSentDay || lockInfo.sentDay || '';
+      if (sentDay) datesSet.add(sentDay);
+      const isToday = sentDay === todayStr;
+
+      if (summary[reg]) {
+        summary[reg].total += 1;
+        if (isToday) summary[reg].todayTotal += 1;
+      }
+
+      if (filterReg !== 'ALL' && reg !== filterReg) continue;
+      if (filterDate === 'TODAY' && !isToday) continue;
+      if (filterDate && filterDate !== 'ALL' && filterDate !== 'TODAY' && sentDay !== filterDate) continue;
+
+      const latestHist = Array.isArray(lead.emailSendHistory) && lead.emailSendHistory[0] ? lead.emailSendHistory[0] : null;
+      const slugKey = lead.slug || lead.shortSubdomain || lead.id;
+      const instaboxUrl = `${INSTABOX_PUBLIC_URL}/hosted/${slugKey}`;
+      const rawHistUrl = latestHist && latestHist.liveUrl ? String(latestHist.liveUrl).trim() : '';
+      const cleanLiveUrl = (!rawHistUrl || /web\.vimsenterprise\.com|localhost/i.test(rawHistUrl))
+        ? instaboxUrl
+        : rawHistUrl;
+      rows.push({
+        id: lead.id,
+        region: reg,
+        businessName: lead.businessName,
+        city: lead.city || '',
+        hasWebsite: Boolean(lead.hasWebsite),
+        recipientEmail: (latestHist && latestHist.to) || lead.lastSentEmail || lead.ownerEmail || lead.email || '',
+        liveUrl: cleanLiveUrl,
+        sentDate: sentDay || 'Earlier',
+        sentTime: lead.emailSentAt || (latestHist && latestHist.sentAt) || '',
+        emailStatus: lead.emailStatus || 'sent',
+        mode: lockInfo.isAuto ? 'Auto' : 'Manual'
+      });
+    }
+    rows.sort((a, b) => String(b.sentDate).localeCompare(String(a.sentDate)));
+    return sendJson(res, 200, {
+      ok: true,
+      today: todayStr,
+      perRegionCap,
+      summary,
+      availableDates: Array.from(datesSet).sort().reverse(),
+      rows
+    });
   }
 
   // GET /api/lead/:id (On-demand full inspector metadata for any selected built site)
@@ -4132,12 +4201,16 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 400, { ok: false, error: 'Please enter a valid email address (e.g. name@domain.com).' });
     }
     if (isAutoMode) {
-      const configuredDailyCap = Math.max(10, Math.min(500, parseInt(engineDb.getSetting('autoDailyCap', '50'), 10) || 50));
-      if (engineDb.getAutoSentCountToday() >= configuredDailyCap) {
+      const configuredPerRegionCap = Math.max(5, Math.min(500, parseInt(engineDb.getSetting('autoDailyCap', '5'), 10) || 5));
+      const leadReg = normalizeRegion(lead.region, 'TN');
+      const byRegToday = engineDb.getAutoSentCountsByRegionToday();
+      const regSent = Number(byRegToday[leadReg] || 0);
+      if (regSent >= configuredPerRegionCap) {
         return sendJson(res, 200, {
           ok: false,
-          dailyCapReached: true,
-          error: `Daily safe Automation cap (${configuredDailyCap} emails/day) completed to protect BillionMail sender reputation.`
+          regionCapReached: true,
+          region: leadReg,
+          error: `${leadReg} daily Auto limit (${regSent}/${configuredPerRegionCap}) completed — switching to next country.`
         });
       }
       if (engineDb.isBusinessAlreadyEmailed(lead, targetRecipientEmail)) {
@@ -4250,8 +4323,11 @@ const server = http.createServer(async (req, res) => {
       businessName: lead.businessName
     });
 
+    const nowLocalD = new Date();
+    const todayYmdStr = `${nowLocalD.getFullYear()}-${String(nowLocalD.getMonth() + 1).padStart(2, '0')}-${String(nowLocalD.getDate()).padStart(2, '0')}`;
     lead.approvedOk = true;
     lead.emailStatus = 'sent';
+    lead.emailSentDay = todayYmdStr;
     lead.emailSentAt = nowStr;
     lead.realSmtpDelivered = !!smtpResult.ok;
     lead.billionMailSentSynced = !!smtpResult.billionMailSentSynced;

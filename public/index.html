@@ -1004,6 +1004,9 @@
           <button type="button" id="nav-outcome" class="side-nav-btn" onclick="openEmailOutcomeTab()">
             <span>✉ Email Outcome</span>
           </button>
+          <button type="button" id="nav-country-report" class="side-nav-btn" onclick="openCountryReportPage()">
+            <span>◎ Country Send Report</span>
+          </button>
         </nav>
       </div>
     </aside>
@@ -1150,6 +1153,27 @@
         <div id="sk-panel-security" class="hidden" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
           <div id="sk-grid-security" class="skills-grid"></div>
         </div>
+      </section>
+
+      <!-- DEDICATED COUNTRY & DATE SEND REPORT PAGE (BELOW EMAIL OUTCOME IN SIDEBAR) -->
+      <section id="sec-country-report-page" class="studio-card hidden">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+          <div>
+            <h2 class="card-title" style="margin:0;">Country-Wise Sent Report &amp; Built Websites</h2>
+            <p class="card-sub" style="margin:3px 0 0;">Click any country below to see sent dates, businesses, recipients &amp; live built website links.</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <select id="cr-date-filter" class="mini-select" onchange="renderCountryReportTable()" style="height:34px;padding:0 10px;">
+              <option value="ALL">All Dates</option>
+              <option value="TODAY">Today Only</option>
+            </select>
+            <button type="button" class="btn-ghost sm" onclick="loadCountrySendReport()">↻ Refresh</button>
+            <button type="button" class="btn-ghost sm" onclick="closeCountryReportToStudio()">← Back</button>
+          </div>
+        </div>
+
+        <div id="cr-summary-cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin-bottom:16px;"></div>
+        <div id="cr-table-wrap"></div>
       </section>
 
       <!-- MAIN WORKSPACE SECTIONS -->
@@ -1410,13 +1434,15 @@
           <input type="password" id="cfg-billionmail-key" class="field-input" placeholder="Paste BillionMail Send API Key..." />
         </div>
         <div class="field-block" style="grid-column:1 / -1;">
-          <label class="mini-label">DAILY AUTO MODE LIMIT (WEBSITES BUILT &amp; EMAILED PER DAY)</label>
+          <label class="mini-label">AUTO MODE LIMIT PER COUNTRY (TN + DUBAI + AU + US EQUAL BATCH)</label>
           <select id="cfg-auto-daily-cap" class="field-input">
-            <option value="50">50 Websites &amp; Emails / Day (Recommended Safe Inbox Delivery)</option>
-            <option value="100">100 Websites &amp; Emails / Day (Warmed Domain)</option>
-            <option value="200">200 Websites &amp; Emails / Day (High Volume)</option>
-            <option value="500">500 Websites &amp; Emails / Day (Maximum Cloud Batch)</option>
+            <option value="5">5 per Country / Day (20 Total: 5 TN + 5 Dubai + 5 AU + 5 US)</option>
+            <option value="10">10 per Country / Day (40 Total: 10 TN + 10 Dubai + 10 AU + 10 US)</option>
+            <option value="15">15 per Country / Day (60 Total: 15 TN + 15 Dubai + 15 AU + 15 US)</option>
+            <option value="25">25 per Country / Day (100 Total: 25 each)</option>
+            <option value="50">50 per Country / Day (200 Total: 50 each)</option>
           </select>
+          <div id="cfg-country-quota-strip" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
         </div>
         <div class="field-block" style="grid-column:1 / -1;">
           <label class="mini-label">VERCEL TOKEN</label>
@@ -1431,6 +1457,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261214_coldcall_8"></script>
+  <script src="app.js?v=20261214_country_report"></script>
 </body>
 </html>

@@ -42,11 +42,13 @@ db.exec(`
     lock_key TEXT PRIMARY KEY,
     lead_id TEXT NOT NULL,
     recipient_email TEXT NOT NULL,
+    region TEXT DEFAULT 'TN',
     is_auto INTEGER DEFAULT 0,
     sent_day TEXT DEFAULT (date('now', 'localtime')),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
   );
 `);
+try { db.exec("ALTER TABLE sent_business_locks ADD COLUMN region TEXT DEFAULT 'TN'"); } catch (e) {}
 
 function normalizeBrandKey(name) {
   return String(name || '')
@@ -128,13 +130,14 @@ function isBusinessAlreadyEmailed(lead = {}, recipientEmail = '') {
 function lockEmailedBusiness(lead = {}, recipientEmail = '', isAuto = false) {
   if (!lead || !lead.id) return;
   const cleanRecip = String(recipientEmail || lead.ownerEmail || lead.email || '').trim().toLowerCase();
+  const reg = String(lead.region || 'TN').toUpperCase().trim() || 'TN';
   const keys = buildSendLockKeys(lead, cleanRecip);
   const stmt = db.prepare(`
-    INSERT OR IGNORE INTO sent_business_locks (lock_key, lead_id, recipient_email, is_auto, sent_day)
-    VALUES (?, ?, ?, ?, date('now', 'localtime'))
+    INSERT OR IGNORE INTO sent_business_locks (lock_key, lead_id, recipient_email, region, is_auto, sent_day)
+    VALUES (?, ?, ?, ?, ?, date('now', 'localtime'))
   `);
   for (const k of keys) {
-    stmt.run(k, lead.id, cleanRecip, isAuto ? 1 : 0);
+    stmt.run(k, lead.id, cleanRecip, reg, isAuto ? 1 : 0);
   }
 }
 
@@ -145,6 +148,38 @@ function getAutoSentCountToday() {
     WHERE sent_day = date('now', 'localtime') AND is_auto = 1
   `).get();
   return row ? (Number(row.cnt) || 0) : 0;
+}
+
+function getAutoSentCountsByRegionToday() {
+  const counts = { TN: 0, DUBAI: 0, AU: 0, US: 0, total: 0 };
+  const rows = db.prepare(`
+    SELECT COALESCE(NULLIF(s.region, ''), b.region, 'TN') AS reg, COUNT(DISTINCT s.lead_id) AS cnt
+    FROM sent_business_locks s
+    LEFT JOIN businesses b ON b.id = s.lead_id
+    WHERE s.sent_day = date('now', 'localtime') AND s.is_auto = 1
+    GROUP BY reg
+  `).all();
+  for (const r of rows) {
+    const up = String(r.reg || 'TN').toUpperCase().trim();
+    const k = (up === 'UAE' || up === 'DB') ? 'DUBAI' : (up === 'USA' ? 'US' : (up === 'AUS' ? 'AU' : up));
+    const n = Number(r.cnt) || 0;
+    if (k in counts) counts[k] += n;
+    counts.total += n;
+  }
+  return counts;
+}
+
+function getSentDayMapByLeadId() {
+  const rows = db.prepare(`
+    SELECT lead_id, MAX(sent_day) AS sent_day, MAX(is_auto) AS is_auto
+    FROM sent_business_locks
+    GROUP BY lead_id
+  `).all();
+  const map = new Map();
+  for (const r of rows) {
+    map.set(r.lead_id, { sentDay: r.sent_day, isAuto: Boolean(r.is_auto) });
+  }
+  return map;
 }
 
 function hasAnyFingerprint(lead) {
@@ -351,6 +386,8 @@ module.exports = {
   isBusinessAlreadyEmailed,
   lockEmailedBusiness,
   getAutoSentCountToday,
+  getAutoSentCountsByRegionToday,
+  getSentDayMapByLeadId,
   getSetting,
   setSetting,
   getAllSettings,

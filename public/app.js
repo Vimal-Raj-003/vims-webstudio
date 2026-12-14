@@ -317,7 +317,9 @@ function openSkillsVaultPage() {
 
   const studioWrap = document.getElementById('studio-workspace-sections');
   const skillsPage = document.getElementById('sec-skills-page');
+  const countryPage = document.getElementById('sec-country-report-page');
   if (studioWrap) studioWrap.classList.add('hidden');
+  if (countryPage) countryPage.classList.add('hidden');
   if (skillsPage) skillsPage.classList.remove('hidden');
 
   // Open Frontend Template Gallery immediately when entering Skills!
@@ -336,12 +338,164 @@ function openSkillsVaultPage() {
 function closeSkillsVaultToStudio() {
   const studioWrap = document.getElementById('studio-workspace-sections');
   const skillsPage = document.getElementById('sec-skills-page');
+  const countryPage = document.getElementById('sec-country-report-page');
   if (skillsPage) skillsPage.classList.add('hidden');
+  if (countryPage) countryPage.classList.add('hidden');
   if (studioWrap) studioWrap.classList.remove('hidden');
 
   document.querySelectorAll('.side-nav-btn').forEach(b => b.classList.remove('active'));
   const radarNav = document.getElementById('nav-radar');
   if (radarNav) radarNav.classList.add('active');
+}
+
+let countryReportData = null;
+let selectedCountryReportReg = 'ALL';
+
+function openCountryReportPage() {
+  document.querySelectorAll('.side-nav-btn').forEach(b => b.classList.remove('active'));
+  const navBtn = document.getElementById('nav-country-report');
+  if (navBtn) navBtn.classList.add('active');
+
+  const studioWrap = document.getElementById('studio-workspace-sections');
+  const skillsPage = document.getElementById('sec-skills-page');
+  const countryPage = document.getElementById('sec-country-report-page');
+  if (studioWrap) studioWrap.classList.add('hidden');
+  if (skillsPage) skillsPage.classList.add('hidden');
+  if (countryPage) countryPage.classList.remove('hidden');
+
+  loadCountrySendReport();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function closeCountryReportToStudio() {
+  const studioWrap = document.getElementById('studio-workspace-sections');
+  const countryPage = document.getElementById('sec-country-report-page');
+  if (countryPage) countryPage.classList.add('hidden');
+  if (studioWrap) studioWrap.classList.remove('hidden');
+
+  document.querySelectorAll('.side-nav-btn').forEach(b => b.classList.remove('active'));
+  const outNav = document.getElementById('nav-outcome');
+  if (outNav) outNav.classList.add('active');
+}
+
+async function loadCountrySendReport() {
+  const wrap = document.getElementById('cr-table-wrap');
+  if (wrap) wrap.innerHTML = '<p class="empty-muted">Loading country-wise report...</p>';
+  try {
+    const res = await fetch('/api/country-send-report?region=ALL&date=ALL');
+    const data = await res.json();
+    if (data && data.ok) {
+      countryReportData = data;
+      const dateSel = document.getElementById('cr-date-filter');
+      if (dateSel && Array.isArray(data.availableDates)) {
+        const curVal = dateSel.value || 'ALL';
+        const opts = [
+          `<option value="ALL">All Dates</option>`,
+          `<option value="TODAY">Today (${escapeHtml(data.today)})</option>`,
+          ...data.availableDates.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`)
+        ];
+        dateSel.innerHTML = opts.join('');
+        dateSel.value = [...dateSel.options].some(o => o.value === curVal) ? curVal : 'ALL';
+      }
+      renderCountryReportCards();
+      renderCountryReportTable();
+    }
+  } catch (e) {
+    if (wrap) wrap.innerHTML = '<p class="empty-muted">Could not load country report.</p>';
+  }
+}
+
+function selectCountryReportRegion(reg) {
+  selectedCountryReportReg = reg || 'ALL';
+  renderCountryReportCards();
+  renderCountryReportTable();
+}
+
+function renderCountryReportCards() {
+  const cardsEl = document.getElementById('cr-summary-cards');
+  if (!cardsEl || !countryReportData) return;
+  const s = countryReportData.summary || {};
+  const cap = countryReportData.perRegionCap || 5;
+  const totalTodayAll = ['TN', 'DUBAI', 'AU', 'US'].reduce((acc, k) => acc + ((s[k] && s[k].todayTotal) || 0), 0);
+  const totalAll = ['TN', 'DUBAI', 'AU', 'US'].reduce((acc, k) => acc + ((s[k] && s[k].total) || 0), 0);
+
+  const items = [
+    { key: 'ALL', title: 'All 4 Countries', badge: 'ALL', today: totalTodayAll, autoToday: ['TN', 'DUBAI', 'AU', 'US'].reduce((a, k) => a + ((s[k] && s[k].todayAuto) || 0), 0), cap: cap * 4, total: totalAll },
+    { key: 'TN', title: 'Tamil Nadu (India)', badge: 'TN', today: s.TN?.todayTotal || 0, autoToday: s.TN?.todayAuto || 0, cap, total: s.TN?.total || 0 },
+    { key: 'DUBAI', title: 'Dubai (UAE)', badge: 'UAE', today: s.DUBAI?.todayTotal || 0, autoToday: s.DUBAI?.todayAuto || 0, cap, total: s.DUBAI?.total || 0 },
+    { key: 'AU', title: 'Australia', badge: 'AU', today: s.AU?.todayTotal || 0, autoToday: s.AU?.todayAuto || 0, cap, total: s.AU?.total || 0 },
+    { key: 'US', title: 'United States', badge: 'US', today: s.US?.todayTotal || 0, autoToday: s.US?.todayAuto || 0, cap, total: s.US?.total || 0 }
+  ];
+
+  cardsEl.innerHTML = items.map(it => {
+    const active = selectedCountryReportReg === it.key;
+    return `
+      <button type="button" onclick="selectCountryReportRegion('${it.key}')" style="text-align:left;padding:12px 14px;border-radius:12px;border:1.5px solid ${active ? 'var(--green)' : 'var(--line)'};background:${active ? 'var(--green-soft)' : 'var(--bg-soft)'};cursor:pointer;transition:all .15s;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
+          <span style="font-size:0.78rem;font-weight:800;color:var(--ink);display:inline-flex;align-items:center;gap:6px;"><span style="font-size:0.65rem;font-weight:900;padding:2px 6px;border-radius:5px;background:rgba(124,58,237,0.2);color:#c4b5fd;">${it.badge}</span> ${escapeHtml(it.title)}</span>
+          <span style="font-size:0.68rem;font-weight:800;padding:2px 7px;border-radius:999px;background:${active ? 'var(--green)' : 'rgba(100,116,139,0.16)'};color:${active ? '#fff' : 'var(--ink-sec)'};white-space:nowrap;">Auto: ${it.autoToday}/${it.cap}</span>
+        </div>
+        <div style="font-size:1.15rem;font-weight:800;color:var(--ink);">${it.today} Today <span style="font-size:0.75rem;font-weight:600;color:var(--ink-muted);">• ${it.total} Total</span></div>
+      </button>
+    `;
+  }).join('');
+}
+
+function renderCountryReportTable() {
+  const wrap = document.getElementById('cr-table-wrap');
+  if (!wrap || !countryReportData) return;
+  const dateVal = (document.getElementById('cr-date-filter')?.value || 'ALL').trim();
+  const todayStr = countryReportData.today;
+  const filtered = (countryReportData.rows || []).filter(r => {
+    if (selectedCountryReportReg !== 'ALL' && r.region !== selectedCountryReportReg) return false;
+    if (dateVal === 'TODAY' && r.sentDate !== todayStr) return false;
+    if (dateVal !== 'ALL' && dateVal !== 'TODAY' && r.sentDate !== dateVal) return false;
+    return true;
+  });
+
+  if (!filtered.length) {
+    wrap.innerHTML = `<div style="padding:24px;text-align:center;border:1px dashed var(--line);border-radius:10px;color:var(--ink-muted);font-size:0.84rem;">No websites emailed yet for ${escapeHtml(selectedCountryReportReg)} (${escapeHtml(dateVal)}).</div>`;
+    return;
+  }
+
+  wrap.innerHTML = `
+    <div style="overflow-x:auto;border:1px solid var(--line);border-radius:12px;">
+      <table style="width:100%;border-collapse:collapse;font-size:0.78rem;text-align:left;">
+        <thead>
+          <tr style="background:var(--bg-soft);border-bottom:1px solid var(--line);color:var(--ink-muted);font-size:0.7rem;text-transform:uppercase;">
+            <th style="padding:10px 12px;">Date / Time</th>
+            <th style="padding:10px 12px;">Country</th>
+            <th style="padding:10px 12px;">Business Name</th>
+            <th style="padding:10px 12px;">Recipient Email</th>
+            <th style="padding:10px 12px;">Developed Website Link</th>
+            <th style="padding:10px 12px;">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filtered.map(r => {
+            const stCol = r.emailStatus === 'replied' ? '#10b981' : (r.emailStatus === 'viewed' ? '#8b5cf6' : '#3b82f6');
+            return `
+              <tr style="border-bottom:1px solid var(--line);">
+                <td style="padding:10px 12px;white-space:nowrap;"><strong>${escapeHtml(r.sentDate)}</strong><div style="font-size:0.69rem;color:var(--ink-muted);">${escapeHtml(r.sentTime)} • ${escapeHtml(r.mode)}</div></td>
+                <td style="padding:10px 12px;font-weight:700;">${escapeHtml(r.region)}</td>
+                <td style="padding:10px 12px;"><strong>${escapeHtml(r.businessName)}</strong><div style="font-size:0.69rem;color:var(--ink-muted);">${r.hasWebsite ? 'Existing Website' : 'No Website'} • ${escapeHtml(r.city)}</div></td>
+                <td style="padding:10px 12px;">${escapeHtml(r.recipientEmail)}</td>
+                <td style="padding:10px 12px;max-width:260px;">
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <a href="${escapeHtml(r.liveUrl)}" target="_blank" rel="noopener" style="color:var(--green);font-weight:700;word-break:break-all;text-decoration:underline;">${escapeHtml(r.liveUrl)}</a>
+                    <button type="button" class="btn-ghost sm" style="padding:2px 6px;font-size:0.68rem;" onclick="copyTextHelper('${escapeHtml(r.liveUrl)}')">Copy</button>
+                  </div>
+                </td>
+                <td style="padding:10px 12px;white-space:nowrap;">
+                  <span style="padding:3px 8px;border-radius:999px;font-size:0.68rem;font-weight:800;color:#fff;background:${stCol};text-transform:uppercase;">${escapeHtml(r.emailStatus)}</span>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
 }
 
 function switchSkillsVaultTab(tab) {
@@ -753,7 +907,9 @@ function syncSkillStatusBanners() {
 function scrollToSection(sectionId, navId) {
   const studioWrap = document.getElementById('studio-workspace-sections');
   const skillsPage = document.getElementById('sec-skills-page');
+  const countryPage = document.getElementById('sec-country-report-page');
   if (skillsPage) skillsPage.classList.add('hidden');
+  if (countryPage) countryPage.classList.add('hidden');
   if (studioWrap) studioWrap.classList.remove('hidden');
 
   document.querySelectorAll('.side-nav-btn').forEach(b => b.classList.remove('active'));
@@ -829,7 +985,9 @@ function setDirectRegion(reg) {
 }
 
 let autoSessionBuiltCount = 0;
-const AUTO_DAILY_SAFE_CAP = 50;
+let autoRegionCursor = 0;
+const AUTO_REGIONS_ORDER = ['TN', 'DUBAI', 'AU', 'US'];
+const AUTO_DAILY_SAFE_CAP = 5;
 const autoSkippedIds = new Set();
 
 function isValidAutoOwnerEmail(em = '') {
@@ -888,17 +1046,30 @@ async function setWorkflowMode(mode) {
 async function runNextAutoBusiness() {
   if (workflowMode !== 'auto') return;
 
-  const serverAutoToday = (appState && appState.counts && Number(appState.counts.autoSentToday)) || 0;
-  const dailyCap = (appState && appState.counts && Number(appState.counts.autoDailyCap)) || AUTO_DAILY_SAFE_CAP;
+  const perRegionCap = (appState && appState.counts && Number(appState.counts.autoDailyCap)) || AUTO_DAILY_SAFE_CAP;
+  const byReg = (appState && appState.counts && appState.counts.autoByRegionToday) || { TN: 0, DUBAI: 0, AU: 0, US: 0 };
+  const remainingRegions = AUTO_REGIONS_ORDER.filter(r => (Number(byReg[r]) || 0) < perRegionCap);
 
-  if (serverAutoToday >= dailyCap || autoSessionBuiltCount >= dailyCap) {
+  if (remainingRegions.length === 0) {
     setWorkflowMode('human');
-    showToast(`✓ Daily Auto safe cap of ${dailyCap} unique websites & emails completed!`);
+    showToast(`✓ Completed ${perRegionCap} Auto websites & emails for ALL 4 countries (TN, Dubai, AU, US)!`);
     return;
   }
 
-  if (!appState || !appState.activeAnalyzedRegion || !(appState.leads && appState.leads.length)) {
-    await analyzeRegionRadar(selectedRadarRegion || 'TN');
+  let targetReg = null;
+  for (let i = 0; i < AUTO_REGIONS_ORDER.length; i++) {
+    const cand = AUTO_REGIONS_ORDER[(autoRegionCursor + i) % AUTO_REGIONS_ORDER.length];
+    if ((Number(byReg[cand]) || 0) < perRegionCap) {
+      targetReg = cand;
+      autoRegionCursor = (autoRegionCursor + i + 1) % AUTO_REGIONS_ORDER.length;
+      break;
+    }
+  }
+  if (!targetReg) targetReg = remainingRegions[0];
+
+  if (!appState || appState.activeAnalyzedRegion !== targetReg || !(appState.leads && appState.leads.length)) {
+    selectedRadarRegion = targetReg;
+    await analyzeRegionRadar(targetReg);
   }
 
   let nextLead = pickNextEligibleAutoLead((appState && appState.leads) || []);
@@ -913,7 +1084,7 @@ async function runNextAutoBusiness() {
       await fetch('/api/engine/discover-live', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ region: selectedRadarRegion || 'TN', query: '' })
+        body: JSON.stringify({ region: targetReg, query: '' })
       });
       await fetchState();
       nextLead = pickNextEligibleAutoLead((appState && appState.leads) || []);
@@ -923,8 +1094,14 @@ async function runNextAutoBusiness() {
   if (nextLead) {
     await auditBusinessStep(nextLead.id, true);
   } else {
-    setWorkflowMode('human');
-    showToast('✓ All available unique businesses in this filter have been built & emailed (0 repeats)!');
+    // Move to next remaining region instead of halting if one region exhausted current batch
+    const otherLeft = remainingRegions.filter(r => r !== targetReg);
+    if (otherLeft.length > 0) {
+      setTimeout(() => runNextAutoBusiness(), 900);
+    } else {
+      setWorkflowMode('human');
+      showToast('✓ All available unique businesses across TN, Dubai, AU, US have been built & emailed (0 repeats)!');
+    }
   }
 }
 
@@ -1549,10 +1726,14 @@ async function approveAndSendActiveEmail(explicitEmail = '', isAutoSend = false)
     const data = await res.json();
     if (data.dailyCapReached) {
       setWorkflowMode('human');
-      showToast(data.error || '✓ Daily Automation cap (50 emails/day) completed!');
+      showToast(data.error || '✓ Daily Automation cap completed across all countries!');
       return;
     }
-    if (data.skippedDuplicate || data.skippedNotApproved) {
+    if (data.regionCapReached) {
+      autoSkippedIds.add(lead.id);
+      showToast(data.error || 'Country quota done — rotating to next country...');
+      await fetchState();
+    } else if (data.skippedDuplicate || data.skippedNotApproved) {
       autoSkippedIds.add(lead.id);
       showToast(data.error || 'Skipped this business.');
     } else if (data.ok) {
@@ -3955,8 +4136,25 @@ async function openEngineSettingsModal() {
   const modal = document.getElementById('engine-settings-modal');
   if (modal) modal.classList.remove('hidden');
   const capSel = document.getElementById('cfg-auto-daily-cap');
-  if (capSel && appState && appState.counts && appState.counts.autoDailyCap) {
-    capSel.value = String(appState.counts.autoDailyCap);
+  const curCap = (appState && appState.counts && Number(appState.counts.autoDailyCap)) || 5;
+  if (capSel) {
+    if (![...capSel.options].some(o => Number(o.value) === curCap)) {
+      const opt = document.createElement('option');
+      opt.value = String(curCap);
+      opt.textContent = `${curCap} per Country / Day (${curCap * 4} Total across 4 Countries)`;
+      capSel.appendChild(opt);
+    }
+    capSel.value = String(curCap);
+  }
+  const quotaStrip = document.getElementById('cfg-country-quota-strip');
+  if (quotaStrip) {
+    const byReg = (appState && appState.counts && appState.counts.autoByRegionToday) || {};
+    quotaStrip.innerHTML = [
+      ['TN', 'Tamil Nadu'],
+      ['DUBAI', 'Dubai'],
+      ['AU', 'Australia'],
+      ['US', 'USA']
+    ].map(([k, lbl]) => `<span style="font-size:0.72rem;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--bg-soft);border:1px solid var(--line);color:var(--ink-sec);">${lbl}: <strong style="color:var(--green);">${Number(byReg[k] || 0)}/${curCap}</strong></span>`).join('');
   }
   try {
     const res = await fetch('/api/engine/status');
