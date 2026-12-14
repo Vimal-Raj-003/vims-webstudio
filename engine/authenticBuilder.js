@@ -801,7 +801,7 @@ function isUsableShowcasePhoto(ph) {
   const u = String(ph?.url || '').toLowerCase();
   const a = String(ph?.alt || '').toLowerCase();
   if (!u) return false;
-  if (/(logo|favicon|icon|sprite|whatsapp|facebook|instagram|twitter|youtube|linkedin|btn|button|arrow|loader|spinner|spacer|pixel|badge|nabh|iso[-_ ]?\d*|certif|accredit|award|emblem|stamp|seal|ribbon|partner|sponsor|client[-_]?logo|footer[-_]?logo|trusted[-_]?by|visa|mastercard|upi|razorpay|qrcode|footer|1x1|avatar)/i.test(u + ' ' + a)) {
+  if (/(\.svg(\?|$)|svg\+xml|logo|favicon|icon|sprite|whatsapp|facebook|instagram|twitter|youtube|linkedin|btn|button|arrow|loader|spinner|spacer|pixel|badge|nabh|iso[-_ ]?\d*|certif|accredit|award|emblem|stamp|seal|ribbon|partner|sponsor|client[-_]?logo|footer[-_]?logo|trusted[-_]?by|visa|mastercard|upi|razorpay|qrcode|footer|1x1|avatar|cartoon|clipart|illustration|vector|mascot|doodle|3d[-_]?render)/i.test(u + ' ' + a)) {
     return false;
   }
   return true;

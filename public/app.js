@@ -3101,16 +3101,23 @@ function renderLibrary() {
   }
 
   const active = getActiveLead();
-  listEl.innerHTML = developed.map(l => `
+  listEl.innerHTML = developed.map(l => {
+    const sr = l.seniorAgentReview || null;
+    const isGreenSignal = !sr || (Boolean(sr.approvedBySeniorAgent) && Number(sr.qualityScore) >= 100);
+    const sigBadge = isGreenSignal
+      ? '<span style="color:#10b981;font-weight:800;">● Green Signal 100%</span>'
+      : `<span style="color:#ef4444;font-weight:800;">● Held ${sr ? sr.qualityScore : 0}%</span>`;
+    return `
     <button type="button" class="lib-item ${active && active.id === l.id ? 'active' : ''}" onclick="selectFromLibrary('${l.id}')">
       <div class="lib-item-sub">/hosted/${escapeHtml(l.shortSubdomain || l.slug)}</div>
       <div class="lib-item-title">${escapeHtml(l.businessName)}</div>
       <div class="lib-item-meta">
-        <span>${l.approvedOk ? '✓ Emailed' : '● Ready'}</span>
+        <span>${l.approvedOk ? '✓ Emailed' : sigBadge}</span>
         <span>${escapeHtml(l.regionLabel)}</span>
       </div>
     </button>
-  `).join('');
+  `;
+  }).join('');
 }
 
 let activeOutcomeFilter = 'all'; // 'all' | 'sent' | 'viewed' | 'not_viewed'
@@ -3795,8 +3802,8 @@ function renderInspectorContent() {
       <div class="preview-topbar">
         <span id="preview-step-status-label" class="mini-label" style="color:${(sr && !sr.approvedBySeniorAgent) ? '#f59e0b' : 'var(--green)'};">${escapeHtml(activeStepTitle)}</span>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-          <button type="button" class="btn-ghost sm" style="padding:5px 10px;font-size:0.72rem;border-color:rgba(16,185,129,0.45);color:#10b981;font-weight:700;" onclick="openSeniorAgentAuditModal()">
-            👨‍💻 Senior Audit (${sr ? sr.qualityScore : 100}/100${(sr && sr.issuesFoundCount > 0) ? ` · ${sr.issuesFoundCount} Fixed` : ''})
+          <button type="button" class="btn-ghost sm" style="padding:5px 10px;font-size:0.72rem;border-color:${(sr && (!sr.approvedBySeniorAgent || sr.qualityScore < 100)) ? 'rgba(239,68,68,0.5)' : 'rgba(16,185,129,0.5)'};color:${(sr && (!sr.approvedBySeniorAgent || sr.qualityScore < 100)) ? '#ef4444' : '#10b981'};font-weight:800;" onclick="openSeniorAgentAuditModal()">
+            ${(sr && (!sr.approvedBySeniorAgent || sr.qualityScore < 100)) ? '● Held Back' : '● Green Signal'} (${sr ? sr.qualityScore : 100}/100${(sr && sr.issuesFoundCount > 0) ? ` · ${sr.issuesFoundCount} Fixed` : ''})
           </button>
           <button type="button" class="btn-ghost sm" style="padding:5px 10px;font-size:0.72rem;border-color:rgba(56,189,248,0.55);font-weight:700;" onclick="editAndRedesignActiveWebsite()" title="Switch to a different design pattern">
             🔄 Switch Pattern

@@ -123,6 +123,11 @@ async function inspectRenderedPageWithChrome(targetUrl, { screenshotPath } = {})
         const blurryDetails = [];
         for (const im of visibleImgs) {
           const isLogo = /logo/i.test(im.getAttribute('src') || '') || Boolean(im.closest('header'));
+          const imgSrcLow = String(im.getAttribute('src') || '').toLowerCase();
+          if (!isLogo && /\.svg(\?|$)/i.test(imgSrcLow)) {
+            brokenImages++;
+            continue;
+          }
           if (!im.complete || (isLogo ? (im.naturalWidth < 16 || im.naturalHeight < 16) : (im.naturalWidth < 180 || im.naturalHeight < 140))) {
             brokenImages++;
             continue;

@@ -1866,7 +1866,8 @@ function extFromMime(contentType = '', rawUrl = '') {
 async function searchCleanItemImageUrls(query = '', vertical = '') {
   const qClean = String(query || '').trim();
   if (!qClean) return [];
-  const searchUrl = `https://www.bing.com/images/search?q=${encodeURIComponent(qClean)}&qft=+filterui:photo-photo+filterui:imagesize-large+filterui:aspect-wide&form=IRFLTR`;
+  const filteredQuery = vertical === 'handicrafts_gifts' ? qClean : `${qClean} photography -cartoon -illustration -vector -clipart`;
+  const searchUrl = `https://www.bing.com/images/search?q=${encodeURIComponent(filteredQuery)}&qft=+filterui:photo-photo+filterui:imagesize-large+filterui:aspect-wide&form=IRFLTR`;
   return new Promise((resolve) => {
     const req = https.get(searchUrl, {
       headers: {
@@ -1883,7 +1884,7 @@ async function searchCleanItemImageUrls(query = '', vertical = '') {
         let m;
         while ((m = re.exec(body)) !== null) {
           const u = m[1].replace(/\\u002f/g, '/');
-          if (/shutterstock|istock|getty|alamy|depositphotos|123rf|dreamstime|vecteezy|canva|pinterest|wikimedia|wikipedia|fbcdn|instagram|nabh|iso[-_ ]?\d*|certif|accredit|badge|seal|award|emblem|stamp|ribbon|partner|client[-_]?logo|footer[-_]?logo|sponsor/i.test(u)) continue;
+          if (/\.svg(\?|$)|shutterstock|istock|getty|alamy|depositphotos|123rf|dreamstime|vecteezy|canva|pinterest|wikimedia|wikipedia|fbcdn|instagram|nabh|iso[-_ ]?\d*|certif|accredit|badge|seal|award|emblem|stamp|ribbon|partner|client[-_]?logo|footer[-_]?logo|sponsor|cartoon|illustration|clipart|vector|mascot|doodle|sketch|3d[-_]?render/i.test(u)) continue;
           if (vertical === 'indian_sweets_mithai' && /cheesecake|strawberry|cupcake|donut|croissant|muffin|brownie|pastry/i.test(u)) continue;
           if (!out.includes(u)) out.push(u);
           if (out.length >= 4) break;
@@ -1919,16 +1920,25 @@ async function persistLocalSiteAssets(lead, repoDir) {
 
   const localPhotos = [];
   const rawRealPhotos = Array.isArray(audit.realPhotos) ? audit.realPhotos : [];
+  const isGiftToys = recipe.vertical === 'handicrafts_gifts';
   const realPhotos = rawRealPhotos.filter((ph) => {
     const u = String(ph?.rawUrl || '');
     const alt = String(ph?.alt || '');
-    return u && !/wikimedia|wikipedia|nasa\.gov|hubble|galaxy|nebula|anniversary|favicon|sprite|badge|nabh|iso[-_ ]?\d*|certif|accredit|award|emblem|stamp|seal|ribbon|partner|client[-_]?logo|footer[-_]?logo|trusted[-_]?by|sponsor|sedoparking|hugedomains|godaddy|qrcode|qr-code|barcode|captcha/i.test(u + ' ' + alt);
+    const combined = `${u} ${alt}`;
+    if (!u) return false;
+    if (/\.svg(\?|$)|svg\+xml|wikimedia|wikipedia|nasa\.gov|hubble|galaxy|nebula|anniversary|favicon|sprite|badge|nabh|iso[-_ ]?\d*|certif|accredit|award|emblem|stamp|seal|ribbon|partner|client[-_]?logo|footer[-_]?logo|trusted[-_]?by|sponsor|sedoparking|hugedomains|godaddy|qrcode|qr-code|barcode|captcha|cartoon|clipart|illustration|vector|mascot|doodle|3d[-_]?render/i.test(combined)) {
+      return false;
+    }
+    if (!isGiftToys && /\b(toy|toys|doll|dolls|teddy|plushie|action\s*figure)\b/i.test(combined)) {
+      return false;
+    }
+    return true;
   });
-  // Clean stale /assets/photo-* and /assets/item-* / hero-* when vertical or asset version changes so polluted Wikimedia/Hubble or portrait images NEVER survive on disk!
+  // Clean stale /assets/photo-* and /assets/item-* / hero-* when vertical or asset version changes so polluted Wikimedia/Hubble or SVG/cartoon images NEVER survive on disk!
   const markerFile = path.join(assetsDir, '.vertical_lock');
   const manifestFile = path.join(assetsDir, '.asset_manifest.json');
   const prevVertical = fs.existsSync(markerFile) ? fs.readFileSync(markerFile, 'utf8').trim() : '';
-  const verticalOrVersionChanged = prevVertical !== `${recipe.vertical}:v9_clean_showcase`;
+  const verticalOrVersionChanged = prevVertical !== `${recipe.vertical}:v10_photo_only`;
   let prevManifest = {};
   try {
     if (!verticalOrVersionChanged && fs.existsSync(manifestFile)) {
@@ -1945,7 +1955,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
     if (verticalOrVersionChanged && fs.existsSync(manifestFile)) {
       fs.unlinkSync(manifestFile);
     }
-    fs.writeFileSync(markerFile, `${recipe.vertical}:v9_clean_showcase`, 'utf8');
+    fs.writeFileSync(markerFile, `${recipe.vertical}:v10_photo_only`, 'utf8');
   } catch (e) {}
 
   for (let i = 0; i < realPhotos.length; i++) {
@@ -1954,6 +1964,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
     const asset = await proxyBusinessAsset(ph.rawUrl, audit.finalUrl || lead.oldWebsiteUrl || '');
     if (asset && asset.buffer && isQualityProductOrShowcaseBuffer(asset.buffer)) {
       const ext = extFromMime(asset.contentType, ph.rawUrl);
+      if (ext === '.svg' || /^\s*<svg/i.test(asset.buffer.slice(0, 120).toString('utf8'))) continue;
       const fileName = `photo-${localPhotos.length + 1}${ext}`;
       fs.writeFileSync(path.join(assetsDir, fileName), asset.buffer);
       localPhotos.push({

@@ -3913,7 +3913,10 @@ const server = http.createServer(async (req, res) => {
 
     const defaultCityMap = { TN: 'Chennai, Tamil Nadu', US: 'Austin, TX', DUBAI: 'Dubai, UAE', AU: 'Sydney, NSW' };
     const defaultPhoneMap = { TN: '+91 44 4852 7900', US: '+1 (512) 480-2400', DUBAI: '+971 4 342 8900', AU: '+61 2 8310 4200' };
-    const activeSkillProf = (body.skillOverrides && body.skillOverrides.mode === 'custom') ? body.skillOverrides : { mode: 'default' };
+    const loadedGlobalSkillProf = loadActiveSkillProfile();
+    const activeSkillProf = (body.skillOverrides && body.skillOverrides.mode === 'custom')
+      ? body.skillOverrides
+      : (loadedGlobalSkillProf && loadedGlobalSkillProf.mode === 'custom' ? loadedGlobalSkillProf : { mode: 'default' });
 
     const customClientEmail = typeof body.clientEmail === 'string' ? body.clientEmail.trim() : '';
     const fallbackOwnerEmail = isUrl ? `info@${cleanedHost}` : `concierge@${slug}.in`;
@@ -4005,8 +4008,10 @@ const server = http.createServer(async (req, res) => {
       lead.frontendRecipe = null;
     }
     // Clear any old stuck 'universal_custom' global lock unless user explicitly sent per-lead custom skillOverrides!
-    const activeSkillProf = body.skillOverrides || loadActiveSkillProfile();
-    lead.skillOverrides = (activeSkillProf && activeSkillProf.mode === 'custom' && body.skillOverrides) ? activeSkillProf : { mode: 'default' };
+    const activeSkillProf = (body.skillOverrides && body.skillOverrides.mode === 'custom')
+      ? body.skillOverrides
+      : loadActiveSkillProfile();
+    lead.skillOverrides = (activeSkillProf && activeSkillProf.mode === 'custom') ? activeSkillProf : { mode: 'default' };
     lead.frontendRecipe = null;
     lead.backendRecipe = null;
     if (typeof body.customInstruction === 'string' && body.customInstruction.trim()) {
