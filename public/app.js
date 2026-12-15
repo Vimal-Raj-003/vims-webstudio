@@ -415,27 +415,23 @@ function renderCountryReportCards() {
   const cardsEl = document.getElementById('cr-summary-cards');
   if (!cardsEl || !countryReportData) return;
   const s = countryReportData.summary || {};
-  const cap = countryReportData.perRegionCap || 5;
   const totalTodayAll = ['TN', 'DUBAI', 'AU', 'US'].reduce((acc, k) => acc + ((s[k] && s[k].todayTotal) || 0), 0);
   const totalAll = ['TN', 'DUBAI', 'AU', 'US'].reduce((acc, k) => acc + ((s[k] && s[k].total) || 0), 0);
 
   const items = [
-    { key: 'ALL', title: 'All 4 Countries', badge: 'ALL', today: totalTodayAll, autoToday: ['TN', 'DUBAI', 'AU', 'US'].reduce((a, k) => a + ((s[k] && s[k].todayAuto) || 0), 0), cap: cap * 4, total: totalAll },
-    { key: 'TN', title: 'Tamil Nadu (India)', badge: 'TN', today: s.TN?.todayTotal || 0, autoToday: s.TN?.todayAuto || 0, cap, total: s.TN?.total || 0 },
-    { key: 'DUBAI', title: 'Dubai (UAE)', badge: 'UAE', today: s.DUBAI?.todayTotal || 0, autoToday: s.DUBAI?.todayAuto || 0, cap, total: s.DUBAI?.total || 0 },
-    { key: 'AU', title: 'Australia', badge: 'AU', today: s.AU?.todayTotal || 0, autoToday: s.AU?.todayAuto || 0, cap, total: s.AU?.total || 0 },
-    { key: 'US', title: 'United States', badge: 'US', today: s.US?.todayTotal || 0, autoToday: s.US?.todayAuto || 0, cap, total: s.US?.total || 0 }
+    { key: 'ALL', title: 'All', today: totalTodayAll, total: totalAll },
+    { key: 'TN', title: 'TN', today: s.TN?.todayTotal || 0, total: s.TN?.total || 0 },
+    { key: 'DUBAI', title: 'Dubai', today: s.DUBAI?.todayTotal || 0, total: s.DUBAI?.total || 0 },
+    { key: 'AU', title: 'AU', today: s.AU?.todayTotal || 0, total: s.AU?.total || 0 },
+    { key: 'US', title: 'US', today: s.US?.todayTotal || 0, total: s.US?.total || 0 }
   ];
 
   cardsEl.innerHTML = items.map(it => {
     const active = selectedCountryReportReg === it.key;
     return `
       <button type="button" onclick="selectCountryReportRegion('${it.key}')" style="text-align:left;padding:12px 14px;border-radius:12px;border:1.5px solid ${active ? 'var(--green)' : 'var(--line)'};background:${active ? 'var(--green-soft)' : 'var(--bg-soft)'};cursor:pointer;transition:all .15s;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
-          <span style="font-size:0.78rem;font-weight:800;color:var(--ink);display:inline-flex;align-items:center;gap:6px;"><span style="font-size:0.65rem;font-weight:900;padding:2px 6px;border-radius:5px;background:rgba(124,58,237,0.2);color:#c4b5fd;">${it.badge}</span> ${escapeHtml(it.title)}</span>
-          <span style="font-size:0.68rem;font-weight:800;padding:2px 7px;border-radius:999px;background:${active ? 'var(--green)' : 'rgba(100,116,139,0.16)'};color:${active ? '#fff' : 'var(--ink-sec)'};white-space:nowrap;">Auto: ${it.autoToday}/${it.cap}</span>
-        </div>
-        <div style="font-size:1.15rem;font-weight:800;color:var(--ink);">${it.today} Today <span style="font-size:0.75rem;font-weight:600;color:var(--ink-muted);">• ${it.total} Total</span></div>
+        <div style="font-size:0.86rem;font-weight:800;color:var(--ink);margin-bottom:4px;white-space:nowrap;">${escapeHtml(it.title)}</div>
+        <div style="font-size:1.1rem;font-weight:800;color:var(--ink);white-space:nowrap;">${it.today} Today <span style="font-size:0.75rem;font-weight:600;color:var(--ink-muted);">• ${it.total} Total</span></div>
       </button>
     `;
   }).join('');
