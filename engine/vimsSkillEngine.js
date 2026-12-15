@@ -139,11 +139,11 @@ const VERTICAL_FRONTEND_RECIPES = {
     marqueeItems: ['Fresh Cut Roses Daily', 'Custom Hand-Tied Bouquets', 'Traditional Wedding Garlands', 'Same-Day Express Delivery', 'Event & Stage Floral Styling'],
     selectedSkills: ['Tailwind CSS (v3/v4)', 'Soft UI Botanical Petal Surfaces', 'Cormorant Garamond + DM Sans', 'ui-ux-pro-max Rose & Sage Palette', 'Hover.dev Tactile Floral Cards', 'Magic UI Fresh-Bloom Marquee', 'Lenis Smooth Scroll', 'Swiper.js + GLightbox Zoom'],
     itemSpecs: [
-      { title: 'Fresh Red & Pastel Rose Bouquets', tag: 'Signature', query: 'fresh rose flower bouquet florist', fallbackUrl: 'https://images.unsplash.com/photo-1561181286-d3fee7d55364?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Fresh Red & Pastel Rose Bouquets', tag: 'Signature', query: 'fresh rose flower bouquet florist', fallbackUrl: 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=960&q=80' },
       { title: 'Wedding & Ceremonial Flower Garlands', tag: 'Signature', query: 'wedding flower garland jasmine rose', fallbackUrl: 'https://images.unsplash.com/photo-1526047932273-341f2a7631f9?auto=format&fit=crop&w=960&q=80' },
       { title: 'Exotic Orchid & Lily Gift Boxes', tag: 'Popular', query: 'orchid lily luxury flower arrangement', fallbackUrl: 'https://images.unsplash.com/photo-1487530811176-3780de880c2d?auto=format&fit=crop&w=960&q=80' },
       { title: 'Stage, Reception & Car Floral Decor', tag: 'Custom', query: 'wedding stage floral decoration', fallbackUrl: 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Birthday & Anniversary Hampers', tag: 'Popular', query: 'pastel bouquet flowers gift basket', fallbackUrl: 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Birthday & Anniversary Hampers', tag: 'Popular', query: 'pastel bouquet flowers gift basket', fallbackUrl: 'https://images.unsplash.com/photo-1455659817273-f96807779a8a?auto=format&fit=crop&w=960&q=80' },
       { title: 'Daily Fresh Loose Blooms & Floral Baskets', tag: 'Custom', query: 'fresh flowers basket florist market', fallbackUrl: 'https://images.unsplash.com/photo-1468327768560-75b778cbb551?auto=format&fit=crop&w=960&q=80' }
     ]
   },
@@ -218,7 +218,7 @@ const VERTICAL_FRONTEND_RECIPES = {
       { title: 'Aged Premium Rice & Whole Grains', tag: 'Signature', packSizes: ['1kg', '5kg', '25kg'], query: 'raw basmati rice grains sack', fallbackUrl: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=960&q=80' },
       { title: 'Whole Spices, Herbs & Fresh Masalas', tag: 'Popular', packSizes: ['100g', '250g', '500g'], query: 'whole spices turmeric chilli bowls', fallbackUrl: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=960&q=80' },
       { title: 'Cold-Pressed Cooking Oils & Pure Ghee', tag: 'Popular', packSizes: ['500ml', '1L', '5L'], query: 'cooking oil glass bottle', fallbackUrl: 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Cashews, Almonds, Dates & Dry Fruits', tag: 'Custom', packSizes: ['250g', '500g', '1kg'], query: 'almonds cashews dry fruits nuts', fallbackUrl: 'https://images.unsplash.com/photo-1599599810769-bcde5a160d32?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Cashews, Almonds, Dates & Dry Fruits', tag: 'Custom', packSizes: ['250g', '500g', '1kg'], query: 'almonds cashews dry fruits nuts', fallbackUrl: 'https://images.unsplash.com/photo-1508061253366-f7da158b6d46?auto=format&fit=crop&w=960&q=80' },
       { title: 'Fresh Produce, Organic Pantry & Essentials', tag: 'Custom', packSizes: ['500g', '1kg', 'Family Box'], query: 'fresh grocery supermarket basket', fallbackUrl: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=960&q=80' }
     ]
   },
@@ -577,7 +577,7 @@ const VERTICAL_FRONTEND_RECIPES = {
       { title: 'Functional HIIT, CrossFit & Athletic Turf', tag: 'Popular', packSizes: ['Morning Batch', 'Evening Batch'], query: 'crossfit functional training ropes gym', fallbackUrl: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=960&q=80' },
       { title: 'Yoga, Mobility, Pilates & Core Studio', tag: 'Popular', packSizes: ['Weekday', 'Weekend'], query: 'yoga studio mats sunlight wellness', fallbackUrl: 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=960&q=80' },
       { title: 'Body Composition & Nutrition Coaching', tag: 'Custom', packSizes: ['Custom Diet + Workout'], query: 'healthy protein nutrition fitness meal', fallbackUrl: 'https://images.unsplash.com/photo-1490645935967-10de6ba17061?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Sports Conditioning & Youth Athletics', tag: 'Custom', packSizes: ['Academy Batch'], query: 'indoor sports court training', fallbackUrl: 'https://images.unsplash.com/photo-1526676037777-05a232554f77?auto=format&fit=crop&w=960&q=80' }
+      { title: 'Sports Conditioning & Youth Athletics', tag: 'Custom', packSizes: ['Academy Batch'], query: 'indoor sports court training', fallbackUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=960&q=80' }
     ]
   },
 
@@ -619,7 +619,7 @@ const VERTICAL_FRONTEND_RECIPES = {
     selectedSkills: ['Tailwind CSS (v3/v4)', 'Shadcn UI Fresh Supply Cards', 'DaisyUI Retail/Wholesale Pack Pills', 'Mantine Product Search', 'baseline-ui Fast B2B/Retail UX'],
     itemSpecs: [
       { title: 'Daily Fresh Catch, Fillets & Export Seafood', tag: 'Signature', packSizes: ['500g', '1kg', 'Wholesale Box'], query: 'fresh fish seafood market ice display', fallbackUrl: 'https://images.unsplash.com/photo-1615141982883-c7ad0e69fd62?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Graded Cashews, Nuts & Dry Commodities', tag: 'Signature', packSizes: ['500g', '1kg', '10kg Tin'], query: 'roasted cashew nuts almonds export', fallbackUrl: 'https://images.unsplash.com/photo-1599599810769-bcde5a160d32?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Graded Cashews, Nuts & Dry Commodities', tag: 'Signature', packSizes: ['500g', '1kg', '10kg Tin'], query: 'roasted cashew nuts almonds export', fallbackUrl: 'https://images.unsplash.com/photo-1508061253366-f7da158b6d46?auto=format&fit=crop&w=960&q=80' },
       { title: 'Export-Grade Whole Spices & Flours', tag: 'Popular', packSizes: ['1kg', '5kg', 'Bulk Bag'], query: 'spices grains flour mill sacks', fallbackUrl: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=960&q=80' },
       { title: 'Cold-Chain Hygienic Processing & Packing', tag: 'Popular', packSizes: ['Vacuum Pack', 'horeca Supply'], query: 'clean food packaging warehouse quality', fallbackUrl: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=960&q=80' },
       { title: 'Hotel, Restaurant & Catering Bulk Supply', tag: 'Custom', packSizes: ['Daily Contract', 'Weekly'], query: 'fresh culinary ingredients chef kitchen', fallbackUrl: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=960&q=80' },
@@ -689,7 +689,7 @@ const VERTICAL_FRONTEND_RECIPES = {
     navServiceWord: 'Programs', schemaType: 'EducationalOrganization',
     selectedSkills: ['Tailwind CSS (v3/v4)', 'DaisyUI / Preline Campus Blocks', 'Radix UI Program Accordions', 'Mantine Course Search & Admission Form', 'Merriweather + Plus Jakarta Fonts', 'AOS Gentle Fade'],
     itemSpecs: [
-      { title: 'Core Academic Curriculum & Smart Classrooms', tag: 'Signature', query: 'modern classroom lecture hall', fallbackUrl: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=960&q=80' },
+      { title: 'Core Academic Curriculum & Smart Classrooms', tag: 'Signature', query: 'modern classroom lecture hall', fallbackUrl: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=960&q=80' },
       { title: 'Science, Computer & Innovation Laboratories', tag: 'Signature', query: 'science computer laboratory university', fallbackUrl: 'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=960&q=80' },
       { title: 'Central Library & Competitive Exam Mentoring', tag: 'Popular', query: 'university library study hall books', fallbackUrl: 'https://images.unsplash.com/photo-1521587760476-6c12a4b040da?auto=format&fit=crop&w=960&q=80' },
       { title: 'Sports Complex, Arts & Student Clubs', tag: 'Popular', query: 'campus architecture green lawn', fallbackUrl: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=960&q=80' },

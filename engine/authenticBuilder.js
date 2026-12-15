@@ -871,7 +871,11 @@ function trimCrispCopy(txt, maxLen = 195) {
   const dotIdx = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf(' — '));
   if (dotIdx >= 85) return cut.slice(0, dotIdx + 1).trim();
   const spIdx = cut.lastIndexOf(' ');
-  return (spIdx > 80 ? cut.slice(0, spIdx) : cut).replace(/[,;:\-–]+$/, '').trim() + '.';
+  let trimmed = (spIdx > 80 ? cut.slice(0, spIdx) : cut).replace(/[,;:\-–]+$/, '').trim();
+  for (let k = 0; k < 2; k++) {
+    trimmed = trimmed.replace(/\s+(?:in|of|at|for|to|by|on|with|from|into|well-appointed|and|or|&|the|a|an|that|which|showcasing|featuring|including|offering|delivering|deliver|serving|hallmarked)$/i, '').replace(/[,;:\-–]+$/, '').trim();
+  }
+  return trimmed + '.';
 }
 
 function deduplicateParagraphs(list = [], maxCount = 2) {
@@ -1007,6 +1011,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       ? authenticSiteOnlyPhotos.slice(0, Math.min(4, authenticSiteOnlyPhotos.length))
       : (cleanScrapedPhotos.length >= 2 ? cleanScrapedPhotos : (itemSlotPhotos.length >= 4 ? [itemSlotPhotos[4] || itemSlotPhotos[0], itemSlotPhotos[5] || itemSlotPhotos[1]].filter(Boolean) : specFallbackPhotos.slice(0, 2))));
 
+  const usesHeadSafeFraming = ['healthcare', 'dental_optical', 'hotel', 'education', 'salon', 'fitness_sports', 'silk_sarees_handloom', 'boutique'].includes(recipe.vertical);
+  const imgObjCls = usesHeadSafeFraming ? 'object-[50%_15%]' : 'object-center';
   const cardPhotoOffset = cleanScrapedPhotos.length >= 8 ? 2 : (cleanScrapedPhotos.length >= 6 ? 1 : 0);
   const galleryRawList = hasAuthenticClientPhotoSet
     ? (cleanScrapedPhotos.length >= 7
@@ -1024,7 +1030,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const cleanMetaDesc = (audit.metaDescription && audit.metaDescription.length >= 45 && audit.metaDescription.length <= 320 && !/wordpress|just another|lorem ipsum/i.test(audit.metaDescription) && !junkCopyRe.test(audit.metaDescription))
     ? String(audit.metaDescription).trim()
     : '';
-  const heroLeadRaw = customEdits.intro || trimCrispCopy(cleanMetaDesc || content.intro, customEdits.compactCopy ? 90 : 112);
+  const heroLeadRaw = customEdits.intro || trimCrispCopy(cleanMetaDesc || content.intro, customEdits.compactCopy ? 140 : 240);
   const heroLeadCopy = applyWordSwaps(heroLeadRaw);
   const rawAboutCandidates = customEdits.aboutText
     ? [customEdits.aboutText]
@@ -1203,7 +1209,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
                 ${heroPhotos.map((ph) => `
                   <div class="swiper-slide relative">
                     <a href="${esc(ph.url)}" class="glightbox block w-full h-full" data-gallery="brand-gallery" data-description="${esc(ph.alt || lead.businessName)}">
-                      <img src="${esc(ph.url)}" alt="${esc(ph.alt || lead.businessName)}" class="w-full h-full object-cover object-[50%_8%] transition duration-700 group-hover:scale-[1.04]" onerror="this.closest('.swiper-slide').style.display='none'" />
+                      <img src="${esc(ph.url)}" alt="${esc(ph.alt || lead.businessName)}" class="w-full h-full object-cover ${imgObjCls} transition duration-700 group-hover:scale-[1.04]" onerror="this.closest('.swiper-slide').style.display='none'" />
                       <div class="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/10 to-transparent pointer-events-none"></div>
                     </a>
                   </div>
@@ -1324,7 +1330,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         </div>
       </div>
       <div class="no-print max-w-6xl mx-auto px-4 sm:px-8 -mt-12 relative z-20 mb-4">
-        <div class="vims-glass-panel rounded-2xl p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+        <div class="vims-glass-panel rounded-2xl p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.45fr_0.95fr_auto] gap-3 items-end">
           <div>
             <label class="block text-[10.5px] font-extrabold uppercase tracking-wider text-slate-600 mb-1">Guest Name *</label>
             <input type="text" id="hw-name" placeholder="Full Name" class="w-full h-[42px] px-3 rounded-xl border border-slate-300/70 text-sm" />
@@ -1335,7 +1341,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           </div>
           <div>
             <label class="block text-[10.5px] font-extrabold uppercase tracking-wider text-slate-600 mb-1">Suite / Hall</label>
-            <select id="hw-item" class="w-full h-[42px] px-3 rounded-xl border border-slate-300/70 text-sm">
+            <select id="hw-item" class="w-full h-[42px] px-3 rounded-xl border border-slate-300/70 text-xs font-semibold truncate">
               ${offerings.map((o) => `<option value="${esc(o.title)}">${esc(o.title)}</option>`).join('')}
             </select>
           </div>
@@ -1381,15 +1387,15 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         </div>
         <div class="lg:col-span-7 grid grid-cols-12 gap-4">
           <a href="${esc(sp1)}" class="glightbox col-span-12 sm:col-span-7 ${isFloristMode || isSalonMode ? 'rounded-[28px]' : 'rounded-2xl'} overflow-hidden aspect-[4/3] sm:aspect-auto sm:h-[360px] shadow-xl bg-slate-100 block relative group" data-gallery="brand-gallery">
-            ${sp1 ? `<img src="${esc(sp1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover object-[50%_10%] group-hover:scale-105 transition duration-700" />` : ''}
+            ${sp1 ? `<img src="${esc(sp1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" />` : ''}
             <span class="no-print absolute bottom-3 left-3 px-3 py-1 rounded-full bg-slate-950/75 text-white text-[11px] font-bold backdrop-blur-xs">${esc(offerings[0]?.tag || 'Signature')}</span>
           </a>
           <div class="col-span-12 sm:col-span-5 grid grid-cols-2 sm:grid-cols-1 gap-4">
             <a href="${esc(sp2)}" class="glightbox ${isFloristMode || isSalonMode ? 'rounded-[24px]' : 'rounded-2xl'} overflow-hidden h-[170px] shadow-lg bg-slate-100 block group" data-gallery="brand-gallery">
-              ${sp2 ? `<img src="${esc(sp2)}" alt="${esc(offerings[1]?.title || lead.businessName)}" class="w-full h-full object-cover object-[50%_10%] group-hover:scale-105 transition duration-700" />` : ''}
+              ${sp2 ? `<img src="${esc(sp2)}" alt="${esc(offerings[1]?.title || lead.businessName)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" />` : ''}
             </a>
             <a href="${esc(sp3)}" class="glightbox ${isFloristMode || isSalonMode ? 'rounded-[24px]' : 'rounded-2xl'} overflow-hidden h-[170px] shadow-lg bg-slate-100 block group" data-gallery="brand-gallery">
-              ${sp3 ? `<img src="${esc(sp3)}" alt="${esc(offerings[2]?.title || lead.businessName)}" class="w-full h-full object-cover object-[50%_10%] group-hover:scale-105 transition duration-700" />` : ''}
+              ${sp3 ? `<img src="${esc(sp3)}" alt="${esc(offerings[2]?.title || lead.businessName)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" />` : ''}
             </a>
           </div>
         </div>
@@ -1421,7 +1427,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         </div>
         <div class="lg:col-span-5">
           <div class="rounded-3xl overflow-hidden border border-emerald-200/70 shadow-lg bg-white aspect-[4/3]">
-            ${sp1 ? `<img src="${esc(sp1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover object-[50%_15%]" />` : ''}
+            ${sp1 ? `<img src="${esc(sp1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" />` : ''}
           </div>
         </div>
       </div>
@@ -1475,7 +1481,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         <div class="lg:col-span-6">
           <div class="p-2 rounded-[30px] border border-amber-400/40 bg-white/[0.03] shadow-[0_30px_70px_rgba(0,0,0,0.65)]">
             <a href="${esc(sp1)}" class="glightbox block rounded-[22px] overflow-hidden aspect-[4/3] relative group" data-gallery="brand-gallery">
-              ${sp1 ? `<img src="${esc(sp1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover object-[50%_10%] group-hover:scale-105 transition duration-700" />` : ''}
+              ${sp1 ? `<img src="${esc(sp1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" />` : ''}
               <span class="no-print absolute bottom-3.5 right-3.5 px-3 py-1.5 rounded-full bg-black/80 border border-amber-400/45 text-amber-200 text-xs font-bold inline-flex items-center gap-1.5">${SVG.zoom} <span>Macro HD Zoom</span></span>
             </a>
           </div>
@@ -1736,7 +1742,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         </div>
         <div class="lg:col-span-6">
           <div class="rounded-[28px] overflow-hidden shadow-2xl border border-slate-200/70 aspect-[4/3] bg-slate-100">
-            ${sp1 ? `<img src="${esc(sp1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover object-[50%_8%]" />` : ''}
+            ${sp1 ? `<img src="${esc(sp1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" />` : ''}
           </div>
         </div>
       </div>
@@ -1769,10 +1775,10 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         </div>
         <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
           <a href="${esc(g1)}" class="glightbox md:col-span-7 rounded-3xl overflow-hidden h-[280px] sm:h-[340px] shadow-xl border border-black/5 bg-slate-100 block" data-gallery="brand-gallery">
-            ${g1 ? `<img src="${esc(g1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover object-[50%_8%] hover:scale-[1.03] transition duration-700" />` : ''}
+            ${g1 ? `<img src="${esc(g1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls} hover:scale-[1.03] transition duration-700" />` : ''}
           </a>
           <a href="${esc(g2)}" class="glightbox md:col-span-5 rounded-3xl overflow-hidden h-[280px] sm:h-[340px] shadow-xl border border-black/5 bg-slate-100 block" data-gallery="brand-gallery">
-            ${g2 ? `<img src="${esc(g2)}" alt="${esc(offerings[0]?.title || lead.businessName)}" class="w-full h-full object-cover object-[50%_8%] hover:scale-[1.03] transition duration-700" />` : ''}
+            ${g2 ? `<img src="${esc(g2)}" alt="${esc(offerings[0]?.title || lead.businessName)}" class="w-full h-full object-cover ${imgObjCls} hover:scale-[1.03] transition duration-700" />` : ''}
           </a>
         </div>
       </div>
@@ -1825,7 +1831,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   // MS3: Magic UI Specialty Marquee Strip (ONLY rendered for sensory/fashion/tech verticals where recipe.enableMarquee === true!)
   const marqueeHtml = (recipe.enableMarquee && Array.isArray(recipe.marqueeItems) && recipe.marqueeItems.length)
     ? `
-      <div class="no-print overflow-hidden py-3 border-y border-black/5" style="background:color-mix(in srgb, var(--primary) 7%, var(--surface));">
+      <div class="vims-marquee-band no-print overflow-hidden py-3 border-y border-black/5" style="background:color-mix(in srgb, var(--primary) 7%, var(--surface));">
         <div class="vims-marquee-track flex items-center gap-10 whitespace-nowrap text-xs font-extrabold tracking-wide" style="color:var(--primary);">
           ${[...recipe.marqueeItems, ...recipe.marqueeItems].map((mTxt) => `
             <span class="inline-flex items-center gap-2.5"><span class="w-1.5 h-1.5 rounded-full" style="background:var(--accent);"></span> ${esc(mTxt)}</span>
@@ -1871,7 +1877,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
               <div onclick="openItemModal(${idx})" class="group cursor-pointer relative rounded-t-[130px] rounded-b-3xl p-2 transition duration-500 hover:-translate-y-2" style="background:linear-gradient(180deg, rgba(212,175,55,0.55) 0%, rgba(212,175,55,0.12) 100%);">
                 <div class="rounded-t-[124px] rounded-b-[20px] overflow-hidden bg-[#1a0a0d] h-full flex flex-col">
                   <div class="aspect-[4/3] overflow-hidden relative">
-                    ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover object-[50%_8%] group-hover:scale-110 transition duration-700" />` : ''}
+                    ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-110 transition duration-700" />` : ''}
                     <div class="absolute inset-0 bg-gradient-to-t from-[#1a0a0d] via-transparent to-transparent"></div>
                     <span class="absolute bottom-2.5 left-4 text-[10px] font-extrabold uppercase tracking-[0.2em] text-amber-300">EDITION 0${idx + 1}</span>
                   </div>
@@ -1903,7 +1909,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             ${offerings.slice(0, 4).map((it, idx) => `
               <div onclick="openItemModal(${idx})" class="group cursor-pointer rounded-t-[120px] rounded-b-2xl overflow-hidden border border-amber-300/25 bg-white/[0.05] backdrop-blur-md hover:-translate-y-1.5 transition duration-500">
                 <div class="aspect-[4/3] overflow-hidden relative">
-                  ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover object-[50%_8%] group-hover:scale-110 transition duration-700" />` : ''}
+                  ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-110 transition duration-700" />` : ''}
                   <div class="absolute inset-0 bg-gradient-to-t from-[#240811]/85 via-transparent to-transparent"></div>
                 </div>
                 <div class="p-4">
@@ -1930,7 +1936,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             ${offerings.slice(0, 3).map((it, idx) => `
               <div onclick="openItemModal(${idx})" class="group cursor-pointer rounded-3xl bg-white/90 backdrop-blur-md border border-black/5 p-3 shadow-[0_18px_45px_-14px_rgba(15,23,42,0.12)] hover:-translate-y-1.5 transition duration-400">
                 <div class="aspect-[16/10] rounded-2xl overflow-hidden relative mb-3.5">
-                  ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover object-[50%_8%] group-hover:scale-105 transition duration-700" />` : ''}
+                  ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" />` : ''}
                 </div>
                 <div class="px-2 pb-2">
                   <div class="flex items-center justify-between gap-2 mb-1">
@@ -1963,7 +1969,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             ${offerings.slice(0, 3).map((it, idx) => `
               <div onclick="openItemModal(${idx})" class="group cursor-pointer rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] backdrop-blur-md border border-white/15 p-3 transition duration-300">
                 <div class="aspect-[16/10] rounded-xl overflow-hidden mb-3 relative">
-                  ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover object-[50%_8%] group-hover:scale-105 transition duration-700" />` : ''}
+                  ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" />` : ''}
                   <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-slate-950/75 text-amber-300 text-[10px] font-extrabold uppercase tracking-wider">0${idx + 1} · ${esc(it.tag)}</span>
                 </div>
                 <div class="px-1.5 pb-1">
@@ -2097,10 +2103,21 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     details > summary::-webkit-details-marker { display: none; }
     ${p.isDarkSurface || activeLayoutArchetype === 'dark-luxury' || activeLayoutArchetype === 'cyber-3d' ? `
     /* Heritage Luxury (Gold Hairline) & Cyber-3D Aurora Glassmorphism Dark Modes (WCAG Contrast Locked) */
-    header.sticky { background: ${activeLayoutArchetype === 'cyber-3d' ? 'rgba(7, 11, 22, 0.78)' : 'rgba(11, 9, 13, 0.90)'} !important; backdrop-filter: blur(16px) !important; -webkit-backdrop-filter: blur(16px) !important; border-bottom-color: ${activeLayoutArchetype === 'cyber-3d' ? 'rgba(56,189,248,0.22)' : 'rgba(212,175,55,0.28)'} !important; }
+    header.sticky { background: ${activeLayoutArchetype === 'cyber-3d' ? 'rgba(7, 11, 22, 0.82)' : 'rgba(11, 9, 13, 0.92)'} !important; backdrop-filter: blur(16px) !important; -webkit-backdrop-filter: blur(16px) !important; border-bottom-color: ${activeLayoutArchetype === 'cyber-3d' ? 'rgba(56,189,248,0.22)' : 'rgba(212,175,55,0.28)'} !important; }
     header .text-slate-900, header .text-slate-800 { color: #f8fafc !important; }
     header .text-slate-600, header .text-slate-500 { color: #cbd5e1 !important; }
+    header #hdr-city-sub { color: ${activeLayoutArchetype === 'cyber-3d' ? '#67E8F9' : '#FCD34D'} !important; }
+    header #hdr-cart-btn, header #mob-menu-btn, header #lang-btn { background: rgba(255,255,255,0.12) !important; border-color: rgba(255,255,255,0.28) !important; color: #f8fafc !important; }
+    header #hdr-cart-btn:hover, header #mob-menu-btn:hover, header #lang-btn:hover { background: rgba(255,255,255,0.22) !important; }
     header nav { background: rgba(255,255,255,0.08) !important; border-color: rgba(255,255,255,0.14) !important; }
+    .vims-marquee-band { background: ${activeLayoutArchetype === 'cyber-3d' ? 'rgba(15, 23, 42, 0.92)' : '#141118'} !important; border-color: rgba(255,255,255,0.12) !important; }
+    .vims-marquee-track { color: ${activeLayoutArchetype === 'cyber-3d' ? '#67E8F9' : '#FCD34D'} !important; }
+    .vims-eyebrow { color: ${activeLayoutArchetype === 'cyber-3d' ? '#67E8F9' : '#FCD34D'} !important; border-color: rgba(255,255,255,0.16) !important; }
+    #services .cat-pill.bg-white, #services #catalog-search { background: rgba(255,255,255,0.10) !important; border-color: rgba(255,255,255,0.20) !important; color: #f1f5f9 !important; }
+    #services .cat-pill.bg-white:hover { background: rgba(255,255,255,0.18) !important; }
+    #services #catalog-search::placeholder { color: #94a3b8 !important; }
+    #about .bg-amber-50 { background: rgba(245,158,11,0.18) !important; color: #FCD34D !important; border-color: rgba(245,158,11,0.35) !important; }
+    #about summary .bg-slate-100 { background: rgba(255,255,255,0.14) !important; color: #f8fafc !important; }
     #home h1, #services h2, #gallery h2, #about h2, #about h3, #about h4, #about summary { color: #f8fafc !important; }
     .catalog-card, #gallery, #gallery a.glightbox, #about .bg-white, #about details.bg-white, #subpage-banner { background-color: ${activeLayoutArchetype === 'cyber-3d' ? 'rgba(15, 23, 42, 0.72)' : '#141118'} !important; border-color: ${activeLayoutArchetype === 'cyber-3d' ? 'rgba(56,189,248,0.25)' : 'rgba(212,175,55,0.34)'} !important; color: #f8fafc !important; ${activeLayoutArchetype === 'cyber-3d' ? 'backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);' : ''} }
     .catalog-card .text-slate-950, .catalog-card .text-slate-900, #about .text-slate-900, #subpage-banner .text-slate-900 { color: #f8fafc !important; }
@@ -2221,7 +2238,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   ` : ''}
 
   <!-- Skill 08: UNBREAKABLE 72px SINGLE-ROW STICKY GLASS HEADER -->
-  <header class="sticky top-0 z-40 bg-white/92 backdrop-blur-xl border-b border-slate-200/75 h-[72px] shadow-[0_4px_24px_-4px_rgba(15,23,42,0.06)]">
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-xl border-b border-slate-200/80 h-[72px] shadow-[0_4px_24px_-4px_rgba(15,23,42,0.06)]">
     <div class="max-w-7xl mx-auto px-4 sm:px-7 h-full flex items-center justify-between flex-nowrap gap-3">
       <a href="#home" onclick="switchSitePage('home');return false;" class="flex items-center gap-3 min-w-0 no-underline group">
         ${
@@ -2231,7 +2248,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         }
         <div class="min-w-0">
           <div class="font-extrabold text-sm sm:text-[15.5px] text-slate-900 truncate max-w-[195px] sm:max-w-[290px] xl:max-w-[340px] tracking-tight" title="${esc(lead.businessName)}">${esc(lead.businessName)}</div>
-          <div class="text-[11px] font-semibold truncate max-w-[195px] sm:max-w-[260px]" style="color:var(--primary);">${esc(cityShort)}</div>
+          <div id="hdr-city-sub" class="text-[11px] font-semibold truncate max-w-[195px] sm:max-w-[260px]" style="color:var(--primary);">${esc(cityShort)}</div>
         </div>
       </a>
 
@@ -2256,7 +2273,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           </button>
         ` : ''}
         ${lead._activeBackend && lead._activeBackend.hasCommerceCart ? `
-          <button type="button" onclick="toggleCartDrawer(true)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-900 text-xs font-extrabold shadow-2xs whitespace-nowrap transition" title="View Shopping Cart">
+          <button type="button" id="hdr-cart-btn" onclick="toggleCartDrawer(true)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-900 text-xs font-extrabold shadow-2xs whitespace-nowrap transition" title="View Shopping Cart">
             ${SVG.cart} <span id="hdr-cart-badge-count">0</span>
           </button>
         ` : ''}
@@ -2448,7 +2465,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   <section id="services" data-page-sec="home services" class="max-w-7xl mx-auto px-5 sm:px-8 py-11 md:py-14 gsap-reveal">
     <div class="flex flex-wrap items-end justify-between gap-4 mb-7">
       <div>
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-[0.16em] mb-2" style="background:color-mix(in srgb, var(--primary) 13%, var(--surface)); color:var(--primary);" data-i18n-ta="சிறப்புப் பிரிவுகள் & தயாரிப்புகள்">Signature ${esc(p.navServiceWord)}</div>
+        <div class="vims-eyebrow inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-[0.16em] mb-2" style="background:color-mix(in srgb, var(--primary) 13%, var(--surface)); color:var(--primary);" data-i18n-ta="சிறப்புப் பிரிவுகள் & தயாரிப்புகள்">${/^signature\b/i.test(p.navServiceWord) ? esc(p.navServiceWord) : `Signature ${esc(p.navServiceWord)}`}</div>
         <h2 class="text-2xl sm:text-3xl font-bold tracking-tight" style="font-family:var(--font-head); color:var(--text);">Explore Our ${esc(p.navServiceWord)}</h2>
       </div>
       <div class="no-print flex flex-wrap items-center gap-2">
@@ -2496,7 +2513,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           >
             ${card.photo ? `
               <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden shrink-0 bg-slate-100 cursor-pointer relative" onclick="openItemModal(${idx})">
-                <img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover object-[50%_8%] group-hover:scale-105 transition duration-500" onerror="this.parentElement.style.display='none'" />
+                <img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" onerror="this.parentElement.style.display='none'" />
               </div>
             ` : ''}
             <div class="flex-1 min-w-0">
@@ -2535,7 +2552,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             class="catalog-card group rounded-3xl overflow-hidden shadow-md hover:shadow-xl transition grid grid-cols-1 lg:grid-cols-12 items-stretch"
           >
             <div class="lg:col-span-5 ${idx % 2 === 1 ? 'lg:order-2' : ''} aspect-[16/10] lg:aspect-[4/3] lg:self-center lg:m-4 lg:rounded-2xl overflow-hidden bg-slate-100 relative cursor-pointer" onclick="openItemModal(${idx})">
-              ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover object-[50%_8%] group-hover:scale-105 transition duration-500" onerror="this.style.display='none'" />` : ''}
+              ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" onerror="this.style.display='none'" />` : ''}
               <span class="absolute top-4 left-4 px-3 py-1 rounded-full bg-slate-950/80 text-white text-[10.5px] font-extrabold uppercase tracking-wider">SUITE 0${idx + 1} • ${esc(card.tag)}</span>
             </div>
             <div class="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between">
@@ -2570,7 +2587,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           >
             <div>
               <div class="aspect-square overflow-hidden bg-slate-100 relative cursor-pointer" onclick="openItemModal(${idx})">
-                ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover object-[50%_8%] group-hover:scale-105 transition duration-500" onerror="this.parentElement.style.display='none'" />` : ''}
+                ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" onerror="this.parentElement.style.display='none'" />` : ''}
                 <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-extrabold uppercase">In Stock</span>
               </div>
               <div class="p-4">
@@ -2607,7 +2624,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           >
             <div>
               <div class="flex items-start gap-4 mb-4">
-                ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" onclick="openItemModal(${idx})" class="w-20 h-20 rounded-2xl object-cover object-[50%_8%] shrink-0 cursor-pointer border border-slate-200/60" onerror="this.style.display='none'" />` : ''}
+                ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" onclick="openItemModal(${idx})" class="w-20 h-20 rounded-2xl object-cover ${imgObjCls} shrink-0 cursor-pointer border border-slate-200/60" onerror="this.style.display='none'" />` : ''}
                 <div>
                   <span class="inline-block px-2.5 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider mb-1.5" style="background:color-mix(in srgb, var(--primary) 12%, white); color:var(--primary);">${esc(card.tag)}</span>
                   <h3 class="text-lg font-extrabold text-slate-950 leading-snug" style="font-family:var(--font-head);">${esc(card.title)}</h3>
@@ -2641,7 +2658,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
               ${card.photo ? `
                 <div class="aspect-[4/3] overflow-hidden relative bg-[#0b090d]">
                   <a href="${esc(card.photo)}" class="glightbox block w-full h-full" data-gallery="brand-gallery" data-description="${esc(card.title)}">
-                    <img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover object-[50%_10%] group-hover:scale-105 transition duration-700" onerror="this.parentElement.style.display='none'" />
+                    <img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" onerror="this.parentElement.style.display='none'" />
                   </a>
                   <span class="no-print absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-black/75 border border-amber-400/40 text-amber-200 text-[10px] font-bold inline-flex items-center gap-1 pointer-events-none">${SVG.zoom} <span>Macro View</span></span>
                 </div>
@@ -2749,7 +2766,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             class="catalog-card group bg-white overflow-hidden flex ${idx === 0 ? 'lg:col-span-2 lg:flex-row flex-col' : 'flex-col'} justify-between h-full"
           >
             <div class="${idx === 0 ? 'lg:w-1/2' : ''} overflow-hidden bg-slate-100 relative cursor-pointer ${idx === 0 ? 'aspect-[16/10] lg:aspect-[4/3] lg:self-center lg:m-4 lg:rounded-2xl' : 'aspect-[4/3]'}" onclick="openItemModal(${idx})">
-              ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover object-[50%_8%] group-hover:scale-105 transition duration-700" onerror="this.parentElement.style.display='none'" />` : ''}
+              ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" onerror="this.parentElement.style.display='none'" />` : ''}
             </div>
             <div class="${idx === 0 ? 'lg:w-1/2 p-7' : 'p-6'} flex flex-col justify-between flex-1">
               <div>
@@ -2784,7 +2801,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       <div class="max-w-7xl mx-auto px-5 sm:px-8">
         <div class="flex flex-wrap items-end justify-between gap-4 mb-7">
           <div>
-            <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] mb-1.5" style="color:var(--primary);" data-i18n-ta="புகைப்படத் தொகுப்பு">Visual Showcase</div>
+            <div class="vims-eyebrow text-[11px] font-extrabold uppercase tracking-[0.18em] mb-1.5" style="color:var(--primary);" data-i18n-ta="புகைப்படத் தொகுப்பு">Visual Showcase</div>
             <h2 class="text-2xl sm:text-3xl font-bold tracking-tight" style="font-family:var(--font-head); color:var(--text);">Inside ${esc(lead.businessName)}</h2>
           </div>
           <span class="text-xs font-semibold text-slate-500">Click any photograph for Full-Screen High Definition View</span>
@@ -2800,7 +2817,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
               return `
                 <a href="${esc(ph.url)}" class="glightbox group block bg-white rounded-3xl overflow-hidden border border-slate-200/80 shadow-sm hover:shadow-xl transition ${idx === 0 ? 'sm:col-span-2' : ''}" data-gallery="brand-gallery" data-description="${esc(cleanCaption)}">
                   <div class="${spanCls} overflow-hidden relative bg-slate-100">
-                    <img src="${esc(ph.url)}" alt="${esc(cleanCaption)}" class="w-full h-full object-cover object-[50%_8%] group-hover:scale-105 transition duration-500" onerror="this.closest('a').style.display='none'" />
+                    <img src="${esc(ph.url)}" alt="${esc(cleanCaption)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" onerror="this.closest('a').style.display='none'" />
                     <span class="no-print absolute bottom-3 right-3 px-2.5 py-1 rounded-full bg-slate-950/75 text-white text-[11px] font-semibold backdrop-blur-xs inline-flex items-center gap-1.5">
                       ${SVG.zoom} <span>HD View</span>
                     </span>
@@ -2820,7 +2837,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
               <div class="swiper-slide">
                 <a href="${esc(ph.url)}" class="glightbox group block bg-white rounded-2xl overflow-hidden border border-slate-200/85 shadow-sm hover:shadow-xl transition" data-gallery="brand-gallery" data-description="${esc(cleanCaption)}">
                   <div class="aspect-[16/11] overflow-hidden relative bg-slate-100">
-                    <img src="${esc(ph.url)}" alt="${esc(cleanCaption)}" class="w-full h-full object-cover object-[50%_8%] group-hover:scale-105 transition duration-500" onerror="this.closest('.swiper-slide').style.display='none'" />
+                    <img src="${esc(ph.url)}" alt="${esc(cleanCaption)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" onerror="this.closest('.swiper-slide').style.display='none'" />
                     <span class="no-print absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-slate-950/80 text-white text-[11px] font-semibold backdrop-blur-xs inline-flex items-center gap-1.5">
                       ${SVG.zoom} <span>HD View</span>
                     </span>
@@ -2841,13 +2858,13 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   <section id="about" data-page-sec="home about" class="max-w-7xl mx-auto px-5 sm:px-8 py-11 md:py-14 space-y-12 gsap-reveal">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
       <div class="${showThreeStepGuide ? 'lg:col-span-6' : 'lg:col-span-7'}">
-        <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] mb-1.5" style="color:var(--primary);" data-i18n-ta="எங்கள் வரலாறு & தரம்">About &amp; Quality Promise</div>
+        <div class="vims-eyebrow text-[11px] font-extrabold uppercase tracking-[0.18em] mb-1.5" style="color:var(--primary);" data-i18n-ta="எங்கள் வரலாறு & தரம்">About &amp; Quality Promise</div>
         <h2 class="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight mb-5" style="font-family:var(--font-head);">${esc(lead.businessName)}</h2>
         <div class="space-y-4 text-sm md:text-[15.5px] leading-relaxed mb-6" style="color:var(--muted);">
           ${aboutParas.map((par) => `<p>${esc(par)}</p>`).join('')}
         </div>
         <div class="inline-flex flex-wrap items-center gap-3 px-4 py-2.5 rounded-xl bg-white border border-slate-200/80 text-xs font-bold text-slate-700 shadow-2xs">
-          <span style="color:var(--primary);">✓ ${esc(lead.yearsRunning || 'Established Studio')}</span>
+          <span class="vims-eyebrow" style="color:var(--primary);">✓ ${esc(lead.yearsRunning || 'Established Studio')}</span>
           <span class="text-slate-300">|</span>
           <span>★ ${esc(ratingNoStar)}</span>
           <span class="text-slate-300">|</span>
@@ -2857,7 +2874,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
 
       ${showThreeStepGuide ? `
         <div class="lg:col-span-6 bg-white rounded-3xl border border-slate-200/80 p-7 md:p-8 shadow-xs">
-          <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] mb-2" style="color:var(--primary);">How We Serve You</div>
+          <div class="vims-eyebrow text-[11px] font-extrabold uppercase tracking-[0.18em] mb-2" style="color:var(--primary);">How We Serve You</div>
           <h3 class="text-xl font-bold mb-6" style="font-family:var(--font-head);">Simple 3-Step Experience</h3>
           <div class="space-y-5">
             ${content.process.map((st) => `
@@ -2873,7 +2890,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         </div>
       ` : `
         <div class="lg:col-span-5 rounded-3xl overflow-hidden border border-slate-200/80 shadow-lg bg-slate-100 aspect-[4/3] relative">
-          ${(heroBgSlides[1] || heroBgSlides[0]) ? `<img src="${esc((heroBgSlides[1] || heroBgSlides[0]).url)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover object-[50%_8%]" />` : ''}
+          ${(heroBgSlides[1] || heroBgSlides[0]) ? `<img src="${esc((heroBgSlides[1] || heroBgSlides[0]).url)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" />` : ''}
           <div class="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent"></div>
           <div class="absolute bottom-4 left-4 right-4 text-white text-xs font-bold">${esc(lead.businessName)} • ${esc(cityShort)}</div>
         </div>
@@ -2884,7 +2901,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     <div>
       <div class="flex items-end justify-between gap-4 mb-4">
         <div>
-          <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] mb-1" style="color:var(--primary);">Client Feedback</div>
+          <div class="vims-eyebrow text-[11px] font-extrabold uppercase tracking-[0.18em] mb-1" style="color:var(--primary);">Client Feedback</div>
           <h3 class="text-xl sm:text-2xl font-bold tracking-tight" style="font-family:var(--font-head);">What Clients Say</h3>
         </div>
         <span class="text-xs font-extrabold px-3 py-1 rounded-full border border-slate-200 bg-white text-slate-700">★ ${esc(ratingNoStar)}</span>
@@ -2910,7 +2927,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
 
     <!-- FAQ Accordion -->
     <div class="max-w-4xl">
-      <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] mb-1" style="color:var(--primary);">Helpful Information</div>
+      <div class="vims-eyebrow text-[11px] font-extrabold uppercase tracking-[0.18em] mb-1" style="color:var(--primary);">Helpful Information</div>
       <h3 class="text-xl sm:text-2xl font-bold mb-4" style="font-family:var(--font-head);">Quick Answers</h3>
       <div class="space-y-2.5">
         ${content.faqs.map((f, i) => `
@@ -3187,7 +3204,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs" onclick="closeItemModal()"></div>
     <div class="vims-modal-scroll relative z-10 bg-white rounded-3xl max-w-lg w-full max-h-[88vh] overflow-y-auto overscroll-contain shadow-2xl border border-slate-200 my-auto">
       <div id="m-img-wrap" class="w-full h-52 sm:h-56 bg-slate-100 overflow-hidden hidden">
-        <img id="m-img" src="${esc(sp1 || firstHeroImg || 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7')}" alt="${esc(lead.businessName)}" class="w-full h-full block object-cover object-[50%_8%]" />
+        <img id="m-img" src="${esc(sp1 || firstHeroImg || 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7')}" alt="${esc(lead.businessName)}" class="w-full h-full block object-cover ${imgObjCls}" />
       </div>
       <div class="p-6 sm:p-7">
         <div class="flex items-center justify-between gap-2 mb-2">
