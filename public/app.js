@@ -3924,18 +3924,22 @@ function renderInspectorContent() {
     const slugKey = lead.slug || lead.shortSubdomain || lead.id;
     const cleanLiveUrl = `${INSTABOX_HOST_ORIGIN}/hosted/${slugKey}`;
     const cleanShotUrl = `${INSTABOX_HOST_ORIGIN}/hosted/${slugKey}/assets/qa-preview.jpg`;
+    const cleanSeoReportUrl = `${INSTABOX_HOST_ORIGIN}/api/seo-report/${encodeURIComponent(lead.id)}/pdf`;
     const regUpper = String(lead.region || 'TN').toUpperCase();
     const hasSiteFlag = Boolean(lead.hasWebsite && /^https?:\/\//i.test(lead.oldWebsiteUrl || ''));
     const templateMetaLabel = regUpper === 'TN'
-      ? `Tamil Nadu (தமிழ் • No Price) • ${hasSiteFlag ? 'Existing Website Redesign' : 'New Business Website'}`
+      ? `Tamil Nadu (English • No Price) • ${hasSiteFlag ? 'Existing Website Redesign' : 'New Business Website'}`
       : `${regUpper === 'DUBAI' ? 'Dubai (1,000 → 800 AED)' : regUpper === 'AU' ? 'Australia (AUD $1,000 → $800)' : 'USA ($1,000 → $800 USD)'} • ${hasSiteFlag ? 'Existing Website Redesign' : 'New Business Website'}`;
-    const syncedPitchBody = String(pitch.body || '')
+    let syncedPitchBody = String(pitch.body || '')
       .replace(/https?:\/\/web\.vimsenterprise\.com\/hosted\/[a-z0-9_-]+/gi, cleanLiveUrl)
       .replace(/https?:\/\/[0-9a-z-]+\.instabox\.tech\/hosted\/[a-z0-9_-]+/gi, cleanLiveUrl);
+    if (!syncedPitchBody.includes('/api/seo-report/')) {
+      syncedPitchBody = syncedPitchBody.trim() + `\n\n📊 Attached SEO & Competitor Audit Report (PDF):\n${cleanSeoReportUrl}`;
+    }
     panel.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:8px 11px;border-radius:9px;background:rgba(109,40,217,0.06);border:1px solid rgba(109,40,217,0.18);">
         <span style="font-size:0.74rem;font-weight:800;color:#5b21b6;">${escapeHtml(templateMetaLabel)}</span>
-        <span style="font-size:0.71rem;font-weight:700;color:var(--green);">✓ Clickable Website Screenshot Included in Email</span>
+        <span style="font-size:0.71rem;font-weight:700;color:var(--green);">✓ Screenshot + 📊 SEO Report Attached in Email</span>
       </div>
       <div class="field-block" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
         <div>
@@ -3965,6 +3969,13 @@ function renderInspectorContent() {
             title="Copy link"
             aria-label="Copy link"
           ><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+        </div>
+      </div>
+      <div class="field-block">
+        <label class="mini-label">ATTACHED SEO &amp; COMPETITOR REPORT (INCLUDED IN CLIENT EMAIL)</label>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <input type="text" class="field-input" readonly value="${escapeHtml(cleanSeoReportUrl)}" onclick="this.select();copyTextHelper(this.value);" style="margin:0;flex:1;color:#7c3aed;font-weight:700;cursor:pointer;" />
+          <a href="${escapeHtml(cleanSeoReportUrl)}?studioPreview=1" target="_blank" rel="noopener" class="btn-ghost sm" style="white-space:nowrap;text-decoration:none;font-size:0.72rem;padding:6px 10px;">📊 Open PDF ↗</a>
         </div>
       </div>
       <div class="field-block">

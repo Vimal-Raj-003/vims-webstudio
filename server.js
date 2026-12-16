@@ -140,7 +140,7 @@ function formatIstTimeLabel(dateInput) {
   });
 }
 
-function buildBrandedEmailHtml({ bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '' }) {
+function buildBrandedEmailHtml({ bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '', seoReportUrl = '', seoReport = null }) {
   const escHtml = (s) => String(s || '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -149,7 +149,7 @@ function buildBrandedEmailHtml({ bodyText, leadId, screenshotUrl = '', previewHr
 
   const trackedHref = (rawUrl) => {
     let href = String(rawUrl || '').trim();
-    if (leadId && /\/hosted\/[a-z0-9_-]+$/i.test(href)) {
+    if (leadId && (/\/hosted\/[a-z0-9_-]+$/i.test(href) || /\/api\/seo-report\/[^/]+\/pdf\/?$/i.test(href))) {
       href = `${href}?lid=${encodeURIComponent(leadId)}`;
     }
     return href;
@@ -176,24 +176,64 @@ function buildBrandedEmailHtml({ bodyText, leadId, screenshotUrl = '', previewHr
       ].join('')
     : '';
 
+  const effectiveSeoUrl = String(seoReportUrl || (leadId ? `${INSTABOX_PUBLIC_URL}/api/seo-report/${encodeURIComponent(leadId)}/pdf` : '')).trim();
+  const seoHref = effectiveSeoUrl ? trackedHref(effectiveSeoUrl) : '';
+  let seoCardHtml = '';
+  if (seoHref) {
+    const rep = seoReport || {};
+    const compTop = Array.isArray(rep.competitorMatrix) ? (rep.competitorMatrix.find(r => !r.isClientCurrent && !r.isClientProjected) || {}) : {};
+    const beforeSc = Number.isFinite(Number(rep.beforeScore)) ? rep.beforeScore : 31;
+    const afterSc = Number.isFinite(Number(rep.afterScore)) ? rep.afterScore : 98;
+    const oldDom = (rep.hasOldWebsite && rep.cleanDomain && !/no official/i.test(rep.cleanDomain)) ? rep.cleanDomain : 'No Website Yet';
+    seoCardHtml = [
+      `<div style="margin:16px 0 6px;padding:14px 16px;background:#f8fafc;border:1px solid #cbd5e1;border-left:4px solid #10b981;border-radius:10px;">`,
+      `  <div style="font-size:11px;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:#047857;margin-bottom:6px;">📊 ATTACHED SEO &amp; COMPETITOR AUDIT REPORT</div>`,
+      `  <table role="presentation" style="width:100%;border-collapse:collapse;margin:8px 0 10px;font-size:12px;">`,
+      `    <tr>`,
+      `      <td style="padding:7px 8px;background:#fff1f2;border:1px solid #fecdd3;border-radius:6px;width:33%;">`,
+      `        <div style="font-size:10px;font-weight:700;color:#b91c1c;text-transform:uppercase;">Today</div>`,
+      `        <div style="font-size:14px;font-weight:800;color:#0f172a;">${escHtml(String(beforeSc))}/100</div>`,
+      `        <div style="font-size:11px;color:#475569;">${escHtml(oldDom)}</div>`,
+      `      </td>`,
+      `      <td style="width:6px;"></td>`,
+      `      <td style="padding:7px 8px;background:#eef2ff;border:1px solid #c7d2fe;border-radius:6px;width:33%;">`,
+      `        <div style="font-size:10px;font-weight:700;color:#4338ca;text-transform:uppercase;">Top Competitor</div>`,
+      `        <div style="font-size:14px;font-weight:800;color:#0f172a;">${escHtml(String(compTop.seoScore || 93))}/100</div>`,
+      `        <div style="font-size:11px;color:#475569;">${escHtml(compTop.name || 'Local Leader')}</div>`,
+      `      </td>`,
+      `      <td style="width:6px;"></td>`,
+      `      <td style="padding:7px 8px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:6px;width:33%;">`,
+      `        <div style="font-size:10px;font-weight:700;color:#047857;text-transform:uppercase;">Your New Site</div>`,
+      `        <div style="font-size:14px;font-weight:800;color:#047857;">${escHtml(String(afterSc))}/100</div>`,
+      `        <div style="font-size:11px;color:#475569;">${escHtml(rep.monthlySearches || 'High Google Visibility')}</div>`,
+      `      </td>`,
+      `    </tr>`,
+      `  </table>`,
+      `  <div style="text-align:center;">`,
+      `    <a href="${escHtml(seoHref)}" target="_blank" style="display:inline-block;background:#0f172a;color:#ffffff;font-weight:700;font-size:12.5px;padding:9px 18px;border-radius:8px;text-decoration:none;">📊 View &amp; Download Full SEO Report (PDF) →</a>`,
+      `  </div>`,
+      `</div>`
+    ].join('');
+  }
+
   const pixelTag = leadId
     ? `<img src="${INSTABOX_PUBLIC_URL}/api/track/open/${encodeURIComponent(leadId)}.gif" width="1" height="1" alt="" style="display:none;border:0;" />`
     : '';
 
   return [
     '<!DOCTYPE html><html><body style="font-family:Segoe UI,Arial,sans-serif;color:#0f172a;line-height:1.65;font-size:15px;max-width:640px;margin:0 auto;padding:18px;">',
-    `<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:24px;">${htmlParagraphs}${shotCardHtml}</div>`,
+    `<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:24px;">${htmlParagraphs}${shotCardHtml}${seoCardHtml}</div>`,
     pixelTag,
     '</body></html>'
   ].join('');
 }
 
-function buildMimeWithHtmlAndTracking({ fromName, fromEmail, recipient, subject, bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '', forSmtp = true }) {
+function buildMimeWithHtmlAndTracking({ fromName, fromEmail, recipient, subject, bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '', seoReportUrl = '', seoReport = null, forSmtp = true }) {
   const encodedSubject = `=?UTF-8?B?${Buffer.from(subject || 'New 2026 Website Ready', 'utf8').toString('base64')}?=`;
   const boundary = `----=_VimsPart_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`;
   const cleanPlain = String(bodyText || '').replace(/\r?\n/g, '\r\n').replace(/^\./gm, '..');
 
-  const htmlBody = buildBrandedEmailHtml({ bodyText, leadId, screenshotUrl, previewHref, businessName });
+  const htmlBody = buildBrandedEmailHtml({ bodyText, leadId, screenshotUrl, previewHref, businessName, seoReportUrl, seoReport });
 
   const safeHtml = forSmtp ? htmlBody.replace(/\r?\n/g, '\r\n').replace(/^\./gm, '..') : htmlBody.replace(/\r?\n/g, '\r\n');
   const msgId = `<${Date.now()}.${Math.random().toString(16).slice(2, 10)}@vimsenterprise.com>`;
@@ -227,7 +267,7 @@ function buildMimeWithHtmlAndTracking({ fromName, fromEmail, recipient, subject,
   return lines.join('\r\n');
 }
 
-function sendViaBillionMailSmtps465({ to, subject, bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '' }) {
+function sendViaBillionMailSmtps465({ to, subject, bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '', seoReportUrl = '', seoReport = null }) {
   return new Promise((resolve) => {
     const recipient = (to || '').trim();
     if (!recipient || !recipient.includes('@')) {
@@ -300,7 +340,9 @@ function sendViaBillionMailSmtps465({ to, subject, bodyText, leadId, screenshotU
             leadId,
             screenshotUrl,
             previewHref,
-            businessName
+            businessName,
+            seoReportUrl,
+            seoReport
           });
           socket.write(mimeMessage);
         } else if (step === 8 && code === 250) {
@@ -317,7 +359,7 @@ function sendViaBillionMailSmtps465({ to, subject, bodyText, leadId, screenshotU
   });
 }
 
-function sendViaBillionMailStartTls587({ to, subject, bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '' }) {
+function sendViaBillionMailStartTls587({ to, subject, bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '', seoReportUrl = '', seoReport = null }) {
   return new Promise((resolve) => {
     const recipient = (to || '').trim();
     const raw = net.connect(587, BILLIONMAIL_HOST);
@@ -387,7 +429,9 @@ function sendViaBillionMailStartTls587({ to, subject, bodyText, leadId, screensh
             leadId,
             screenshotUrl,
             previewHref,
-            businessName
+            businessName,
+            seoReportUrl,
+            seoReport
           }));
         } else if (step === 10 && code === 250) {
           step = 11;
@@ -406,14 +450,14 @@ function sendViaBillionMailStartTls587({ to, subject, bodyText, leadId, screensh
   });
 }
 
-function sendViaBillionMailHttpsApi({ to, subject, bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '' }) {
+function sendViaBillionMailHttpsApi({ to, subject, bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '', seoReportUrl = '', seoReport = null }) {
   return new Promise((resolve) => {
     const apiKey = (process.env.BILLIONMAIL_API_KEY || engineDb.getSetting('billionMailApiKey', '') || '').trim();
     if (!apiKey) return resolve({ ok: false, skipped: true, error: 'Missing BILLIONMAIL_API_KEY' });
     const recipient = (to || '').trim();
     if (!recipient || !recipient.includes('@')) return resolve({ ok: false, error: 'Invalid recipient email' });
 
-    const htmlBody = buildBrandedEmailHtml({ bodyText, leadId, screenshotUrl, previewHref, businessName });
+    const htmlBody = buildBrandedEmailHtml({ bodyText, leadId, screenshotUrl, previewHref, businessName, seoReportUrl, seoReport });
 
     const payload = JSON.stringify({
       recipient,
@@ -1295,7 +1339,7 @@ const WEBSITE_MISTAKE_PROFILES = [
   }
 ];
 
-const EMAIL_PITCH_VERSION = 'v2026_coldcall_en_all4';
+const EMAIL_PITCH_VERSION = 'v2026_coldcall_en_seo_attached_v2';
 
 const REGION_PITCH_CONFIG = {
   US: {
@@ -1331,6 +1375,7 @@ const REGION_PITCH_CONFIG = {
 function buildPositiveEmailPitch(lead) {
   const slugKey = lead.shortSubdomain || lead.slug || lead.id;
   const liveUrl = `${INSTABOX_PUBLIC_URL}/hosted/${slugKey}`;
+  const seoReportUrl = `${INSTABOX_PUBLIC_URL}/api/seo-report/${encodeURIComponent(lead.id)}/pdf`;
   const screenshotUrl = `${INSTABOX_PUBLIC_URL}/hosted/${lead.slug || slugKey}/assets/qa-preview.jpg`;
   const reg = normalizeRegion(lead.region, 'TN');
   const cfg = REGION_PITCH_CONFIG[reg] || REGION_PITCH_CONFIG.TN;
@@ -1366,10 +1411,13 @@ function buildPositiveEmailPitch(lead) {
         `👉 Try your live 2026 preview here (screenshot attached below):`,
         `${liveUrl}`,
         ``,
+        `📊 Attached SEO & Competitor Audit Report (Before vs New Site + PDF):`,
+        `${seoReportUrl}`,
+        ``,
         `Open it on your phone for 30 seconds — your services, booking/enquiry desk, WhatsApp & map are all live.`,
         ...pricingLines,
         ``,
-        `Have a look at the preview and screenshot below — if you like the direction, just reply "YES" or reach out and we can connect it live to your domain.`,
+        `Have a look at the preview, screenshot, and attached SEO report — if you like the direction, just reply "YES" or reach out and we can connect it live to your domain.`,
         ``,
         cfg.signOff,
         `VIMS Enterprise Web Studio`,
@@ -1383,6 +1431,7 @@ function buildPositiveEmailPitch(lead) {
     region: reg,
     pitchType: 'NO_WEBSITE',
     screenshotUrl,
+    seoReportUrl,
     subject: `Looked up ${biz} online today — loved your reviews, couldn't find your website${designSuffix}`,
     body: [
       cfg.greeting(biz),
@@ -1395,9 +1444,12 @@ function buildPositiveEmailPitch(lead) {
       ``,
       `👉 Try your live interactive preview here (screenshot attached below):`,
       `${liveUrl}`,
+      ``,
+      `📊 Attached SEO & Competitor Audit Report (Local Search Gap + PDF):`,
+      `${seoReportUrl}`,
       ...pricingLines,
       ``,
-      `Take 30 seconds to check the link and screenshot below — if you like how ${biz} looks online, just reply "YES" and we'll connect it live for you!`,
+      `Take 30 seconds to check the live preview and attached SEO report — if you like how ${biz} looks online, just reply "YES" and we'll connect it live for you!`,
       ``,
       cfg.signOff,
       `VIMS Enterprise Web Studio`,
@@ -2890,6 +2942,11 @@ function hydrateBusinessesFromSqlite() {
       lead.emailViewedAt = null;
       engineDb.upsertBusiness(lead);
     }
+    if (lead.emailPitch && lead.emailPitch.version === EMAIL_PITCH_VERSION) {
+      // already updated
+    } else if (!lead.emailPitchCustomized && (!lead.emailStatus || lead.emailStatus === 'not_sent')) {
+      lead.emailPitch = buildPositiveEmailPitch(lead);
+    }
     if (lead.approvedOk || (lead.emailStatus && lead.emailStatus !== 'not_sent')) {
       engineDb.lockEmailedBusiness(lead, lead.lastSentEmail || lead.ownerEmail || lead.email || '', false);
     }
@@ -3683,6 +3740,19 @@ const server = http.createServer(async (req, res) => {
     const rep = buildClientClosingSeoReport(lead, { port: PORT });
     if (!isPdfView) {
       return sendJson(res, 200, { ok: true, report: rep });
+    }
+    // Track customer views when a lead clicks their attached SEO Report link from email (?lid=...)
+    const qLid = String(parsedUrl.searchParams.get('lid') || '').trim();
+    const uaStr = String(req.headers['user-agent'] || '');
+    const isBot = /HeadlessChrome|bot|crawler|spider|curl|wget|node/i.test(uaStr);
+    if (qLid && qLid === lead.id && !parsedUrl.searchParams.get('studioPreview') && !isBot && lead.emailStatus && lead.emailStatus !== 'not_sent') {
+      const wasFirstView = lead.emailStatus === 'sent';
+      if (wasFirstView) lead.emailStatus = 'viewed';
+      if (!lead.emailViewedAt) lead.emailViewedAt = formatIstTimeLabel();
+      lead.emailViewCount = (Number(lead.emailViewCount) || 0) + 1;
+      engineDb.upsertBusiness(lead);
+      engineDb.logTrackingEvent(lead.id, 'seo_report_opened', { ua: uaStr });
+      if (wasFirstView) recordClientViewNotification(lead, 'SEO Report PDF');
     }
 
     const escH = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -4479,6 +4549,7 @@ const server = http.createServer(async (req, res) => {
     record.builtWithEngine = bpRes ? bpRes.aiEngineUsed : 'VIMS 20-Skill Human-Craft Engine';
     await writeWebsiteAndStageGitRepo(record);
     record.visualQaReport = await runPostBuildVisualQA(record.localPreviewUrl);
+    record.emailPitch = buildPositiveEmailPitch(record);
     engineDb.upsertBusiness(record);
 
     return sendJson(res, 200, { ok: true, lead: record });
@@ -4629,16 +4700,22 @@ const server = http.createServer(async (req, res) => {
     const altScreenshotUrl = fs.existsSync(shotDiskAlt)
       ? `${INSTABOX_PUBLIC_URL}/hosted/${lead.slug || lead.shortSubdomain || lead.id}/assets/qa-preview.jpg`
       : '';
-    lead.emailPitch = { version: EMAIL_PITCH_VERSION, screenshotUrl: altScreenshotUrl, subject: newSubject, body: newBody };
+    const altSeoReportUrl = `${INSTABOX_PUBLIC_URL}/api/seo-report/${encodeURIComponent(lead.id)}/pdf`;
+    const { buildClientClosingSeoReport } = require('./engine/vimsJudgeAndSeoEngine');
+    const altSeoReport = buildClientClosingSeoReport(lead, { port: PORT });
+    const newBodyWithSeo = `${newBody}\n\n📊 Attached SEO & Competitor Audit Report (PDF):\n${altSeoReportUrl}`;
+    lead.emailPitch = { version: EMAIL_PITCH_VERSION, screenshotUrl: altScreenshotUrl, seoReportUrl: altSeoReportUrl, subject: newSubject, body: newBodyWithSeo };
 
     let smtpResult = await sendRealEmailViaGmail({
       to: lead.email,
       subject: newSubject,
-      bodyText: newBody,
+      bodyText: newBodyWithSeo,
       leadId: lead.id,
       screenshotUrl: altScreenshotUrl,
       previewHref: lead.deployedLiveUrl || previewLink,
-      businessName: lead.businessName
+      businessName: lead.businessName,
+      seoReportUrl: altSeoReportUrl,
+      seoReport: altSeoReport
     });
 
     const nowStr = formatIstTimeLabel();
@@ -4755,6 +4832,7 @@ const server = http.createServer(async (req, res) => {
       minute: '2-digit',
       hour12: true
     });
+    lead.websiteDeveloped = true;
     lead.gitStatus = 'pushed_and_deployed';
     lead.deployedLiveUrl = `${INSTABOX_PUBLIC_URL}/hosted/${lead.slug || lead.shortSubdomain || lead.id}`;
     const publicShareUrl = lead.deployedLiveUrl;
@@ -4801,24 +4879,34 @@ const server = http.createServer(async (req, res) => {
     const screenshotUrl = (isSameLeadShare && fs.existsSync(shotDiskPath))
       ? `${INSTABOX_PUBLIC_URL}/hosted/${lead.slug || lead.shortSubdomain || lead.id}/assets/qa-preview.jpg`
       : '';
+    const seoReportUrl = `${INSTABOX_PUBLIC_URL}/api/seo-report/${encodeURIComponent(lead.id)}/pdf`;
+    const { buildClientClosingSeoReport } = require('./engine/vimsJudgeAndSeoEngine');
+    const seoReportData = buildClientClosingSeoReport(lead, { port: PORT });
+
+    const finalBodyWithSeo = finalBody.includes('/api/seo-report/')
+      ? finalBody
+      : `${finalBody}\n\n📊 Attached SEO & Competitor Audit Report (PDF):\n${seoReportUrl}`;
 
     lead.emailPitch = {
       ...(lead.emailPitch || {}),
       version: EMAIL_PITCH_VERSION,
       screenshotUrl,
+      seoReportUrl,
       subject: finalSubject,
-      body: finalBody
+      body: finalBodyWithSeo
     };
 
     // Send real email through BillionMail (billionmail.vimsenterprise.com -> vimal@vimsenterprise.com)
     let smtpResult = await sendRealEmailViaGmail({
       to: targetRecipientEmail,
       subject: finalSubject,
-      bodyText: finalBody,
+      bodyText: finalBodyWithSeo,
       leadId: lead.id,
       screenshotUrl,
       previewHref: effectiveLiveUrl,
-      businessName: lead.businessName
+      businessName: lead.businessName,
+      seoReportUrl,
+      seoReport: seoReportData
     });
 
     const nowLocalD = new Date();
