@@ -1521,6 +1521,30 @@
             <option value="auto">Auto-Send Follow-Ups Automatically</option>
           </select>
         </div>
+        <div class="field-block" style="grid-column:1 / -1;padding:10px 12px;border-radius:10px;border:1px solid rgba(124,58,237,0.3);background:rgba(124,58,237,0.06);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <span class="mini-label" style="margin:0;color:#a78bfa;">🔔 ZULIP PRIVATE DM ALERTS (ONLY JAYASRI — NOBODY ELSE)</span>
+            <button type="button" class="btn-ghost sm" style="font-size:0.7rem;padding:3px 10px;" onclick="testPrivateZulipDm(this)">🧪 Test Private Zulip DM</button>
+          </div>
+          <div class="engine-form-grid" style="gap:8px;">
+            <div class="field-block">
+              <label class="mini-label">ZULIP WORKSPACE URL</label>
+              <input type="text" id="cfg-zulip-site" class="field-input" placeholder="https://yourteam.zulipchat.com" />
+            </div>
+            <div class="field-block">
+              <label class="mini-label">YOUR ZULIP EMAIL (JAYASRI ONLY)</label>
+              <input type="email" id="cfg-zulip-jayasri-email" class="field-input" placeholder="jayasri@company.com" />
+            </div>
+            <div class="field-block">
+              <label class="mini-label">ZULIP GENERIC BOT EMAIL</label>
+              <input type="text" id="cfg-zulip-bot-email" class="field-input" placeholder="vims-bot@yourteam.zulipchat.com" />
+            </div>
+            <div class="field-block">
+              <label class="mini-label">ZULIP BOT API KEY</label>
+              <input type="password" id="cfg-zulip-bot-key" class="field-input" placeholder="Paste Generic Bot API Key..." />
+            </div>
+          </div>
+        </div>
         <div class="field-block" style="grid-column:1 / -1;">
           <label class="mini-label">VERCEL TOKEN</label>
           <input type="password" id="cfg-vercel-token" class="field-input" placeholder="Optional" />
@@ -1534,6 +1558,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261215_followup10_v1"></script>
+  <script src="app.js?v=20261216_zulip_private_v1"></script>
 </body>
 </html>
