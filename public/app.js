@@ -4528,10 +4528,12 @@ function buildSeoReportHtmlView(rep, leadId) {
   const firstFlawChip = rep.oldFlawsSummary
     ? String(rep.oldFlawsSummary).split('•')[0].trim()
     : '';
+  const newSiteUrl = (rep.newPreviewUrl && /^https?:\/\//i.test(rep.newPreviewUrl)) ? String(rep.newPreviewUrl).trim() : '';
+  const newSiteHref = newSiteUrl ? `${newSiteUrl}${newSiteUrl.includes('?') ? '&' : '?'}studioPreview=1` : '';
 
   return `
     <div style="font-family:Inter,system-ui,sans-serif;color:var(--ink);">
-      <!-- 1. ULTRA-CLEAN HEADER STRIP (NO DUPLICATE URL OR LONG PROSE) -->
+      <!-- 1. ULTRA-CLEAN HEADER: OLD WEBSITE TAG + NEW WEBSITE LINK ON LEFT -->
       <div style="padding-bottom:10px;border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
         <div style="min-width:220px;flex:1;">
           <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:0.76rem;color:var(--ink-sec);">
@@ -4540,16 +4542,24 @@ function buildSeoReportHtmlView(rep, leadId) {
             <span>• ${escapeHtml(starOnly)} (${escapeHtml(revSub)})</span>
             <span>• <strong>${escapeHtml(searchCountClean)}</strong> searches/mo</span>
           </div>
-          <div style="margin-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:0.74rem;">
+          <div style="margin-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:0.73rem;">
             ${oldUrlRaw ? `
-              <a href="${escapeHtml(oldUrlRaw)}" target="_blank" rel="noopener" class="flat-tag tag-amber" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Open customer's old website">
-                🌐 Old Site: ${escapeHtml(rep.cleanDomain)} ↗
+              <a href="${escapeHtml(oldUrlRaw)}" target="_blank" rel="noopener" class="flat-tag tag-amber" style="text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Customer's old website">
+                🌐 Old Website: ${escapeHtml(rep.cleanDomain)} ↗
               </a>
-              <button type="button" onclick="copyTextHelper('${escapeHtml(oldUrlRaw.replace(/'/g, "\\'"))}')" class="btn-ghost sm" style="padding:2px 8px;font-size:0.68rem;">Copy</button>
               ${firstFlawChip ? `<span style="color:#ef4444;font-weight:600;">⚠️ ${escapeHtml(firstFlawChip)}</span>` : ''}
             ` : `
-              <span class="flat-tag tag-indigo">🌐 No Website Yet</span>
-              <span style="color:#ef4444;font-weight:600;font-size:0.72rem;">⚠️ Missing Google site — searches going to competitors</span>
+              <span class="flat-tag tag-indigo">🌐 Old Website: None</span>
+              <span style="color:#ef4444;font-weight:600;">⚠️ Missing Google site — searches going to competitors</span>
+            `}
+          </div>
+          <div style="margin-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:0.74rem;">
+            <span style="font-weight:700;color:#10b981;">✨ New Website:</span>
+            ${(rep.isDeveloped && newSiteUrl) ? `
+              <a href="${escapeHtml(newSiteHref)}" target="_blank" rel="noopener" style="color:#10b981;font-weight:700;text-decoration:underline;word-break:break-all;">${escapeHtml(newSiteUrl)} ↗</a>
+              <button type="button" onclick="copyTextHelper('${escapeHtml(newSiteUrl.replace(/'/g, "\\'"))}')" class="btn-ghost sm" style="padding:2px 8px;font-size:0.68rem;">Copy</button>
+            ` : `
+              <span style="color:var(--ink-muted);font-weight:600;">Not built yet — click <strong>⚡ Build Site</strong> to create live link</span>
             `}
           </div>
         </div>

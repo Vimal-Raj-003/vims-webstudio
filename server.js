@@ -3733,11 +3733,11 @@ const server = http.createServer(async (req, res) => {
         <div class="eyebrow">Simple Website &amp; Google Growth Report • ${escH(rep.auditDate || '')}</div>
         <h1 style="margin:6px 0 4px;font-size:24px;font-weight:800;">${escH(rep.businessName)}</h1>
         <div class="meta-strip">
-          <span><strong>Old Website:</strong> ${clientOldUrl ? `<a href="${escH(clientOldUrl)}" target="_blank" rel="noopener" style="color:#6d28d9;font-weight:600;">${escH(rep.cleanDomain || clientOldUrl)} ↗</a>` : 'No Website Currently'}</span>
-          <span><strong>Industry:</strong> ${escH(rep.category)}</span>
-          <span><strong>Location:</strong> ${escH(fullLoc)}${mapsUrl ? ` (<a href="${escH(mapsUrl)}" target="_blank" rel="noopener" style="color:#6d28d9;">Google Maps ↗</a>)` : ''}</span>
-          <span><strong>Google Rating:</strong> ${escH(rep.starOnly)} (${escH(rep.reviewsSub)})</span>
-          <span><strong>Local Monthly Searches:</strong> ${escH(rep.monthlySearches)}</span>
+          <span><strong>Old Website:</strong> ${clientOldUrl ? `<a href="${escH(clientOldUrl)}" target="_blank" rel="noopener" style="color:#b45309;font-weight:600;">${escH(rep.cleanDomain || clientOldUrl)} ↗</a>` : 'None'}</span>
+          ${rep.isDeveloped && rep.newPreviewUrl ? `<span><strong>New Website:</strong> <a href="${escH(rep.newPreviewUrl)}" target="_blank" rel="noopener" style="color:#047857;font-weight:700;">${escH(rep.newPreviewUrl)} ↗</a></span>` : ''}
+          <span><strong>Location:</strong> ${escH(rep.city || fullLoc)}${mapsUrl ? ` (<a href="${escH(mapsUrl)}" target="_blank" rel="noopener" style="color:#6d28d9;">Maps ↗</a>)` : ''}</span>
+          <span><strong>Rating:</strong> ${escH(rep.starOnly)} (${escH(rep.reviewsSub)})</span>
+          <span><strong>Searches:</strong> ${escH(rep.searchNum || rep.monthlySearches)}/mo</span>
         </div>
       </div>
       <button class="no-print" onclick="window.print()" style="padding:10px 18px;border-radius:8px;background:#6d28d9;color:#fff;border:0;font-weight:700;cursor:pointer;white-space:nowrap;">⬇ Print / Save PDF</button>
@@ -4978,7 +4978,9 @@ const server = http.createServer(async (req, res) => {
       }
     }
     const hasVer = parsedUrl.searchParams.has('v') || ext === '.ico' || ext === '.svg' || ext === '.png' || ext === '.woff2';
-    const cacheHdr = hasVer ? 'public, max-age=86400' : 'no-cache';
+    const cacheHdr = safePath === '/index.html'
+      ? 'no-store, no-cache, must-revalidate'
+      : (hasVer ? 'public, max-age=86400' : 'no-cache');
     const canGzip = /\.(html|js|css|svg|json)$/i.test(ext) && finalContent.length > 1024 && /\bgzip\b/i.test(req.headers['accept-encoding'] || '');
     if (canGzip) {
       const gz = zlib.gzipSync(finalContent);
