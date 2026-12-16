@@ -73,6 +73,21 @@ db.exec(`
     scenario_key TEXT DEFAULT '',
     processed_at TEXT DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE TABLE IF NOT EXISTS scheduled_reminders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    lead_id TEXT NOT NULL,
+    business_name TEXT DEFAULT '',
+    recipient_email TEXT NOT NULL,
+    scenario_key TEXT NOT NULL,
+    timing_label TEXT DEFAULT '',
+    client_reply_snippet TEXT DEFAULT '',
+    due_at_ms INTEGER NOT NULL,
+    due_at_label TEXT DEFAULT '',
+    status TEXT DEFAULT 'pending',
+    sent_at TEXT DEFAULT '',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
 `);
 try { db.exec("ALTER TABLE sent_business_locks ADD COLUMN region TEXT DEFAULT 'TN'"); } catch (e) {}
 
@@ -471,6 +486,59 @@ function markInboxMessageProcessed(msgId, leadId = '', scenarioKey = '') {
   `).run(String(msgId), String(leadId || ''), String(scenarioKey || ''));
 }
 
+function cancelPendingReminders(leadId) {
+  if (!leadId) return;
+  db.prepare(`UPDATE scheduled_reminders SET status = 'cancelled' WHERE lead_id = ? AND status = 'pending'`).run(String(leadId));
+}
+
+function scheduleLeadReminder({ leadId, businessName = '', recipientEmail = '', scenarioKey = 'buy_later', timingLabel = '', clientReplySnippet = '', dueAtMs = 0, dueAtLabel = '' }) {
+  if (!leadId || !recipientEmail || !dueAtMs) return 0;
+  cancelPendingReminders(leadId);
+  const res = db.prepare(`
+    INSERT INTO scheduled_reminders (lead_id, business_name, recipient_email, scenario_key, timing_label, client_reply_snippet, due_at_ms, due_at_label, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+  `).run(
+    String(leadId),
+    String(businessName || ''),
+    String(recipientEmail).trim(),
+    String(scenarioKey || 'buy_later'),
+    String(timingLabel || ''),
+    String(clientReplySnippet || '').slice(0, 300),
+    Number(dueAtMs),
+    String(dueAtLabel || '')
+  );
+  return Number(res.lastInsertRowid || 0);
+}
+
+function getDueScheduledReminders(nowMs = Date.now()) {
+  return db.prepare(`
+    SELECT id, lead_id AS leadId, business_name AS businessName, recipient_email AS recipientEmail,
+           scenario_key AS scenarioKey, timing_label AS timingLabel,
+           client_reply_snippet AS clientReplySnippet, due_at_ms AS dueAtMs, due_at_label AS dueAtLabel
+    FROM scheduled_reminders
+    WHERE status = 'pending' AND due_at_ms <= ?
+    ORDER BY due_at_ms ASC
+    LIMIT 25
+  `).all(Number(nowMs));
+}
+
+function markScheduledReminderSent(id, sentAtLabel = '') {
+  if (!id) return;
+  db.prepare(`UPDATE scheduled_reminders SET status = 'sent', sent_at = ? WHERE id = ?`).run(String(sentAtLabel || ''), Number(id));
+}
+
+function listScheduledReminders(limit = 60) {
+  return db.prepare(`
+    SELECT id, lead_id AS leadId, business_name AS businessName, recipient_email AS recipientEmail,
+           scenario_key AS scenarioKey, timing_label AS timingLabel,
+           client_reply_snippet AS clientReplySnippet, due_at_ms AS dueAtMs, due_at_label AS dueAtLabel,
+           status, sent_at AS sentAt, created_at AS createdAt
+    FROM scheduled_reminders
+    ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, due_at_ms ASC
+    LIMIT ?
+  `).all(Math.max(1, Math.min(200, Number(limit) || 60)));
+}
+
 module.exports = {
   db,
   DB_PATH,
@@ -501,5 +569,10 @@ module.exports = {
   markNotificationsRead,
   markNotificationReplySent,
   isInboxMessageProcessed,
-  markInboxMessageProcessed
+  markInboxMessageProcessed,
+  cancelPendingReminders,
+  scheduleLeadReminder,
+  getDueScheduledReminders,
+  markScheduledReminderSent,
+  listScheduledReminders
 };

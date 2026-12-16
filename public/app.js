@@ -3611,6 +3611,9 @@ function renderInspectorContent() {
                   if (l.followUpSentAt && l.followUpStage !== 'completed_ok') {
                     statusBadge += `<div style="font-size:0.66rem;color:#60a5fa;margin-top:2px;">↳ Follow-up sent (${escapeHtml(l.followUpSentAt)})</div>`;
                   }
+                  if (l.nextReminderAt && l.followUpStage !== 'completed_ok') {
+                    statusBadge += `<div style="font-size:0.66rem;color:#fbbf24;margin-top:2px;">⏰ Auto-Reminder: ${escapeHtml(l.nextReminderAt)}${l.nextReminderTiming ? ' (' + escapeHtml(l.nextReminderTiming) + ')' : ''}</div>`;
+                  }
                   if (l.clientReplyText) {
                     statusBadge += `<div style="font-size:0.66rem;color:var(--ink-muted);margin-top:2px;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(l.clientReplyText)}">"${escapeHtml(l.clientReplyText)}"</div>`;
                   }
@@ -4821,12 +4824,13 @@ async function pollNotificationsLightly() {
     if (data && data.ok) {
       if (appState) {
         appState.notifications = data.notifications || [];
+        appState.scheduledReminders = data.scheduledReminders || [];
         if (appState.counts) appState.counts.unreadNotifications = data.unread || 0;
         if (data.scenarios) appState.followUpScenarios = data.scenarios;
       }
       updateNotificationBellUi(data.unread || 0);
       const m = document.getElementById('notifications-modal');
-      if (m && !m.classList.contains('hidden')) renderNotificationsList(data.notifications || []);
+      if (m && !m.classList.contains('hidden')) renderNotificationsList(data.notifications || [], data.scheduledReminders || []);
     }
   } catch (e) {}
 }
@@ -4842,11 +4846,12 @@ async function openNotificationsModal() {
     if (data && data.ok) {
       if (appState) {
         appState.notifications = data.notifications || [];
+        appState.scheduledReminders = data.scheduledReminders || [];
         if (appState.counts) appState.counts.unreadNotifications = data.unread || 0;
         if (data.scenarios) appState.followUpScenarios = data.scenarios;
       }
       updateNotificationBellUi(data.unread || 0);
-      renderNotificationsList(data.notifications || []);
+      renderNotificationsList(data.notifications || [], data.scheduledReminders || []);
     }
   } catch (e) {
     if (body) body.innerHTML = '<p style="color:#ef4444;">Failed to load alerts.</p>';
@@ -4858,15 +4863,30 @@ function closeNotificationsModal() {
   if (m) m.classList.add('hidden');
 }
 
-function renderNotificationsList(list = []) {
+function renderNotificationsList(list = [], scheduledReminders = []) {
   const body = document.getElementById('notifications-list-body');
   if (!body) return;
-  if (!list.length) {
+  const pendingRems = (scheduledReminders || []).filter(r => r.status === 'pending');
+  const remBannerHtml = pendingRems.length ? `
+    <div style="padding:10px 12px;border-radius:12px;border:1px solid rgba(251,191,36,0.35);background:rgba(251,191,36,0.08);margin-bottom:4px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <strong style="font-size:0.8rem;color:#fbbf24;">⏰ Upcoming Auto-Reminders (${pendingRems.length})</strong>
+        <button type="button" class="btn-ghost sm" style="font-size:0.68rem;padding:2px 8px;" onclick="runDueRemindersNow(this)">▶ Send Due Now</button>
+      </div>
+      ${pendingRems.slice(0, 6).map(r => `
+        <div style="font-size:0.72rem;color:var(--ink-sec);padding:3px 0;border-top:1px dashed rgba(255,255,255,0.08);display:flex;justify-content:space-between;gap:8px;">
+          <span><strong>${escapeHtml(r.businessName || r.leadId)}</strong> · ${escapeHtml(r.timingLabel || r.scenarioKey)}</span>
+          <span style="color:#fbbf24;font-weight:700;white-space:nowrap;">${escapeHtml(r.dueAtLabel || '')}</span>
+        </div>
+      `).join('')}
+    </div>
+  ` : '';
+  if (!list.length && !pendingRems.length) {
     body.innerHTML = '<div style="padding:26px;text-align:center;border:1px dashed var(--line);border-radius:12px;color:var(--ink-muted);font-size:0.84rem;">No client view or reply alerts yet. When a client opens your email/link or replies, live alerts appear here!</div>';
     return;
   }
   const allLeads = (appState && appState.allLeads) || [];
-  body.innerHTML = list.map((n) => {
+  body.innerHTML = remBannerHtml + list.map((n) => {
     const leadObj = allLeads.find(l => l.id === n.leadId);
     const phoneDigits = String((leadObj && leadObj.phone) || '').replace(/[^\d+]/g, '');
     const urgentBorder = n.isUrgent ? 'border:1.5px solid #ef4444;background:rgba(239,68,68,0.06);' : (!n.isRead ? 'border:1.5px solid #7c3aed;background:rgba(124,58,237,0.05);' : 'border:1px solid var(--line);background:var(--bg-soft);');
@@ -4890,6 +4910,19 @@ function renderNotificationsList(list = []) {
       </div>
     `;
   }).join('');
+}
+
+async function runDueRemindersNow(btnEl) {
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Running...'; }
+  try {
+    const res = await fetch('/api/reminders/run-due', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const data = await res.json();
+    showToast(data && data.sentCount > 0 ? `⏰ Sent ${data.sentCount} due reminder(s)!` : '⏰ Checked reminders — none due right this minute.');
+    await openNotificationsModal();
+    await fetchState();
+  } catch (e) {} finally {
+    if (btnEl) { btnEl.disabled = false; btnEl.textContent = '▶ Send Due Now'; }
+  }
 }
 
 async function markAllNotificationsRead() {

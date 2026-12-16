@@ -31,18 +31,104 @@ function getOfferPricing(region) {
   return { regular: '', offer: '' };
 }
 
+function formatIstShortLabel(ms) {
+  return new Date(ms).toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  });
+}
+
+function getNextIstHourMs(nowMs, targetHour24, targetMin = 0, forceTomorrow = false) {
+  const istOffsetMs = 330 * 60 * 1000;
+  const istDate = new Date(nowMs + istOffsetMs);
+  const y = istDate.getUTCFullYear();
+  const m = istDate.getUTCMonth();
+  const d = istDate.getUTCDate();
+  let candidateUtc = Date.UTC(y, m, d, targetHour24, targetMin, 0) - istOffsetMs;
+  if (forceTomorrow || candidateUtc <= nowMs + 30 * 60 * 1000) {
+    candidateUtc += 24 * 60 * 60 * 1000;
+  }
+  return candidateUtc;
+}
+
+function parseRequestedTiming(replyText = '', scenarioKey = 'buy_later', nowMs = Date.now()) {
+  if (scenarioKey === 'not_interested' || scenarioKey === 'ok_interested_ready') {
+    return { shouldSchedule: false, timingLabel: '', dueAtMs: 0, dueAtLabel: '' };
+  }
+  const txt = String(replyText || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  let dueAtMs = 0;
+  let timingLabel = '';
+
+  const daysM = txt.match(/\b(\d{1,2})\s*(?:days?|naal|naalgal|நாள்|நாட்கள்)\b/i);
+  const weeksM = txt.match(/\b(\d{1,2})\s*(?:weeks?|vaaram|வாரம்|வாரங்கள்)\b/i);
+  const monthsM = txt.match(/\b(\d{1,2})\s*(?:months?|maasam|மாதம்|மாதங்கள்)\b/i);
+  const hoursM = txt.match(/\b(\d{1,2})\s*(?:hrs?|hours?|mani|மணி)\b/i);
+
+  if (/\b(tomorrow morning|next morning|naalai morning|naalaiki morning)\b|நாளை\s*காலை/i.test(txt)) {
+    dueAtMs = getNextIstHourMs(nowMs, 10, 0, true);
+    timingLabel = 'tomorrow morning';
+  } else if (/\b(this evening|today evening|evening|tonight|evng|eve)\b|சாயங்காலம்|மாலை/i.test(txt)) {
+    dueAtMs = getNextIstHourMs(nowMs, 18, 0, false);
+    timingLabel = 'this evening';
+  } else if (hoursM) {
+    const hrs = Math.max(1, Math.min(24, Number(hoursM[1]) || 3));
+    dueAtMs = nowMs + hrs * 3600 * 1000;
+    timingLabel = `in ${hrs} hour${hrs > 1 ? 's' : ''}`;
+  } else if (/\b(this afternoon|after lunch|few hours)\b/i.test(txt)) {
+    dueAtMs = nowMs + 3 * 3600 * 1000;
+    timingLabel = 'later today';
+  } else if (/\b(tomorrow|tmrw|tmr|nalaiki|naalaiki|naalai|next day)\b|நாளைக்கு|நாளை/i.test(txt)) {
+    dueAtMs = getNextIstHourMs(nowMs, 10, 30, true);
+    timingLabel = 'tomorrow';
+  } else if (daysM) {
+    const n = Math.max(1, Math.min(90, Number(daysM[1]) || 3));
+    dueAtMs = nowMs + n * 24 * 3600 * 1000;
+    timingLabel = `in ${n} day${n > 1 ? 's' : ''}`;
+  } else if (/\b(few days|konja day|konjam day|konjam naal|couple of days|some days)\b|சில\s*நாள்/i.test(txt)) {
+    dueAtMs = nowMs + 3 * 24 * 3600 * 1000;
+    timingLabel = 'in 3 days';
+  } else if (weeksM || /\bnext week\b|அடுத்த\s*வாரம்/i.test(txt)) {
+    const w = weeksM ? Math.max(1, Math.min(12, Number(weeksM[1]) || 1)) : 1;
+    dueAtMs = nowMs + w * 7 * 24 * 3600 * 1000;
+    timingLabel = w > 1 ? `in ${w} weeks` : 'next week';
+  } else if (monthsM || /\bnext month\b|அடுத்த\s*மாசம்/i.test(txt)) {
+    const mo = monthsM ? Math.max(1, Math.min(6, Number(monthsM[1]) || 1)) : 1;
+    dueAtMs = nowMs + mo * 30 * 24 * 3600 * 1000;
+    timingLabel = mo > 1 ? `in ${mo} months` : 'next month';
+  } else if (scenarioKey === 'busy_call_later') {
+    dueAtMs = nowMs + 4 * 3600 * 1000;
+    timingLabel = 'later today';
+  } else if (scenarioKey === 'buy_later') {
+    dueAtMs = nowMs + 5 * 24 * 3600 * 1000;
+    timingLabel = 'in 5 days';
+  } else {
+    dueAtMs = nowMs + 3 * 24 * 3600 * 1000;
+    timingLabel = 'in 3 days';
+  }
+
+  return {
+    shouldSchedule: true,
+    timingLabel,
+    dueAtMs,
+    dueAtLabel: formatIstShortLabel(dueAtMs)
+  };
+}
+
 function classifyClientReply(replyText = '', subject = '') {
   const txt = `${subject} ${replyText}`.toLowerCase().replace(/\s+/g, ' ').trim();
   if (!txt) return 'send_details_partner';
 
   // 10. OK / Interested / Ready
   if (/\b(ok|okay|yes|interested|sure|go ahead|let'?s do|lets do|proceed|ready|deal|call me|want this|i want|buy|confirm|sounds good|looks great|love it|done)\b|சரி|ஓகே|வேணும்|வாங்கிக்கிற|பண்ணலாம்|கால் பண்ணு|பேசுங்க|அனுப்புங்க போதும்|விருப்பம்/i.test(txt)) {
-    // Disambiguate "not interested" or "call me later"
     if (/\b(not interested|no thanks|don'?t want|dont want|don'?t need|dont need|stop|unsubscribe)\b|தேவையில்ல|வேண்டாம்|வேணாம்/i.test(txt)) {
       return 'not_interested';
     }
-    if (/\b(busy|later|next month|afterwards|some time)\b|பிஸி|அப்புறம்|பிறகு/i.test(txt)) {
-      return /\b(busy|driving|meeting|in a call)\b|பிஸி/i.test(txt) ? 'busy_call_later' : 'buy_later';
+    if (/\b(busy|later|next month|next week|tomorrow|tmrw|nalaiki|naalaiki|evening|morning|afterwards|some time|few days|konja day)\b|\d+\s*(?:days?|weeks?|months?|hrs?|hours?)|பிஸி|அப்புறம்|பிறகு|நாளை|மாலை/i.test(txt)) {
+      return /\b(busy|driving|meeting|in a call|evening|morning|call later|talk later)\b|பிஸி|மாலை|காலை/i.test(txt) ? 'busy_call_later' : 'buy_later';
     }
     return 'ok_interested_ready';
   }
@@ -62,12 +148,12 @@ function classifyClientReply(replyText = '', subject = '') {
   if (/\b(instagram|insta|facebook|whatsapp|social media|walk[- ]?in|word of mouth)\b|இன்ஸ்டா|வாட்ஸ்அப்/i.test(txt)) {
     return 'social_media_enough';
   }
-  // 9. Busy right now
-  if (/\b(busy|driving|travel|meeting|occupied|call later|talk later)\b|பிஸி|வேலைல இருக்கேன்/i.test(txt)) {
+  // 9. Busy right now or specific same-day/morning callback window
+  if (/\b(busy|driving|travel|meeting|occupied|call later|talk later|this evening|today evening|evening|tonight|tomorrow morning|next morning|message me tomorrow|nalaiki|naalaiki)\b|பிஸி|வேலைல இருக்கேன்|மாலை|காலை|நாளை/i.test(txt)) {
     return 'busy_call_later';
   }
-  // 4. Buy later / Next month
-  if (/\b(later|next month|next week|after|few months|not now|maybe later)\b|அப்புறம்|அடுத்த மாசம்|பிறகு/i.test(txt)) {
+  // 4. Buy later / N days / few days / Next week / Next month
+  if (/\b(later|next month|next week|after|few months|few days|konja day|konjam|not now|maybe later|tomorrow|tmrw|aprm)\b|\d+\s*(?:days?|weeks?|months?|naal|நாள்)|அப்புறம்|அடுத்த மாசம்|அடுத்த வாரம்|பிறகு|சில நாள்/i.test(txt)) {
     return 'buy_later';
   }
   // 8. Send details / Partner / Pricing
@@ -88,7 +174,7 @@ function buildContactBlock({ contactPhone, contactEmail }) {
   ].filter(Boolean).join('\n');
 }
 
-function buildFollowUpEmail({ scenarioKey = 'viewed_no_reply', lead = {}, contactPhone = '', contactEmail = 'vimal@vimsenterprise.com', publicOrigin = '' }) {
+function buildFollowUpEmail({ scenarioKey = 'viewed_no_reply', lead = {}, contactPhone = '', contactEmail = 'vimal@vimsenterprise.com', publicOrigin = '', timingLabel = '', dueAtLabel = '' }) {
   const meta = SCENARIO_MAP[scenarioKey] || SCENARIO_MAP.viewed_no_reply;
   const reg = normalizeRegionCode(lead.region);
   const biz = String(lead.businessName || 'Your Business').trim();
@@ -98,6 +184,10 @@ function buildFollowUpEmail({ scenarioKey = 'viewed_no_reply', lead = {}, contac
   const price = getOfferPricing(reg);
   const hasPrice = Boolean(price.regular && price.offer);
   const contactBlock = buildContactBlock({ contactPhone, contactEmail });
+  const timingAck = timingLabel ? ` ${timingLabel}` : ' when you\'re ready';
+  const timingScheduleLine = timingLabel
+    ? `We've noted your request and will send you a polite reminder ${timingLabel}${dueAtLabel ? ` (${dueAtLabel})` : ''}.`
+    : `We'll keep your live preview saved and follow up gently in a few days.`;
 
   const enTemplates = {
     viewed_no_reply: {
@@ -113,8 +203,8 @@ function buildFollowUpEmail({ scenarioKey = 'viewed_no_reply', lead = {}, contac
       body: `Hi ${biz} Team,\n\nTotally glad you already have a site live! We built this 2026 preview specifically to compare mobile speed, instant WhatsApp/call booking, and local SEO conversion without touching your current domain:\n\n👉 Side-by-Side Preview: ${liveUrl}\n\n${hasPrice ? `Normally ${price.regular}, currently ${price.offer} all-inclusive if you decide to upgrade. ` : ''}Happy to tweak anything you want to test.\n\n${contactBlock}\n\nBest regards,\nVIMS Enterprise Web Studio`
     },
     buy_later: {
-      subject: `Saved ${biz}'s preview for when you're ready`,
-      body: `Hi ${biz} Team,\n\nNo rush at all — completely understand your timing! We'll keep ${biz}'s live 2026 preview saved right here so you or your team can revisit it anytime next month:\n\n👉 Saved Link: ${liveUrl}\n\nWhenever you're ready to go live${hasPrice ? ` (at our ${price.offer} offer)` : ''}, just reply to this thread or reach out directly:\n${contactBlock}\n\nBest regards,\nVIMS Enterprise Web Studio`
+      subject: `Noted! Saved ${biz}'s preview — we'll check back${timingAck}`,
+      body: `Hi ${biz} Team,\n\nNo rush at all — completely understand your timing! ${timingScheduleLine}\n\nUntil then, ${biz}'s live 2026 preview stays saved right here whenever you want a look:\n👉 Saved Link: ${liveUrl}\n\nWhenever you're ready to go live${hasPrice ? ` (at our ${price.offer} offer)` : ''}, just reply to this thread or reach out directly:\n${contactBlock}\n\nBest regards,\nVIMS Enterprise Web Studio`
     },
     no_budget: {
       subject: `Flexible milestone / starter option for ${biz}`,
@@ -133,8 +223,8 @@ function buildFollowUpEmail({ scenarioKey = 'viewed_no_reply', lead = {}, contac
       body: `Hi ${biz} Team,\n\nHere's a quick summary you can forward to your partner or team:\n\n• Live Interactive Preview: ${liveUrl}\n• Included: Mobile-first 5-page site, Instant Booking/Enquiry Desk, Embedded Google Map, SEO Setup, Brochure PDF & Order/Enquiry Flow.\n• Launch Time: Live on your custom domain within 24–48 hours.\n${hasPrice ? `• Year-End Offer: ${price.offer} all-inclusive (Regularly ${price.regular}).\n` : ''}\nHappy to jump on a quick call if your partner has questions:\n${contactBlock}\n\nBest regards,\nVIMS Enterprise Web Studio`
     },
     busy_call_later: {
-      subject: `Sorry for catching you busy — when works best for ${biz}?`,
-      body: `Hi ${biz} Team,\n\nApologies for interrupting a busy day! Just reply with a convenient time (or drop your best callback number), and we'll reach out then.\n\nSaved Preview: ${liveUrl}\n${contactBlock}\n\nBest regards,\nVIMS Enterprise Web Studio`
+      subject: `No problem ${biz} — we'll reach back${timingAck}`,
+      body: `Hi ${biz} Team,\n\nApologies for catching you during a busy moment! ${timingLabel ? `Got it — we've scheduled a polite check-in for **${timingLabel}**${dueAtLabel ? ` (${dueAtLabel})` : ''}.` : `Just reply whenever a quick call or message works best for you.`}\n\nSaved Preview: ${liveUrl}\n${contactBlock}\n\nBest regards,\nVIMS Enterprise Web Studio`
     },
     ok_interested_ready: {
       subject: `🔥 Awesome! Let's take ${biz}'s new website live`,
@@ -152,6 +242,25 @@ function buildFollowUpEmail({ scenarioKey = 'viewed_no_reply', lead = {}, contac
     isCompleted: meta.key === 'ok_interested_ready',
     subject: chosen.subject,
     body: chosen.body
+  };
+}
+
+function buildScheduledReminderEmail({ lead = {}, scenarioKey = 'buy_later', timingLabel = 'as requested', contactPhone = '', contactEmail = 'vimal@vimsenterprise.com', publicOrigin = '' }) {
+  const reg = normalizeRegionCode(lead.region);
+  const biz = String(lead.businessName || 'Your Business').trim();
+  const slugKey = lead.shortSubdomain || lead.slug || lead.id || 'preview';
+  const base = (publicOrigin || 'https://4600-agrhjgwqzdqp7xrh3u7xa3vywi.instabox.tech').replace(/\/$/, '');
+  const liveUrl = lead.deployedLiveUrl || `${base}/hosted/${slugKey}`;
+  const price = getOfferPricing(reg);
+  const hasPrice = Boolean(price.regular && price.offer);
+  const contactBlock = buildContactBlock({ contactPhone, contactEmail });
+  const isCallback = scenarioKey === 'busy_call_later';
+
+  return {
+    subject: isCallback
+      ? `Following up ${timingLabel} for ${biz} — quick live preview link`
+      : `Gentle reminder (${timingLabel}): ${biz}'s live 2026 website preview`,
+    body: `Hi ${biz} Team,\n\nChecking back in ${timingLabel || 'today'} just as we promised earlier!\n\nYour custom 2026 website preview for ${biz} is still live and ready whenever you'd like to review it or request any changes:\n\n👉 Live Preview: ${liveUrl}\n\n${hasPrice ? `As a quick note, our Year-End Offer (${price.offer} all-inclusive, regularly ${price.regular}) is still open for ${biz}.\n\n` : ''}If you're ready to get started or need a few more days, just hit reply or call/WhatsApp anytime:\n${contactBlock}\n\nBest regards,\nVIMS Enterprise Web Studio`
   };
 }
 
@@ -262,7 +371,9 @@ function fetchBillionMailInboxReplies({ host, user, pass, limit = 15 }) {
 module.exports = {
   REPLY_SCENARIOS,
   SCENARIO_MAP,
+  parseRequestedTiming,
   classifyClientReply,
   buildFollowUpEmail,
+  buildScheduledReminderEmail,
   fetchBillionMailInboxReplies
 };

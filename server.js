@@ -720,7 +720,7 @@ function recordClientViewNotification(lead, viaLabel = 'email') {
   } catch (e) {}
 }
 
-async function sendFollowUpToLead({ lead, scenarioKey = 'viewed_no_reply', customSubject = '', customBody = '', recipientEmail = '', notificationId = null }) {
+async function sendFollowUpToLead({ lead, scenarioKey = 'viewed_no_reply', customSubject = '', customBody = '', recipientEmail = '', notificationId = null, timingLabel = '', dueAtLabel = '' }) {
   if (!lead) return { ok: false, error: 'Business not found' };
   const cfg = getContactConfig();
   const toAddr = String(recipientEmail || lead.lastSentEmail || (Array.isArray(lead.sentRecipients) && lead.sentRecipients[0]) || lead.ownerEmail || lead.email || '').trim();
@@ -731,7 +731,9 @@ async function sendFollowUpToLead({ lead, scenarioKey = 'viewed_no_reply', custo
     lead,
     contactPhone: cfg.contactPhone,
     contactEmail: cfg.contactEmail,
-    publicOrigin: INSTABOX_PUBLIC_URL
+    publicOrigin: INSTABOX_PUBLIC_URL,
+    timingLabel,
+    dueAtLabel
   });
   const finalSubj = String(customSubject || draft.subject || '').trim();
   const finalBody = String(customBody || draft.body || '').trim();
@@ -775,6 +777,29 @@ async function sendFollowUpToLead({ lead, scenarioKey = 'viewed_no_reply', custo
     subject: finalSubj
   });
   if (lead.emailSendHistory.length > 20) lead.emailSendHistory = lead.emailSendHistory.slice(0, 20);
+  if (draft.scenarioKey === 'not_interested' || draft.scenarioKey === 'ok_interested_ready') {
+    engineDb.cancelPendingReminders(lead.id);
+    lead.nextReminderAt = null;
+    lead.nextReminderTiming = null;
+  } else if (timingLabel || ['buy_later', 'busy_call_later', 'send_details_partner'].includes(draft.scenarioKey)) {
+    const tNext = timingLabel && dueAtLabel
+      ? { shouldSchedule: true, timingLabel, dueAtLabel, dueAtMs: followUpEngine.parseRequestedTiming(timingLabel, draft.scenarioKey).dueAtMs }
+      : followUpEngine.parseRequestedTiming('', draft.scenarioKey);
+    if (tNext.shouldSchedule) {
+      lead.nextReminderAt = tNext.dueAtLabel;
+      lead.nextReminderTiming = tNext.timingLabel;
+      engineDb.scheduleLeadReminder({
+        leadId: lead.id,
+        businessName: lead.businessName,
+        recipientEmail: toAddr,
+        scenarioKey: draft.scenarioKey,
+        timingLabel: tNext.timingLabel,
+        clientReplySnippet: lead.clientReplyText || finalSubj,
+        dueAtMs: tNext.dueAtMs,
+        dueAtLabel: tNext.dueAtLabel
+      });
+    }
+  }
   engineDb.upsertBusiness(lead);
   engineDb.logTrackingEvent(lead.id, 'followup_sent', { scenarioKey: draft.scenarioKey, to: toAddr, smtpOk: !!smtpResult.ok });
   if (notificationId) engineDb.markNotificationReplySent(notificationId);
@@ -821,12 +846,15 @@ async function syncInboxRepliesNow() {
       if (!matchedLead) continue;
 
       const scenarioKey = followUpEngine.classifyClientReply(msg.replyText, msg.subject);
+      const timing = followUpEngine.parseRequestedTiming(msg.replyText, scenarioKey);
       const draft = followUpEngine.buildFollowUpEmail({
         scenarioKey,
         lead: matchedLead,
         contactPhone: cfg.contactPhone,
         contactEmail: cfg.contactEmail,
-        publicOrigin: INSTABOX_PUBLIC_URL
+        publicOrigin: INSTABOX_PUBLIC_URL,
+        timingLabel: timing.timingLabel,
+        dueAtLabel: timing.dueAtLabel
       });
 
       const nowStr = formatIstTimeLabel();
@@ -836,15 +864,35 @@ async function syncInboxRepliesNow() {
       matchedLead.followUpScenario = scenarioKey;
       matchedLead.followUpScenarioLabel = draft.scenarioLabel;
       matchedLead.followUpStage = draft.isCompleted ? 'completed_ok' : `replied_${scenarioKey}`;
+      if (timing.shouldSchedule) {
+        matchedLead.nextReminderAt = timing.dueAtLabel;
+        matchedLead.nextReminderTiming = timing.timingLabel;
+        engineDb.scheduleLeadReminder({
+          leadId: matchedLead.id,
+          businessName: matchedLead.businessName,
+          recipientEmail: senderLower,
+          scenarioKey,
+          timingLabel: timing.timingLabel,
+          clientReplySnippet: matchedLead.clientReplyText,
+          dueAtMs: timing.dueAtMs,
+          dueAtLabel: timing.dueAtLabel
+        });
+      } else {
+        matchedLead.nextReminderAt = null;
+        matchedLead.nextReminderTiming = null;
+        engineDb.cancelPendingReminders(matchedLead.id);
+      }
       engineDb.upsertBusiness(matchedLead);
-      engineDb.logTrackingEvent(matchedLead.id, 'client_replied', { from: senderLower, scenarioKey, snippet: matchedLead.clientReplyText });
+      engineDb.logTrackingEvent(matchedLead.id, 'client_replied', { from: senderLower, scenarioKey, timingLabel: timing.timingLabel, dueAtLabel: timing.dueAtLabel, snippet: matchedLead.clientReplyText });
 
       let autoSent = false;
       if (cfg.followUpMode === 'auto') {
         const sRes = await sendFollowUpToLead({
           lead: matchedLead,
           scenarioKey,
-          recipientEmail: senderLower
+          recipientEmail: senderLower,
+          timingLabel: timing.timingLabel,
+          dueAtLabel: timing.dueAtLabel
         });
         autoSent = !!sRes.ok;
       }
@@ -857,8 +905,8 @@ async function syncInboxRepliesNow() {
         scenarioLabel: draft.scenarioLabel,
         title: draft.isCompleted
           ? `🔥 OK / READY! ${matchedLead.businessName} replied YES`
-          : `💬 ${matchedLead.businessName} replied (${draft.scenarioTag})`,
-        detail: `From ${senderLower} — "${String(matchedLead.clientReplyText || '').slice(0, 140)}"`,
+          : `💬 ${matchedLead.businessName} replied (${draft.scenarioTag}${timing.shouldSchedule ? ' • ⏰ ' + timing.timingLabel : ''})`,
+        detail: `From ${senderLower} — "${String(matchedLead.clientReplyText || '').slice(0, 120)}"${timing.shouldSchedule ? ` • Auto-Reminder: ${timing.dueAtLabel}` : ''}`,
         clientReply: matchedLead.clientReplyText,
         suggestedSubject: draft.subject,
         suggestedReply: draft.body,
@@ -886,6 +934,94 @@ async function syncInboxRepliesNow() {
     return { ok: false, processed: [], error: e.message };
   } finally {
     isInboxPollBusy = false;
+  }
+}
+
+let isReminderJobBusy = false;
+async function processDueScheduledReminders() {
+  if (isReminderJobBusy) return { ok: true, skipped: true, sentCount: 0 };
+  isReminderJobBusy = true;
+  try {
+    const due = engineDb.getDueScheduledReminders(Date.now());
+    if (!due.length) return { ok: true, sentCount: 0, results: [] };
+    const cfg = getContactConfig();
+    const results = [];
+    for (const rem of due) {
+      const lead = ALL_CATALOG_MAP.get(rem.leadId);
+      if (!lead || lead.followUpStage === 'completed_ok' || lead.followUpScenario === 'not_interested') {
+        engineDb.markScheduledReminderSent(rem.id, 'skipped_closed');
+        continue;
+      }
+      let effectiveScenario = rem.scenarioKey;
+      if (effectiveScenario === 'unopened_no_reply' && lead.emailStatus === 'viewed') {
+        effectiveScenario = 'viewed_no_reply';
+      }
+      const slugKey = lead.shortSubdomain || lead.slug || lead.id;
+      const previewHref = lead.deployedLiveUrl || `${INSTABOX_PUBLIC_URL}/hosted/${slugKey}`;
+      const remEmail = (effectiveScenario === 'viewed_no_reply' || effectiveScenario === 'unopened_no_reply')
+        ? followUpEngine.buildFollowUpEmail({
+            scenarioKey: effectiveScenario,
+            lead,
+            contactPhone: cfg.contactPhone,
+            contactEmail: cfg.contactEmail,
+            publicOrigin: INSTABOX_PUBLIC_URL
+          })
+        : followUpEngine.buildScheduledReminderEmail({
+            lead,
+            scenarioKey: effectiveScenario,
+            timingLabel: rem.timingLabel || 'as requested',
+            contactPhone: cfg.contactPhone,
+            contactEmail: cfg.contactEmail,
+            publicOrigin: INSTABOX_PUBLIC_URL
+          });
+
+      const smtpRes = await sendRealEmailViaGmail({
+        to: rem.recipientEmail,
+        subject: remEmail.subject,
+        bodyText: remEmail.body,
+        leadId: lead.id,
+        previewHref,
+        businessName: lead.businessName
+      });
+      const nowStr = formatIstTimeLabel();
+      engineDb.markScheduledReminderSent(rem.id, nowStr);
+      lead.nextReminderAt = null;
+      lead.nextReminderTiming = null;
+      lead.followUpSentAt = nowStr;
+      lead.emailSendHistory = Array.isArray(lead.emailSendHistory) ? lead.emailSendHistory : [];
+      lead.emailSendHistory.unshift({
+        to: rem.recipientEmail,
+        sentAt: `${nowStr} (⏰ Reminder: ${rem.timingLabel || effectiveScenario})`,
+        liveUrl: previewHref,
+        smtpOk: !!smtpRes.ok,
+        billionMailSentSynced: !!smtpRes.billionMailSentSynced,
+        sender: PRIMARY_COMPANY_EMAIL,
+        mailServer: BILLIONMAIL_HOST,
+        subject: remEmail.subject
+      });
+      if (lead.emailSendHistory.length > 20) lead.emailSendHistory = lead.emailSendHistory.slice(0, 20);
+      engineDb.upsertBusiness(lead);
+      engineDb.addNotification({
+        leadId: lead.id,
+        businessName: lead.businessName,
+        eventType: 'scheduled_reminder_sent',
+        scenarioKey: effectiveScenario,
+        scenarioLabel: `Scheduled Reminder (${rem.timingLabel || 'auto'})`,
+        title: `⏰ Auto-Reminder Sent to ${lead.businessName}`,
+        detail: `Sent (${rem.timingLabel || 'scheduled'}) to ${rem.recipientEmail}`,
+        suggestedSubject: remEmail.subject,
+        suggestedReply: remEmail.body,
+        recipientEmail: rem.recipientEmail,
+        replySent: 1,
+        isUrgent: 0
+      });
+      results.push({ id: rem.id, leadId: lead.id, businessName: lead.businessName, ok: !!smtpRes.ok });
+    }
+    return { ok: true, sentCount: results.filter(x => x.ok).length, results };
+  } catch (e) {
+    return { ok: false, sentCount: 0, error: e.message };
+  } finally {
+    isReminderJobBusy = false;
   }
 }
 
@@ -2876,7 +3012,11 @@ setTimeout(() => {
 
 setTimeout(() => {
   syncInboxRepliesNow().catch(() => {});
-  setInterval(() => { syncInboxRepliesNow().catch(() => {}); }, 60000);
+  processDueScheduledReminders().catch(() => {});
+  setInterval(() => {
+    syncInboxRepliesNow().catch(() => {});
+    processDueScheduledReminders().catch(() => {});
+  }, 60000);
 }, 8000);
 
 const server = http.createServer(async (req, res) => {
@@ -3880,13 +4020,25 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, statePayload);
   }
 
-  // GET /api/notifications — Live Viewed, Replied & OK Hot-Lead Alerts
+  // GET /api/notifications — Live Viewed, Replied, Scheduled Reminders & OK Hot-Lead Alerts
   if (req.method === 'GET' && pathname === '/api/notifications') {
+    const reminders = engineDb.listScheduledReminders(60);
     return sendJson(res, 200, {
       ok: true,
       unread: engineDb.getUnreadNotificationCount(),
       notifications: engineDb.listNotifications(80),
+      scheduledReminders: reminders,
+      pendingReminderCount: reminders.filter(r => r.status === 'pending').length,
       scenarios: followUpEngine.REPLY_SCENARIOS
+    });
+  }
+
+  // POST /api/reminders/run-due — Immediately send any due scheduled reminders now
+  if (req.method === 'POST' && pathname === '/api/reminders/run-due') {
+    const runRes = await processDueScheduledReminders();
+    return sendJson(res, 200, {
+      ...runRes,
+      scheduledReminders: engineDb.listScheduledReminders(60)
     });
   }
 
@@ -4614,6 +4766,19 @@ const server = http.createServer(async (req, res) => {
     if (lead.emailSendHistory.length > 20) lead.emailSendHistory = lead.emailSendHistory.slice(0, 20);
     if (smtpResult.ok) {
       engineDb.lockEmailedBusiness(lead, targetRecipientEmail, isAutoMode);
+      const tNoReply = followUpEngine.parseRequestedTiming('', 'unopened_no_reply');
+      lead.nextReminderAt = tNoReply.dueAtLabel;
+      lead.nextReminderTiming = tNoReply.timingLabel;
+      engineDb.scheduleLeadReminder({
+        leadId: lead.id,
+        businessName: lead.businessName,
+        recipientEmail: targetRecipientEmail,
+        scenarioKey: 'unopened_no_reply',
+        timingLabel: tNoReply.timingLabel,
+        clientReplySnippet: 'Initial website pitch sent — polite 3-day check-in queued if untouched',
+        dueAtMs: tNoReply.dueAtMs,
+        dueAtLabel: tNoReply.dueAtLabel
+      });
     }
     engineDb.upsertBusiness(lead);
     engineDb.logTrackingEvent(lead.id, 'email_sent', {
