@@ -47,6 +47,32 @@ db.exec(`
     sent_day TEXT DEFAULT (date('now', 'localtime')),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    lead_id TEXT NOT NULL,
+    business_name TEXT DEFAULT '',
+    event_type TEXT NOT NULL,
+    scenario_key TEXT DEFAULT '',
+    scenario_label TEXT DEFAULT '',
+    title TEXT NOT NULL,
+    detail TEXT DEFAULT '',
+    client_reply TEXT DEFAULT '',
+    suggested_subject TEXT DEFAULT '',
+    suggested_reply TEXT DEFAULT '',
+    recipient_email TEXT DEFAULT '',
+    reply_sent INTEGER DEFAULT 0,
+    is_urgent INTEGER DEFAULT 0,
+    is_read INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS processed_inbox_messages (
+    msg_id TEXT PRIMARY KEY,
+    lead_id TEXT DEFAULT '',
+    scenario_key TEXT DEFAULT '',
+    processed_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
 `);
 try { db.exec("ALTER TABLE sent_business_locks ADD COLUMN region TEXT DEFAULT 'TN'"); } catch (e) {}
 
@@ -375,6 +401,76 @@ function getSiteEnquiries(siteSlug) {
   `).all(String(siteSlug || ''));
 }
 
+function addNotification(item = {}) {
+  const res = db.prepare(`
+    INSERT INTO notifications (
+      lead_id, business_name, event_type, scenario_key, scenario_label,
+      title, detail, client_reply, suggested_subject, suggested_reply,
+      recipient_email, reply_sent, is_urgent, is_read
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+  `).run(
+    String(item.leadId || ''),
+    String(item.businessName || ''),
+    String(item.eventType || 'info'),
+    String(item.scenarioKey || ''),
+    String(item.scenarioLabel || ''),
+    String(item.title || 'Update'),
+    String(item.detail || ''),
+    String(item.clientReply || ''),
+    String(item.suggestedSubject || ''),
+    String(item.suggestedReply || ''),
+    String(item.recipientEmail || ''),
+    item.replySent ? 1 : 0,
+    item.isUrgent ? 1 : 0
+  );
+  return Number(res.lastInsertRowid || 0);
+}
+
+function listNotifications(limit = 60) {
+  return db.prepare(`
+    SELECT id, lead_id AS leadId, business_name AS businessName, event_type AS eventType,
+           scenario_key AS scenarioKey, scenario_label AS scenarioLabel,
+           title, detail, client_reply AS clientReply,
+           suggested_subject AS suggestedSubject, suggested_reply AS suggestedReply,
+           recipient_email AS recipientEmail, reply_sent AS replySent,
+           is_urgent AS isUrgent, is_read AS isRead, created_at AS createdAt
+    FROM notifications
+    ORDER BY id DESC
+    LIMIT ?
+  `).all(Math.max(1, Math.min(200, Number(limit) || 60)));
+}
+
+function getUnreadNotificationCount() {
+  const r = db.prepare('SELECT COUNT(*) AS cnt FROM notifications WHERE is_read = 0').get();
+  return r ? (Number(r.cnt) || 0) : 0;
+}
+
+function markNotificationsRead(id = null) {
+  if (id) {
+    db.prepare('UPDATE notifications SET is_read = 1 WHERE id = ?').run(Number(id));
+  } else {
+    db.prepare('UPDATE notifications SET is_read = 1 WHERE is_read = 0').run();
+  }
+}
+
+function markNotificationReplySent(id) {
+  if (!id) return;
+  db.prepare('UPDATE notifications SET reply_sent = 1, is_read = 1 WHERE id = ?').run(Number(id));
+}
+
+function isInboxMessageProcessed(msgId) {
+  if (!msgId) return false;
+  return Boolean(db.prepare('SELECT 1 FROM processed_inbox_messages WHERE msg_id = ? LIMIT 1').get(String(msgId)));
+}
+
+function markInboxMessageProcessed(msgId, leadId = '', scenarioKey = '') {
+  if (!msgId) return;
+  db.prepare(`
+    INSERT OR IGNORE INTO processed_inbox_messages (msg_id, lead_id, scenario_key)
+    VALUES (?, ?, ?)
+  `).run(String(msgId), String(leadId || ''), String(scenarioKey || ''));
+}
+
 module.exports = {
   db,
   DB_PATH,
@@ -398,5 +494,12 @@ module.exports = {
   logTrackingEvent,
   getDbStats,
   insertSiteEnquiry,
-  getSiteEnquiries
+  getSiteEnquiries,
+  addNotification,
+  listNotifications,
+  getUnreadNotificationCount,
+  markNotificationsRead,
+  markNotificationReplySent,
+  isInboxMessageProcessed,
+  markInboxMessageProcessed
 };

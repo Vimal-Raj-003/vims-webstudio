@@ -9,6 +9,7 @@ const { exec } = require('child_process');
 
 // Option 1 Modular Automation Engine (SQLite DB + Places Discovery + Deep Auditor + Live AI Builder + Vercel DNS Deployer)
 const engineDb = require('./engine/db');
+const followUpEngine = require('./engine/followUpEngine');
 const { discoverLivePlaces } = require('./engine/discover');
 const { crawlAndAuditBusinessWebsite: deepAuditWebsite } = require('./engine/auditor');
 const { generateWebsiteWithLiveAI } = require('./engine/aiBuilder');
@@ -116,7 +117,7 @@ const net = require('net');
 })();
 
 // Official BillionMail Outbound Mail Engine + InstaBox Live Hosting URL
-const INSTABOX_PUBLIC_URL = (process.env.INSTABOX_PUBLIC_URL || 'https://4600-agrdmvveixydgetclyc7gzeaju.instabox.tech').replace(/\/$/, '');
+const INSTABOX_PUBLIC_URL = (process.env.INSTABOX_PUBLIC_URL || 'https://4600-agrhjgwqzdqp7xrh3u7xa3vywi.instabox.tech').replace(/\/$/, '');
 const BILLIONMAIL_HOST = process.env.BILLIONMAIL_HOST || 'billionmail.vimsenterprise.com';
 const BILLIONMAIL_PORT = Number(process.env.BILLIONMAIL_PORT) || 465;
 const PRIMARY_COMPANY_EMAIL = process.env.BILLIONMAIL_USER || 'vimal@vimsenterprise.com';
@@ -679,6 +680,201 @@ async function sendRealEmailViaGmail(payload) {
     sentRes.billionMailSentSynced = !!sentSync.ok;
   }
   return sentRes;
+}
+
+function getContactConfig() {
+  const s = engineDb.getAllSettings();
+  return {
+    contactPhone: (s.vimsSupportPhone || process.env.VIMS_SUPPORT_PHONE || '').trim(),
+    followUpMode: (s.followUpMode || 'approve').trim() === 'auto' ? 'auto' : 'approve',
+    contactEmail: PRIMARY_COMPANY_EMAIL
+  };
+}
+
+function recordClientViewNotification(lead, viaLabel = 'email') {
+  if (!lead || !lead.id) return;
+  try {
+    const cfg = getContactConfig();
+    const draft = followUpEngine.buildFollowUpEmail({
+      scenarioKey: 'viewed_no_reply',
+      lead,
+      contactPhone: cfg.contactPhone,
+      contactEmail: cfg.contactEmail,
+      publicOrigin: INSTABOX_PUBLIC_URL
+    });
+    const toRecip = lead.lastSentEmail || (Array.isArray(lead.sentRecipients) && lead.sentRecipients[0]) || lead.ownerEmail || lead.email || '';
+    engineDb.addNotification({
+      leadId: lead.id,
+      businessName: lead.businessName || '',
+      eventType: 'email_viewed',
+      scenarioKey: 'viewed_no_reply',
+      scenarioLabel: draft.scenarioLabel,
+      title: `👁️ ${lead.businessName} viewed via ${viaLabel}`,
+      detail: `Recipient opened your email/link (${viaLabel}). Ready to send polite check-in follow-up.`,
+      suggestedSubject: draft.subject,
+      suggestedReply: draft.body,
+      recipientEmail: toRecip,
+      replySent: 0,
+      isUrgent: 0
+    });
+  } catch (e) {}
+}
+
+async function sendFollowUpToLead({ lead, scenarioKey = 'viewed_no_reply', customSubject = '', customBody = '', recipientEmail = '', notificationId = null }) {
+  if (!lead) return { ok: false, error: 'Business not found' };
+  const cfg = getContactConfig();
+  const toAddr = String(recipientEmail || lead.lastSentEmail || (Array.isArray(lead.sentRecipients) && lead.sentRecipients[0]) || lead.ownerEmail || lead.email || '').trim();
+  if (!toAddr || !toAddr.includes('@')) return { ok: false, error: 'No valid recipient email for follow-up' };
+
+  const draft = followUpEngine.buildFollowUpEmail({
+    scenarioKey,
+    lead,
+    contactPhone: cfg.contactPhone,
+    contactEmail: cfg.contactEmail,
+    publicOrigin: INSTABOX_PUBLIC_URL
+  });
+  const finalSubj = String(customSubject || draft.subject || '').trim();
+  const finalBody = String(customBody || draft.body || '').trim();
+  const slugKey = lead.shortSubdomain || lead.slug || lead.id;
+  const previewHref = lead.deployedLiveUrl || `${INSTABOX_PUBLIC_URL}/hosted/${slugKey}`;
+
+  const smtpResult = await sendRealEmailViaGmail({
+    to: toAddr,
+    subject: finalSubj,
+    bodyText: finalBody,
+    leadId: lead.id,
+    screenshotUrl: '',
+    previewHref,
+    businessName: lead.businessName
+  });
+
+  const nowStr = formatIstTimeLabel();
+  lead.followUpStage = draft.isCompleted ? 'completed_ok' : `followup_${draft.scenarioKey}`;
+  lead.followUpScenario = draft.scenarioKey;
+  lead.followUpScenarioLabel = draft.scenarioLabel;
+  lead.followUpSentAt = nowStr;
+  lead.followUpHistory = Array.isArray(lead.followUpHistory) ? lead.followUpHistory : [];
+  lead.followUpHistory.unshift({
+    scenarioKey: draft.scenarioKey,
+    scenarioLabel: draft.scenarioLabel,
+    sentAt: nowStr,
+    to: toAddr,
+    subject: finalSubj,
+    smtpOk: !!smtpResult.ok
+  });
+  if (lead.followUpHistory.length > 20) lead.followUpHistory = lead.followUpHistory.slice(0, 20);
+  engineDb.upsertBusiness(lead);
+  engineDb.logTrackingEvent(lead.id, 'followup_sent', { scenarioKey: draft.scenarioKey, to: toAddr, smtpOk: !!smtpResult.ok });
+  if (notificationId) engineDb.markNotificationReplySent(notificationId);
+  return { ok: !!smtpResult.ok, smtpResult, draft, lead };
+}
+
+let isInboxPollBusy = false;
+async function syncInboxRepliesNow() {
+  if (isInboxPollBusy) return { ok: true, skipped: true, processed: [] };
+  const pass = (process.env.BILLIONMAIL_PASS || BILLIONMAIL_PASS || '').trim();
+  if (!pass) return { ok: false, skipped: true, processed: [], error: 'Missing BILLIONMAIL_PASS' };
+  isInboxPollBusy = true;
+  try {
+    const inboxRes = await followUpEngine.fetchBillionMailInboxReplies({
+      host: BILLIONMAIL_HOST,
+      user: PRIMARY_COMPANY_EMAIL,
+      pass,
+      limit: 18
+    });
+    if (!inboxRes.ok || !Array.isArray(inboxRes.messages)) {
+      return { ok: false, processed: [], error: inboxRes.error || 'IMAP check failed' };
+    }
+    const cfg = getContactConfig();
+    const allTracked = getAllTrackedLeads();
+    const processed = [];
+
+    for (const msg of inboxRes.messages) {
+      const msgKey = (msg.messageId || `${msg.fromEmail}:${msg.subject}:${msg.date}`).trim();
+      if (!msgKey || engineDb.isInboxMessageProcessed(msgKey)) continue;
+
+      const senderLower = String(msg.fromEmail || '').toLowerCase();
+      const matchedLead = allTracked.find((l) => {
+        if (!l || l.emailStatus === 'not_sent') return false;
+        const candidates = [
+          l.lastSentEmail,
+          l.ownerEmail,
+          l.email,
+          ...(Array.isArray(l.sentRecipients) ? l.sentRecipients : [])
+        ].map((x) => String(x || '').toLowerCase().trim()).filter(Boolean);
+        if (candidates.includes(senderLower)) return true;
+        const bName = String(l.businessName || '').toLowerCase().trim();
+        return bName.length >= 4 && (msg.subject || '').toLowerCase().includes(bName);
+      });
+      if (!matchedLead) continue;
+
+      const scenarioKey = followUpEngine.classifyClientReply(msg.replyText, msg.subject);
+      const draft = followUpEngine.buildFollowUpEmail({
+        scenarioKey,
+        lead: matchedLead,
+        contactPhone: cfg.contactPhone,
+        contactEmail: cfg.contactEmail,
+        publicOrigin: INSTABOX_PUBLIC_URL
+      });
+
+      const nowStr = formatIstTimeLabel();
+      matchedLead.emailStatus = 'replied';
+      matchedLead.emailRepliedAt = nowStr;
+      matchedLead.clientReplyText = msg.replyText || msg.subject || 'Replied via email';
+      matchedLead.followUpScenario = scenarioKey;
+      matchedLead.followUpScenarioLabel = draft.scenarioLabel;
+      matchedLead.followUpStage = draft.isCompleted ? 'completed_ok' : `replied_${scenarioKey}`;
+      engineDb.upsertBusiness(matchedLead);
+      engineDb.logTrackingEvent(matchedLead.id, 'client_replied', { from: senderLower, scenarioKey, snippet: matchedLead.clientReplyText });
+
+      let autoSent = false;
+      if (cfg.followUpMode === 'auto') {
+        const sRes = await sendFollowUpToLead({
+          lead: matchedLead,
+          scenarioKey,
+          recipientEmail: senderLower
+        });
+        autoSent = !!sRes.ok;
+      }
+
+      engineDb.addNotification({
+        leadId: matchedLead.id,
+        businessName: matchedLead.businessName,
+        eventType: draft.isCompleted ? 'hot_ok_reply' : 'client_replied',
+        scenarioKey,
+        scenarioLabel: draft.scenarioLabel,
+        title: draft.isCompleted
+          ? `🔥 OK / READY! ${matchedLead.businessName} replied YES`
+          : `💬 ${matchedLead.businessName} replied (${draft.scenarioTag})`,
+        detail: `From ${senderLower} — "${String(matchedLead.clientReplyText || '').slice(0, 140)}"`,
+        clientReply: matchedLead.clientReplyText,
+        suggestedSubject: draft.subject,
+        suggestedReply: draft.body,
+        recipientEmail: senderLower,
+        replySent: autoSent ? 1 : 0,
+        isUrgent: draft.isUrgent ? 1 : 0
+      });
+
+      if (draft.isCompleted) {
+        const alertText = `🔥 HOT LEAD ACCEPTED!\nBusiness: ${matchedLead.businessName}\nClient Email: ${senderLower}\nClient Phone: ${matchedLead.phone || 'Check CRM'}\nClient Reply: ${matchedLead.clientReplyText}\n\n${autoSent ? 'Auto-reply with your contact details was already sent!' : 'Open VIMS WebStudio Notifications to 1-click send reply or call them immediately.'}`;
+        sendRealEmailViaGmail({
+          to: STUDIO_ADMIN_EMAIL,
+          subject: `🔥 HOT LEAD OK: ${matchedLead.businessName} wants to proceed!`,
+          bodyText: alertText,
+          leadId: matchedLead.id,
+          businessName: matchedLead.businessName
+        }).catch(() => {});
+      }
+
+      engineDb.markInboxMessageProcessed(msgKey, matchedLead.id, scenarioKey);
+      processed.push({ leadId: matchedLead.id, businessName: matchedLead.businessName, scenarioKey, autoSent });
+    }
+    return { ok: true, checkedCount: inboxRes.messages.length, processed };
+  } catch (e) {
+    return { ok: false, processed: [], error: e.message };
+  } finally {
+    isInboxPollBusy = false;
+  }
 }
 
 try {
@@ -2512,6 +2708,9 @@ function getEngineStatusSummary() {
     hasOpenaiKey: !!resolvedKeys.openaiKey,
     hasClaudeKey: !!resolvedKeys.claudeKey,
     hasVercelToken: !!(s.vercelToken && s.vercelToken.trim()),
+    vimsSupportPhone: (s.vimsSupportPhone || process.env.VIMS_SUPPORT_PHONE || '').trim(),
+    followUpMode: (s.followUpMode || 'approve').trim() === 'auto' ? 'auto' : 'approve',
+    unreadNotifications: engineDb.getUnreadNotificationCount(),
     dbStats: engineDb.getDbStats()
   };
 }
@@ -2713,6 +2912,11 @@ setTimeout(() => {
   setInterval(runBackgroundScannerTick, 4500);
 }, 1200);
 
+setTimeout(() => {
+  syncInboxRepliesNow().catch(() => {});
+  setInterval(() => { syncInboxRepliesNow().catch(() => {}); }, 60000);
+}, 8000);
+
 const server = http.createServer(async (req, res) => {
   res._req = req;
   const parsedUrl = new URL(req.url, `http://localhost:${PORT}`);
@@ -2903,14 +3107,19 @@ const server = http.createServer(async (req, res) => {
   // Option 1: POST /api/engine/settings — Persist API keys safely into SQLite
   if (req.method === 'POST' && pathname === '/api/engine/settings') {
     const body = await readJsonBody(req);
-    const allowed = ['googlePlacesKey', 'serperApiKey', 'geminiApiKey', 'openaiApiKey', 'claudeApiKey', 'vercelToken', 'billionMailApiKey', 'autoDailyCap'];
+    const allowed = ['googlePlacesKey', 'serperApiKey', 'geminiApiKey', 'openaiApiKey', 'claudeApiKey', 'vercelToken', 'billionMailApiKey', 'autoDailyCap', 'vimsSupportPhone', 'followUpMode'];
     for (const k of allowed) {
-      if (typeof body[k] === 'string' && body[k].trim()) {
-        if (k === 'autoDailyCap') {
-          const capNum = Math.max(5, Math.min(500, parseInt(body[k].trim(), 10) || 5));
-          engineDb.setSetting('autoDailyCap', String(capNum));
-        } else {
-          engineDb.setSetting(k, body[k].trim());
+      if (typeof body[k] === 'string') {
+        const val = body[k].trim();
+        if (k === 'vimsSupportPhone' || k === 'followUpMode') {
+          engineDb.setSetting(k, val);
+        } else if (val) {
+          if (k === 'autoDailyCap') {
+            const capNum = Math.max(5, Math.min(500, parseInt(val, 10) || 5));
+            engineDb.setSetting('autoDailyCap', String(capNum));
+          } else {
+            engineDb.setSetting(k, val);
+          }
         }
       }
     }
@@ -3045,11 +3254,13 @@ const server = http.createServer(async (req, res) => {
     const leadId = pathname.replace('/api/track/open/', '').replace(/\.gif$/i, '').trim();
     const lead = ALL_CATALOG_MAP.get(leadId);
     if (lead && lead.emailStatus && lead.emailStatus !== 'not_sent') {
-      if (lead.emailStatus === 'sent') lead.emailStatus = 'viewed';
+      const wasFirstView = lead.emailStatus === 'sent';
+      if (wasFirstView) lead.emailStatus = 'viewed';
       if (!lead.emailViewedAt) lead.emailViewedAt = formatIstTimeLabel();
       lead.emailViewCount = (Number(lead.emailViewCount) || 0) + 1;
       engineDb.upsertBusiness(lead);
       engineDb.logTrackingEvent(leadId, 'email_opened', { ua: req.headers['user-agent'] || '' });
+      if (wasFirstView) recordClientViewNotification(lead, 'email pixel');
     }
     res.writeHead(200, { 'Content-Type': 'image/gif', 'Cache-Control': 'no-store' });
     return res.end(TRANSPARENT_GIF_1X1);
@@ -3061,10 +3272,12 @@ const server = http.createServer(async (req, res) => {
     const lead = ALL_CATALOG_MAP.get(leadId);
     if (lead) {
       if (lead.emailStatus && lead.emailStatus !== 'not_sent') {
-        if (lead.emailStatus === 'sent') lead.emailStatus = 'viewed';
+        const wasFirstView = lead.emailStatus === 'sent';
+        if (wasFirstView) lead.emailStatus = 'viewed';
         if (!lead.emailViewedAt) lead.emailViewedAt = formatIstTimeLabel();
         lead.emailViewCount = (Number(lead.emailViewCount) || 0) + 1;
         engineDb.upsertBusiness(lead);
+        if (wasFirstView) recordClientViewNotification(lead, 'preview link click');
       }
       engineDb.logTrackingEvent(leadId, 'preview_clicked', { ua: req.headers['user-agent'] || '' });
       res.writeHead(302, { Location: `/hosted/${lead.slug}` });
@@ -3166,11 +3379,13 @@ const server = http.createServer(async (req, res) => {
         const matchesExplicitLid = Boolean(qLid && (qLid === lead.id || qLid === lead.slug));
         const isDirectCustomerVisit = !isStudioPreview && !isAutomatedProbe && fetchDest !== 'iframe';
         if (matchesExplicitLid || (lead.emailStatus === 'sent' && isDirectCustomerVisit)) {
-          if (lead.emailStatus === 'sent') lead.emailStatus = 'viewed';
+          const wasFirstView = lead.emailStatus === 'sent';
+          if (wasFirstView) lead.emailStatus = 'viewed';
           if (!lead.emailViewedAt) lead.emailViewedAt = formatIstTimeLabel();
           lead.emailViewCount = (Number(lead.emailViewCount) || 0) + 1;
           engineDb.upsertBusiness(lead);
           engineDb.logTrackingEvent(lead.id, 'email_link_opened', { ua, ip: sec.getClientIp(req), via: matchesExplicitLid ? 'lid' : 'direct' });
+          if (wasFirstView) recordClientViewNotification(lead, 'live website visit');
         }
       } catch (e) {}
     }
@@ -3676,8 +3891,11 @@ const server = http.createServer(async (req, res) => {
         autoByRegionToday: engineDb.getAutoSentCountsByRegionToday(),
         autoDailyCap: Math.max(5, Math.min(500, parseInt(engineDb.getSetting('autoDailyCap', '5'), 10) || 5)),
         clientsViewed: viewedLeads.length,
-        clientsReplied: repliedLeads.length
+        clientsReplied: repliedLeads.length,
+        unreadNotifications: engineDb.getUnreadNotificationCount()
       },
+      notifications: engineDb.listNotifications(30),
+      followUpScenarios: followUpEngine.REPLY_SCENARIOS,
       regionCategories,
       leads: displayedLeads.map(slimLead),
       allLeads: builtAndTrackedLeads,
@@ -3698,6 +3916,89 @@ const server = http.createServer(async (req, res) => {
       return res.end(gz);
     }
     return sendJson(res, 200, statePayload);
+  }
+
+  // GET /api/notifications — Live Viewed, Replied & OK Hot-Lead Alerts
+  if (req.method === 'GET' && pathname === '/api/notifications') {
+    return sendJson(res, 200, {
+      ok: true,
+      unread: engineDb.getUnreadNotificationCount(),
+      notifications: engineDb.listNotifications(80),
+      scenarios: followUpEngine.REPLY_SCENARIOS
+    });
+  }
+
+  // POST /api/notifications/read — Mark 1 or all notifications read
+  if (req.method === 'POST' && pathname === '/api/notifications/read') {
+    const body = await readJsonBody(req);
+    engineDb.markNotificationsRead(body.id || null);
+    return sendJson(res, 200, { ok: true, unread: engineDb.getUnreadNotificationCount() });
+  }
+
+  // POST /api/followup/preview — Preview tailored reply for any of the 10 client scenarios
+  if (req.method === 'POST' && pathname === '/api/followup/preview') {
+    const body = await readJsonBody(req);
+    const lead = ALL_CATALOG_MAP.get(body.leadId);
+    if (!lead) return sendJson(res, 404, { ok: false, error: 'Business not found' });
+    const cfg = getContactConfig();
+    const preview = followUpEngine.buildFollowUpEmail({
+      scenarioKey: body.scenarioKey || 'viewed_no_reply',
+      lead,
+      contactPhone: cfg.contactPhone,
+      contactEmail: cfg.contactEmail,
+      publicOrigin: INSTABOX_PUBLIC_URL
+    });
+    return sendJson(res, 200, { ok: true, preview });
+  }
+
+  // POST /api/followup/send — Send 1-click matched follow-up via BillionMail
+  if (req.method === 'POST' && pathname === '/api/followup/send') {
+    const body = await readJsonBody(req);
+    const lead = ALL_CATALOG_MAP.get(body.leadId);
+    if (!lead) return sendJson(res, 404, { ok: false, error: 'Business not found' });
+    const result = await sendFollowUpToLead({
+      lead,
+      scenarioKey: body.scenarioKey || 'viewed_no_reply',
+      customSubject: body.customSubject || '',
+      customBody: body.customBody || '',
+      recipientEmail: body.recipientEmail || '',
+      notificationId: body.notificationId || null
+    });
+    return sendJson(res, result.ok ? 200 : 500, {
+      ok: result.ok,
+      smtpResult: result.smtpResult,
+      lead: result.lead,
+      error: result.error || result.smtpResult?.error
+    });
+  }
+
+  // POST /api/followup/check-replies — Immediately scan BillionMail INBOX for client replies
+  if (req.method === 'POST' && pathname === '/api/followup/check-replies') {
+    const syncRes = await syncInboxRepliesNow();
+    return sendJson(res, 200, {
+      ...syncRes,
+      unread: engineDb.getUnreadNotificationCount(),
+      notifications: engineDb.listNotifications(40)
+    });
+  }
+
+  // POST /api/followup/send-pending-checkins — Polite check-in to viewed/unopened leads without follow-up yet
+  if (req.method === 'POST' && pathname === '/api/followup/send-pending-checkins') {
+    const body = await readJsonBody(req);
+    const mode = body.mode || 'viewed';
+    const targets = getAllTrackedLeads().filter((l) => {
+      if (!l || l.emailStatus === 'not_sent' || l.emailStatus === 'replied' || l.followUpSentAt) return false;
+      if (mode === 'viewed') return l.emailStatus === 'viewed';
+      if (mode === 'unopened') return l.emailStatus === 'sent';
+      return l.emailStatus === 'viewed' || l.emailStatus === 'sent';
+    }).slice(0, 20);
+    const results = [];
+    for (const l of targets) {
+      const sk = l.emailStatus === 'viewed' ? 'viewed_no_reply' : 'unopened_no_reply';
+      const r = await sendFollowUpToLead({ lead: l, scenarioKey: sk });
+      results.push({ leadId: l.id, businessName: l.businessName, scenarioKey: sk, ok: r.ok });
+    }
+    return sendJson(res, 200, { ok: true, sentCount: results.filter(x => x.ok).length, totalTried: results.length, results });
   }
 
   // GET /api/country-send-report — Date-wise & Country-wise sent emails + website links for TN, DUBAI, AU, US

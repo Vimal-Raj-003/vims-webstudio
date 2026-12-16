@@ -1083,6 +1083,15 @@
             </svg>
           </button>
 
+          <!-- 3b. Live Email & Reply Notifications Bell (Box-Free) -->
+          <button type="button" id="notif-bell-btn" class="icon-only-btn" style="position:relative;" onclick="openNotificationsModal()" data-tip="Notifications (Viewed & Replies)" aria-label="Notifications">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            <span id="notif-bell-badge" class="hidden" style="position:absolute;top:-3px;right:-3px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#ef4444;color:#fff;font-size:0.65rem;font-weight:800;display:inline-flex;align-items:center;justify-content:center;line-height:1;">0</span>
+          </button>
+
           <!-- 4. Settings Gear Icon (Box-Free) -->
           <button type="button" class="icon-only-btn" onclick="openEngineSettingsModal()" data-tip="Settings" aria-label="Settings">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
@@ -1402,6 +1411,59 @@
     </main>
   </div>
 
+  <!-- LIVE NOTIFICATIONS MODAL (VIEWED, REPLIED #1-#10, HOT OK LEADS) -->
+  <div id="notifications-modal" class="studio-modal-backdrop hidden" onclick="if(event.target===this) closeNotificationsModal()">
+    <div class="studio-modal-card" style="max-width:760px;width:95vw;max-height:86vh;overflow-y:auto;">
+      <div class="studio-modal-head" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div>
+          <h3 style="font-size:1rem;font-weight:800;color:var(--ink);margin:0;">🔔 Client Views, Replies &amp; Follow-up Alerts</h3>
+          <p style="font-size:0.74rem;color:var(--ink-muted);margin:2px 0 0;">Live email opens, link visits, 10-scenario client replies &amp; hot leads ready to call.</p>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <button type="button" class="btn-ghost sm" onclick="triggerCheckInboxReplies(this)">↻ Check Replies</button>
+          <button type="button" class="btn-ghost sm" onclick="markAllNotificationsRead()">✓ Mark Read</button>
+          <button type="button" class="btn-ghost sm" onclick="closeNotificationsModal()">✕</button>
+        </div>
+      </div>
+      <div id="notifications-list-body" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+
+  <!-- 10-SCENARIO FOLLOW-UP COMPOSER MODAL -->
+  <div id="followup-composer-modal" class="studio-modal-backdrop hidden" onclick="if(event.target===this) closeFollowUpComposer()">
+    <div class="studio-modal-card" style="max-width:700px;width:95vw;max-height:88vh;overflow-y:auto;">
+      <div class="studio-modal-head" style="justify-content:space-between;align-items:center;">
+        <div>
+          <h3 id="fu-modal-title" style="font-size:1rem;font-weight:800;color:var(--ink);margin:0;">⚡ Send Tailored Follow-Up (10 Scenarios)</h3>
+          <p id="fu-modal-sub" style="font-size:0.74rem;color:var(--ink-muted);margin:2px 0 0;">Pick the client situation — subject &amp; reply auto-load in TN Tamil or EN.</p>
+        </div>
+        <button type="button" class="btn-ghost sm" onclick="closeFollowUpComposer()">✕</button>
+      </div>
+      <div class="engine-form-grid" style="margin-top:10px;">
+        <div class="field-block" style="grid-column:1 / -1;">
+          <label class="mini-label">CLIENT REPLY / SITUATION SCENARIO (1–10)</label>
+          <select id="fu-scenario-select" class="field-input" onchange="refreshFollowUpDraft()"></select>
+        </div>
+        <div class="field-block" style="grid-column:1 / -1;">
+          <label class="mini-label">RECIPIENT EMAIL ID</label>
+          <input type="email" id="fu-recipient-input" class="field-input" placeholder="client@example.com" />
+        </div>
+        <div class="field-block" style="grid-column:1 / -1;">
+          <label class="mini-label">FOLLOW-UP SUBJECT</label>
+          <input type="text" id="fu-subject-input" class="field-input" />
+        </div>
+        <div class="field-block" style="grid-column:1 / -1;">
+          <label class="mini-label">FOLLOW-UP MESSAGE BODY (WITH LIVE LINK &amp; YOUR CONTACT)</label>
+          <textarea id="fu-body-input" class="field-input" rows="9" style="min-height:190px;resize:vertical;font-family:inherit;line-height:1.5;"></textarea>
+        </div>
+      </div>
+      <div class="studio-modal-foot" style="justify-content:space-between;margin-top:12px;">
+        <button type="button" class="btn-ghost sm" onclick="closeFollowUpComposer()">Cancel</button>
+        <button type="button" id="fu-send-btn" class="btn-green" onclick="sendComposedFollowUp()">✉️ Send Follow-Up via BillionMail</button>
+      </div>
+    </div>
+  </div>
+
   <!-- SETTINGS MODAL -->
   <div id="engine-settings-modal" class="studio-modal-backdrop hidden" onclick="if(event.target===this) closeEngineSettingsModal()">
     <div class="studio-modal-card">
@@ -1448,6 +1510,17 @@
           </select>
           <div id="cfg-country-quota-strip" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
         </div>
+        <div class="field-block">
+          <label class="mini-label">DIRECT CALL / WHATSAPP NUMBER (FOR "OK" REPLIES)</label>
+          <input type="text" id="cfg-vims-phone" class="field-input" placeholder="+91 98400 00000" />
+        </div>
+        <div class="field-block">
+          <label class="mini-label">10-SCENARIO FOLLOW-UP MODE</label>
+          <select id="cfg-followup-mode" class="field-input">
+            <option value="approve">1-Click Approve Draft in Alerts (Safe)</option>
+            <option value="auto">Auto-Send Follow-Ups Automatically</option>
+          </select>
+        </div>
         <div class="field-block" style="grid-column:1 / -1;">
           <label class="mini-label">VERCEL TOKEN</label>
           <input type="password" id="cfg-vercel-token" class="field-input" placeholder="Optional" />
@@ -1461,6 +1534,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261214_green_signal_v1"></script>
+  <script src="app.js?v=20261215_followup10_v1"></script>
 </body>
 </html>

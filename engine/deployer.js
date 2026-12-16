@@ -49,8 +49,8 @@ function instaboxApiRequest(apiKey, method, apiPath, bodyBufOrObj, extraHeaders 
 // Auto-sync any generated website folder from Localhost straight into InstaBox machine 'sri' via binary PUT /files!
 async function syncSiteFolderToInstaBox({ slug, shortSubdomain, siteDir }) {
   const apiKey = (process.env.INSTABOX_API_KEY || '').trim();
-  const machineId = (process.env.INSTABOX_MACHINE_ID || 'm_agrdmvveixydgetclyc7gzeaju').trim();
-  const publicBase = (process.env.INSTABOX_PUBLIC_URL || 'https://4600-agrdmvveixydgetclyc7gzeaju.instabox.tech').replace(/\/$/, '');
+  const machineId = (process.env.INSTABOX_MACHINE_ID || 'm_agrhjgwqzdqp7xrh3u7xa3vywi').trim();
+  const publicBase = (process.env.INSTABOX_PUBLIC_URL || 'https://4600-agrhjgwqzdqp7xrh3u7xa3vywi.instabox.tech').replace(/\/$/, '');
   const cleanSlug = String(slug || '').replace(/[^a-zA-Z0-9_-]/g, '');
   const cleanAlias = String(shortSubdomain || slug || '').replace(/[^a-zA-Z0-9_-]/g, '');
 
@@ -122,7 +122,7 @@ async function syncSiteFolderToInstaBox({ slug, shortSubdomain, siteDir }) {
 }
 
 function createVercelSubdomainRecord({ vercelToken, baseDomain, shortSubdomain, targetIp }) {
-  const publicBase = (process.env.INSTABOX_PUBLIC_URL || 'https://4600-agrdmvveixydgetclyc7gzeaju.instabox.tech').replace(/\/$/, '');
+  const publicBase = (process.env.INSTABOX_PUBLIC_URL || 'https://4600-agrhjgwqzdqp7xrh3u7xa3vywi.instabox.tech').replace(/\/$/, '');
   const cleanAlias = String(shortSubdomain || '').replace(/[^a-zA-Z0-9_-]/g, '');
   return Promise.resolve({
     ok: true,

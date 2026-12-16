@@ -695,7 +695,7 @@ function buildClientClosingSeoReport(lead = {}, { port = 4600 } = {}) {
     searchNum: rev.searchNum,
     cleanDomain,
     oldWebsiteUrl: hasOldWeb ? lead.oldWebsiteUrl : 'No Official Website',
-    newPreviewUrl: lead.deployedLiveUrl || `https://4600-agrdmvveixydgetclyc7gzeaju.instabox.tech/hosted/${slug}`,
+    newPreviewUrl: lead.deployedLiveUrl || `${(process.env.INSTABOX_PUBLIC_URL || 'https://4600-agrhjgwqzdqp7xrh3u7xa3vywi.instabox.tech').replace(/\/$/, '')}/hosted/${slug}`,
     beforeScore,
     afterScore,
     monthlySearches: rev.monthlySearches,

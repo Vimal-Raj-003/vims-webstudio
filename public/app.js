@@ -14,7 +14,7 @@ let buildStartTime = 0;
 let recognition = null;
 let isRecordingVoice = false;
 let studioAuthenticated = false;
-const INSTABOX_HOST_ORIGIN = 'https://4600-agrdmvveixydgetclyc7gzeaju.instabox.tech';
+const INSTABOX_HOST_ORIGIN = (window.location.origin && /^https?:\/\//i.test(window.location.origin)) ? window.location.origin.replace(/\/$/, '') : 'https://4600-agrhjgwqzdqp7xrh3u7xa3vywi.instabox.tech';
 const clearedBox1LeadIds = new Set(JSON.parse(localStorage.getItem('vims_cleared_box1_ids') || '[]'));
 const saveClearedBox1 = () => { try { localStorage.setItem('vims_cleared_box1_ids', JSON.stringify(Array.from(clearedBox1LeadIds))); } catch (e) {} };
 window.handleBox1EmailInput = function handleBox1EmailInput(leadId, val) {
@@ -237,12 +237,14 @@ window.logoutStudioAdmin = async function logoutStudioAdmin() {
 
   setInterval(() => {
     if (!studioAuthenticated) return;
-    // Poll quietly when Email Outcome is open OR when background 38-district mokka scanner is actively discovering!
+    // Poll quietly when Email Outcome is open OR when background scanner is running, plus notifications pulse
     const isBuildingNow = Object.values(liveBuildStageMap).some(v => v >= 1 && v < 10);
     if (!isBuildingNow && (activeInspectorTab === 'outcome' || (appState && appState.scannerState && appState.scannerState.running))) {
       fetchState();
+    } else if (!isBuildingNow) {
+      pollNotificationsLightly();
     }
-  }, 6000);
+  }, 8000);
 });
 
 // ============================================================================
@@ -2519,6 +2521,7 @@ function renderAll() {
   renderRadar();
   renderLibrary();
   renderPipelineAndInspector();
+  if (typeof updateNotificationBellUi === 'function') updateNotificationBellUi();
 }
 
 function renderSidebarPulse() {
@@ -3539,6 +3542,14 @@ function renderInspectorContent() {
           : sortedRows;
 
     panel.innerHTML = `
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+        <span style="font-size:0.76rem;font-weight:700;color:var(--ink-muted);">Live BillionMail Open, Click, Viewed Check-in &amp; 10-Scenario Reply Tracker</span>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <button type="button" class="btn-ghost sm" onclick="triggerCheckInboxReplies(this)">↻ Check Client Replies</button>
+          <button type="button" class="btn-ghost sm" onclick="sendPendingViewedCheckins('viewed', this)">👁️ Send Viewed Follow-Ups</button>
+          <button type="button" class="btn-ghost sm" onclick="openNotificationsModal()">🔔 Alerts</button>
+        </div>
+      </div>
       <div class="outcome-metrics" style="grid-template-columns:repeat(4,minmax(0,1fr));">
         <button type="button" class="outcome-metric-box" onclick="setOutcomeFilter('all', false)" style="text-align:left;cursor:pointer;${activeOutcomeFilter === 'all' ? 'border:2px solid #7c3aed;' : ''}">
           <span class="mini-label">WEBSITES BUILT</span>
@@ -3588,12 +3599,20 @@ function renderInspectorContent() {
                         ? l.sentRecipients.map(em => ({ to: em, sentAt: l.emailSentAt || 'Sent', smtpOk: l.realSmtpDelivered !== false, liveUrl: livePublicUrl }))
                         : []);
                   let statusBadge = `<span style="color:#a78bfa;font-weight:700;font-size:0.74rem;">📦 Built (Not Emailed Yet)</span>`;
-                  if (l.emailStatus === 'replied') {
-                    statusBadge = `<span style="color:#10b981;font-weight:700;font-size:0.74rem;">💬 Replied</span>`;
+                  if (l.followUpStage === 'completed_ok') {
+                    statusBadge = `<span style="color:#10b981;font-weight:800;font-size:0.75rem;">🔥 OK / COMPLETED</span>`;
+                  } else if (l.emailStatus === 'replied') {
+                    statusBadge = `<span style="color:#10b981;font-weight:700;font-size:0.74rem;">💬 Replied${l.followUpScenarioLabel ? ' · ' + escapeHtml(l.followUpScenarioLabel) : ''}</span>`;
                   } else if (l.emailStatus === 'viewed') {
                     statusBadge = `<span style="color:#10b981;font-weight:700;font-size:0.74rem;">👁️ Viewed ${l.emailViewedAt ? '(' + escapeHtml(l.emailViewedAt) + ')' : ''}${l.emailViewCount > 1 ? ' · ' + l.emailViewCount + 'x' : ''}</span>`;
                   } else if (l.emailStatus !== 'not_sent') {
                     statusBadge = `<span style="color:#f59e0b;font-weight:700;font-size:0.74rem;">⏳ Not Viewed · ${escapeHtml(l.emailSentAt || 'Sent')}</span>`;
+                  }
+                  if (l.followUpSentAt && l.followUpStage !== 'completed_ok') {
+                    statusBadge += `<div style="font-size:0.66rem;color:#60a5fa;margin-top:2px;">↳ Follow-up sent (${escapeHtml(l.followUpSentAt)})</div>`;
+                  }
+                  if (l.clientReplyText) {
+                    statusBadge += `<div style="font-size:0.66rem;color:var(--ink-muted);margin-top:2px;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(l.clientReplyText)}">"${escapeHtml(l.clientReplyText)}"</div>`;
                   }
                   const emailsCellHtml = hist.length
                     ? hist.slice(0, 5).map(h => `
@@ -3623,6 +3642,9 @@ function renderInspectorContent() {
                     <div style="display:flex;flex-wrap:wrap;gap:6px;">
                       <button type="button" class="btn-ghost sm" style="font-size:0.7rem;padding:4px 9px;" onclick="focusCustomEmailSendForLead('${escapeHtml(l.id)}')">
                         ✉ Send to Email
+                      </button>
+                      <button type="button" class="btn-ghost sm" style="font-size:0.7rem;padding:4px 9px;" onclick="openFollowUpComposer('${escapeHtml(l.id)}', '${escapeHtml(l.followUpScenario || (l.emailStatus === 'viewed' ? 'viewed_no_reply' : 'unopened_no_reply'))}')">
+                        ⚡ Follow-Up (10)
                       </button>
                       <button type="button" class="btn-ghost sm" style="font-size:0.7rem;padding:4px 9px;" onclick="editSpecificLeadDesign('${escapeHtml(l.id)}')">
                         ✏️ Edit
@@ -3953,10 +3975,10 @@ function renderInspectorContent() {
 
   if (activeInspectorTab === 'hosting') {
     const curName = lead.shortSubdomain || lead.slug || 'site';
-    const ibBase = 'https://4600-agrdmvveixydgetclyc7gzeaju.instabox.tech';
+    const ibBase = INSTABOX_HOST_ORIGIN;
     const liveIbUrl = `${ibBase}/hosted/${curName}`;
     panel.innerHTML = `
-      <div class="card-eyebrow">INSTABOX LIVE HOSTING (abianbu1711@gmail.com • Machine: sri)</div>
+      <div class="card-eyebrow">INSTABOX LIVE HOSTING (kamsala866@gmail.com • Machine: automation)</div>
       <p class="card-sub" style="margin-bottom:10px;">Type any custom website name below — it automatically hosts on InstaBox (without company name) and sends that live link in the email.</p>
       <div class="field-block">
         <span class="mini-label">WEBSITE LINK NAME (EDITABLE)</span>
@@ -4162,7 +4184,13 @@ async function openEngineSettingsModal() {
   try {
     const res = await fetch('/api/engine/status');
     const data = await res.json();
-    if (data.ok && data.engine) renderEngineStatusBadges(data.engine);
+    if (data.ok && data.engine) {
+      renderEngineStatusBadges(data.engine);
+      const ph = document.getElementById('cfg-vims-phone');
+      if (ph) ph.value = data.engine.vimsSupportPhone || '';
+      const fm = document.getElementById('cfg-followup-mode');
+      if (fm) fm.value = data.engine.followUpMode || 'approve';
+    }
   } catch (e) {}
 }
 
@@ -4200,12 +4228,18 @@ async function saveEngineSettings() {
     ['cfg-claude-key', 'claudeApiKey'],
     ['cfg-billionmail-key', 'billionMailApiKey'],
     ['cfg-auto-daily-cap', 'autoDailyCap'],
+    ['cfg-vims-phone', 'vimsSupportPhone'],
+    ['cfg-followup-mode', 'followUpMode'],
     ['cfg-vercel-token', 'vercelToken']
   ];
   for (const [elId, key] of map) {
     const el = document.getElementById(elId);
-    if (el && el.value.trim()) {
-      payload[key] = el.value.trim();
+    if (!el) continue;
+    const v = el.value.trim();
+    if (key === 'vimsSupportPhone' || key === 'followUpMode') {
+      payload[key] = v;
+    } else if (v) {
+      payload[key] = v;
       if (el.tagName !== 'SELECT') el.value = '';
     }
   }
@@ -4754,5 +4788,257 @@ async function rebuildAnotherWebsiteAndSendById(leadId, customRecipientEmail = '
     console.error(err);
   } finally {
     showTopLoader(false);
+  }
+}
+
+
+// ============================================================================
+// LIVE CLIENT NOTIFICATIONS & 10-SCENARIO FOLLOW-UP CONTROLLER
+// ============================================================================
+let lastKnownUnreadNotifications = -1;
+let followUpComposerCtx = { leadId: '', notificationId: null };
+
+function updateNotificationBellUi(explicitUnread = null) {
+  const badge = document.getElementById('notif-bell-badge');
+  const unread = explicitUnread !== null
+    ? Number(explicitUnread) || 0
+    : ((appState && appState.counts && Number(appState.counts.unreadNotifications)) || 0);
+  if (badge) {
+    badge.textContent = unread > 99 ? '99+' : String(unread);
+    badge.classList.toggle('hidden', unread <= 0);
+  }
+  if (lastKnownUnreadNotifications >= 0 && unread > lastKnownUnreadNotifications) {
+    const latest = appState && Array.isArray(appState.notifications) && appState.notifications[0];
+    showToast((latest && latest.title) || '🔔 New client view or reply alert!');
+  }
+  lastKnownUnreadNotifications = unread;
+}
+
+async function pollNotificationsLightly() {
+  try {
+    const res = await fetch('/api/notifications');
+    const data = await res.json();
+    if (data && data.ok) {
+      if (appState) {
+        appState.notifications = data.notifications || [];
+        if (appState.counts) appState.counts.unreadNotifications = data.unread || 0;
+        if (data.scenarios) appState.followUpScenarios = data.scenarios;
+      }
+      updateNotificationBellUi(data.unread || 0);
+      const m = document.getElementById('notifications-modal');
+      if (m && !m.classList.contains('hidden')) renderNotificationsList(data.notifications || []);
+    }
+  } catch (e) {}
+}
+
+async function openNotificationsModal() {
+  const m = document.getElementById('notifications-modal');
+  if (m) m.classList.remove('hidden');
+  const body = document.getElementById('notifications-list-body');
+  if (body) body.innerHTML = '<p style="color:var(--ink-muted);font-size:0.84rem;">Loading live alerts...</p>';
+  try {
+    const res = await fetch('/api/notifications');
+    const data = await res.json();
+    if (data && data.ok) {
+      if (appState) {
+        appState.notifications = data.notifications || [];
+        if (appState.counts) appState.counts.unreadNotifications = data.unread || 0;
+        if (data.scenarios) appState.followUpScenarios = data.scenarios;
+      }
+      updateNotificationBellUi(data.unread || 0);
+      renderNotificationsList(data.notifications || []);
+    }
+  } catch (e) {
+    if (body) body.innerHTML = '<p style="color:#ef4444;">Failed to load alerts.</p>';
+  }
+}
+
+function closeNotificationsModal() {
+  const m = document.getElementById('notifications-modal');
+  if (m) m.classList.add('hidden');
+}
+
+function renderNotificationsList(list = []) {
+  const body = document.getElementById('notifications-list-body');
+  if (!body) return;
+  if (!list.length) {
+    body.innerHTML = '<div style="padding:26px;text-align:center;border:1px dashed var(--line);border-radius:12px;color:var(--ink-muted);font-size:0.84rem;">No client view or reply alerts yet. When a client opens your email/link or replies, live alerts appear here!</div>';
+    return;
+  }
+  const allLeads = (appState && appState.allLeads) || [];
+  body.innerHTML = list.map((n) => {
+    const leadObj = allLeads.find(l => l.id === n.leadId);
+    const phoneDigits = String((leadObj && leadObj.phone) || '').replace(/[^\d+]/g, '');
+    const urgentBorder = n.isUrgent ? 'border:1.5px solid #ef4444;background:rgba(239,68,68,0.06);' : (!n.isRead ? 'border:1.5px solid #7c3aed;background:rgba(124,58,237,0.05);' : 'border:1px solid var(--line);background:var(--bg-soft);');
+    return `
+      <div style="padding:12px 14px;border-radius:12px;${urgentBorder}">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:0.86rem;font-weight:800;color:var(--ink);">${escapeHtml(n.title)}</div>
+            <div style="font-size:0.74rem;color:var(--ink-sec);margin-top:3px;">${escapeHtml(n.detail || '')}</div>
+          </div>
+          <span style="font-size:0.68rem;color:var(--ink-muted);white-space:nowrap;">${escapeHtml(n.createdAt || '')}</span>
+        </div>
+        ${n.clientReply ? `<div style="margin-top:6px;padding:6px 10px;border-radius:8px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.2);font-size:0.75rem;color:var(--ink);"><strong>Client Said:</strong> ${escapeHtml(n.clientReply)}</div>` : ''}
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center;">
+          ${n.replySent
+            ? `<span style="font-size:0.71rem;font-weight:800;color:#10b981;">✓ Follow-up Reply Sent (${escapeHtml(n.scenarioLabel || n.scenarioKey)})</span>`
+            : `<button type="button" class="btn-green" style="padding:5px 12px;font-size:0.74rem;" onclick="closeNotificationsModal();openFollowUpComposer('${escapeHtml(n.leadId)}','${escapeHtml(n.scenarioKey || 'viewed_no_reply')}', ${Number(n.id)})">✉️ Review &amp; Send Follow-Up</button>`
+          }
+          ${n.isUrgent && phoneDigits.length >= 7 ? `<a href="tel:${escapeHtml(phoneDigits)}" class="btn-ghost sm" style="text-decoration:none;border-color:#10b981;color:#10b981;font-weight:800;">📞 Call ${escapeHtml(leadObj.phone)}</a>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function markAllNotificationsRead() {
+  try {
+    await fetch('/api/notifications/read', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    updateNotificationBellUi(0);
+    await pollNotificationsLightly();
+    showToast('✓ All notifications marked as read.');
+  } catch (e) {}
+}
+
+async function triggerCheckInboxReplies(btnEl) {
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Checking INBOX...'; }
+  try {
+    const res = await fetch('/api/followup/check-replies', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    const data = await res.json();
+    if (data && data.ok) {
+      const cnt = Array.isArray(data.processed) ? data.processed.length : 0;
+      showToast(cnt > 0 ? `🔥 Found ${cnt} new client reply(s)!` : `✓ Checked BillionMail INBOX (${data.checkedCount || 0} recent) — no new client replies.`);
+      await fetchState();
+      await pollNotificationsLightly();
+    } else {
+      showToast((data && data.error) || 'Could not check INBOX right now.');
+    }
+  } catch (e) {
+    showToast('Network error checking INBOX.');
+  } finally {
+    if (btnEl) { btnEl.disabled = false; btnEl.textContent = '↻ Check Client Replies'; }
+  }
+}
+
+async function openFollowUpComposer(leadId, defaultScenario = 'viewed_no_reply', notificationId = null) {
+  followUpComposerCtx = { leadId, notificationId };
+  const modal = document.getElementById('followup-composer-modal');
+  const sel = document.getElementById('fu-scenario-select');
+  const scenarios = (appState && appState.followUpScenarios) || [
+    { key: 'viewed_no_reply', num: 1, label: 'Viewed Email / Link — No Reply' },
+    { key: 'unopened_no_reply', num: 2, label: 'Not Opened / No Reply Yet' },
+    { key: 'already_has_website', num: 3, label: 'Already Has a Website' },
+    { key: 'buy_later', num: 4, label: 'Will Buy Later / Next Month' },
+    { key: 'no_budget', num: 5, label: 'No Budget / Price Concern' },
+    { key: 'not_interested', num: 6, label: 'Not Interested / Don\'t Need' },
+    { key: 'social_media_enough', num: 7, label: 'Instagram / WhatsApp Enough' },
+    { key: 'send_details_partner', num: 8, label: 'Send Details / Ask Partner' },
+    { key: 'busy_call_later', num: 9, label: 'Busy Now — Talk Later' },
+    { key: 'ok_interested_ready', num: 10, label: 'OK / Interested / Ready!' }
+  ];
+  if (sel) {
+    sel.innerHTML = scenarios.map((s) => `<option value="${escapeHtml(s.key)}">${s.num}. ${escapeHtml(s.label)}</option>`).join('');
+    sel.value = scenarios.some(s => s.key === defaultScenario) ? defaultScenario : 'viewed_no_reply';
+  }
+  const allLeads = (appState && appState.allLeads) || [];
+  const lead = allLeads.find(l => l.id === leadId) || getActiveLead();
+  const titleEl = document.getElementById('fu-modal-title');
+  if (titleEl && lead) titleEl.textContent = `⚡ Follow-Up: ${lead.businessName}`;
+  const recEl = document.getElementById('fu-recipient-input');
+  if (recEl && lead) {
+    recEl.value = lead.lastSentEmail || (Array.isArray(lead.sentRecipients) && lead.sentRecipients[0]) || lead.ownerEmail || lead.email || '';
+  }
+  if (modal) modal.classList.remove('hidden');
+  await refreshFollowUpDraft();
+}
+
+function closeFollowUpComposer() {
+  const modal = document.getElementById('followup-composer-modal');
+  if (modal) modal.classList.add('hidden');
+}
+
+async function refreshFollowUpDraft() {
+  const sel = document.getElementById('fu-scenario-select');
+  const scenarioKey = sel ? sel.value : 'viewed_no_reply';
+  try {
+    const res = await fetch('/api/followup/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ leadId: followUpComposerCtx.leadId, scenarioKey })
+    });
+    const data = await res.json();
+    if (data && data.ok && data.preview) {
+      const sEl = document.getElementById('fu-subject-input');
+      const bEl = document.getElementById('fu-body-input');
+      if (sEl) sEl.value = data.preview.subject || '';
+      if (bEl) bEl.value = data.preview.body || '';
+    }
+  } catch (e) {}
+}
+
+async function sendComposedFollowUp() {
+  const btn = document.getElementById('fu-send-btn');
+  const sel = document.getElementById('fu-scenario-select');
+  const recEl = document.getElementById('fu-recipient-input');
+  const sEl = document.getElementById('fu-subject-input');
+  const bEl = document.getElementById('fu-body-input');
+  if (btn) { btn.disabled = true; btn.textContent = 'Sending via BillionMail...'; }
+  try {
+    const res = await fetch('/api/followup/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        leadId: followUpComposerCtx.leadId,
+        scenarioKey: sel ? sel.value : 'viewed_no_reply',
+        recipientEmail: recEl ? recEl.value.trim() : '',
+        customSubject: sEl ? sEl.value : '',
+        customBody: bEl ? bEl.value : '',
+        notificationId: followUpComposerCtx.notificationId
+      })
+    });
+    const data = await res.json();
+    if (data && data.ok) {
+      closeFollowUpComposer();
+      showToast('✓ Tailored follow-up sent via BillionMail!');
+      await fetchState();
+      await pollNotificationsLightly();
+    } else {
+      showToast((data && data.error) || 'Failed to send follow-up.');
+    }
+  } catch (e) {
+    showToast('Network error sending follow-up.');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '✉️ Send Follow-Up via BillionMail'; }
+  }
+}
+
+async function sendPendingViewedCheckins(mode = 'viewed', btnEl = null) {
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Sending Check-ins...'; }
+  try {
+    const res = await fetch('/api/followup/send-pending-checkins', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode })
+    });
+    const data = await res.json();
+    if (data && data.ok) {
+      showToast(`✓ Sent ${data.sentCount || 0} polite check-in follow-up(s) out of ${data.totalTried || 0} pending.`);
+      await fetchState();
+    } else {
+      showToast((data && data.error) || 'Failed sending follow-ups.');
+    }
+  } catch (e) {
+    showToast('Error triggering follow-ups.');
+  } finally {
+    if (btnEl) { btnEl.disabled = false; btnEl.textContent = '👁️ Send Viewed Follow-Ups'; }
   }
 }
