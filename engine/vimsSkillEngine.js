@@ -868,6 +868,7 @@ function matchVerticalFromText(txt = '') {
   if (/\b(boutique|churidar|salwar|kurti|saree|sarees|silk|readymade|readymades|apparel|fashion|menswear|lehenga|tailor|abaya|kaftan|garment|textile|textiles)\b|சுடிதார்|பொட்டிக்/i.test(txt)) return 'boutique';
   if (/\b(jewel|jewels|jeweller|jewellers|jewellery|jewelry|gold|diamond|diamonds|silver\s*palace|bullion|thangam|916|hallmark|gems)\b|நகை/i.test(txt)) return 'jewellery';
   if (/\b(dental|dentist|orthodont|orthodontics|optical|opticals|eyewear|spectacle|optometr|vision\s*center|eye\s*clinic|eye\s*care|hearing)\b/i.test(txt)) return 'dental_optical';
+  if (/\b(ux|ui\/ux|product\s*design|design\s*studio|web\s*design|digital\s*agency|creative\s*studio|branding\s*studio|software|saas|web\s*studio|it\s*services|cloud\s*solutions|cybersecurity)\b/i.test(txt)) return 'tech';
   if (/\b(vet|veterinary|veterinarian|pet\s*shop|pet\s*care|pet\s*grooming|kennel|dog\s*grooming|animal\s*clinic)\b/i.test(txt)) return 'pet_veterinary';
   if (/\b(hospital|hospitals|clinic|clinics|medical|doctor|scan|lab|diagnostics|diagnostic|ortho|orthopaedic|pharma|pharmacy|ivf|fertility|ayurveda|ayurvedic|siddha|physio)\b|ஹாஸ்பிடல்|கிளினிக்/i.test(txt)) return 'healthcare';
   if (/\b(hotel|hotels|residency|resort|resorts|inn|lodge|mahal|banquet|banquets|woodlands|motel|palace\s*stay)\b|ஹோட்டல்/i.test(txt)) return 'hospitality';
@@ -888,7 +889,7 @@ function matchVerticalFromText(txt = '') {
   if (/\b(travel|travels|tour|tours|holiday|safari|yacht|cruise|cab|taxi|chauffeur|rent\s*a\s*car)\b/i.test(txt)) return 'travel_tourism';
   if (/\b(law\s*firm|lawyer|attorney|advocate|notary|cpa|accountant|accounting|chartered\s*accountant|insurance|wealth\s*management|financial|advisory|consultant|consulting)\b/i.test(txt)) return 'legal_finance';
   if (/\b(neon|signage|sign\s*board|printing\s*press|offset|corrugated|photo\s*studio|photography|videography|wedding\s*planner|event\s*management|exhibition)\b/i.test(txt)) return 'events_signage_media';
-  if (/\b(software|saas|startup|digital\s*agency|web\s*studio|it\s*services|cloud\s*solutions|cybersecurity)\b/i.test(txt)) return 'tech';
+  if (/\b(startup|branding\s*agency|app\s*development|digital\s*product)\b/i.test(txt)) return 'tech';
   if (/\b(pump|pumps|motor|motors|cnc|foundry|valve|spinning|knitwear|leather|chemical|plastic|steel|fabrication|machinery|factory|manufacturing|manufacturer|logistics|cargo|freight|warehouse|die\s*casting|sheetmetal)\b/i.test(txt)) return 'industrial';
   return '';
 }

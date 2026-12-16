@@ -2316,55 +2316,35 @@ window.openSeniorAgentAuditModal = function openSeniorAgentAuditModal() {
 
   const vc = sr.visionCritique || null;
   const visionCardHtml = vc ? `
-    <div style="margin-bottom:12px;padding:12px 14px;border-radius:12px;border:1px solid rgba(16,185,129,0.35);background:linear-gradient(135deg,rgba(16,185,129,0.06),rgba(124,58,237,0.05));">
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-        <div>
-          <div style="font-size:0.72rem;font-weight:800;color:#059669;letter-spacing:0.35px;">👁️ SENIOR CREATIVE DIRECTOR FULL-PAGE VISUAL EYE-TEST (10/10 GATE)</div>
-          <div style="font-size:0.68rem;color:var(--ink-muted);margin-top:2px;">${escapeHtml(vc.mode || 'Full-Page Scroll Chrome 1440×900 Review')}</div>
-        </div>
-        <div style="display:flex;align-items:center;gap:6px;">
-          <span style="padding:4px 10px;border-radius:999px;background:${Number(vc.ownerImpressionScore) >= 9.5 ? '#059669' : '#d97706'};color:#ffffff;font-size:0.75rem;font-weight:800;">★ ${escapeHtml(String(vc.ownerImpressionScore))}/10 Owner Appeal</span>
-        </div>
+    <div style="margin-bottom:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card);">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <strong style="font-size:0.75rem;color:var(--ink);">👁️ Visual QA Score</strong>
+        <span style="padding:3px 9px;border-radius:999px;background:${Number(vc.ownerImpressionScore) >= 9.5 ? '#059669' : '#d97706'};color:#fff;font-size:0.72rem;font-weight:800;">★ ${escapeHtml(String(vc.ownerImpressionScore))}/10</span>
       </div>
-      ${(Array.isArray(vc.pillars) && vc.pillars.length) ? `
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:6px;margin-bottom:10px;">
-          ${vc.pillars.map(pl => `
-            <div style="padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.85);border:1px solid ${pl.pass ? 'rgba(16,185,129,0.35)' : 'rgba(239,68,68,0.4)'};font-size:0.7rem;line-height:1.35;">
-              <div style="font-weight:800;color:${pl.pass ? '#059669' : '#dc2626'};">${pl.pass ? '✓' : '✗'} ${escapeHtml(pl.name || '')}</div>
-              <div style="color:var(--ink-sec);margin-top:2px;">${escapeHtml(pl.note || '')}</div>
-            </div>
-          `).join('')}
-        </div>
-      ` : ''}
-      <div style="display:grid;grid-template-columns:${sr.qaScreenshotUrl ? 'minmax(160px,220px) 1fr' : '1fr'};gap:12px;align-items:start;">
+      <div style="display:grid;grid-template-columns:${sr.qaScreenshotUrl ? 'minmax(150px,190px) 1fr' : '1fr'};gap:10px;align-items:start;">
         ${sr.qaScreenshotUrl ? `
           <div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#0f172a;">
-            <img src="${escapeHtml(sr.qaScreenshotUrl)}" alt="Live Chrome QA Capture" style="width:100%;height:auto;display:block;" onerror="this.parentElement.style.display='none'" />
-            <div style="padding:4px 6px;font-size:0.64rem;color:#cbd5e1;text-align:center;">Live 1440×900 Chrome Capture</div>
+            <img src="${escapeHtml(sr.qaScreenshotUrl)}" alt="Live Capture" style="width:100%;height:auto;display:block;" onerror="this.parentElement.style.display='none'" />
           </div>
         ` : ''}
-        <div style="display:grid;grid-template-columns:1fr;gap:6px;font-size:0.75rem;line-height:1.45;color:var(--ink);">
-          <div><strong style="color:#6d28d9;">✨ Overall Look:</strong> ${escapeHtml(vc.overallLook || '')}</div>
-          <div><strong style="color:#0369a1;">🎨 Color Combo:</strong> ${escapeHtml(vc.colorCombo || '')}</div>
-          <div><strong style="color:#b45309;">🔤 Font Style:</strong> ${escapeHtml(vc.fontStyle || '')}</div>
-          <div><strong style="color:#047857;">🖼️ Image Quality:</strong> ${escapeHtml(vc.imageQuality || '')}</div>
-          <div><strong style="color:#be123c;">📝 Word Density:</strong> ${escapeHtml(vc.wordDensity || '')}</div>
-          ${vc.ownerReaction ? `<div style="margin-top:2px;padding:6px 9px;border-radius:8px;background:rgba(255,255,255,0.75);border:1px solid rgba(15,23,42,0.08);"><strong>💼 Business Owner First-Sight Verdict:</strong> ${escapeHtml(vc.ownerReaction)}</div>` : ''}
-        </div>
-      </div>
-      ${(Array.isArray(vc.suggestions) && vc.suggestions.length) ? `
-        <div style="margin-top:10px;padding-top:9px;border-top:1px dashed rgba(15,23,42,0.12);">
-          <div style="font-size:0.7rem;font-weight:800;color:#4f46e5;margin-bottom:6px;">💡 SENIOR CREATIVE DIRECTOR SUGGESTIONS (1-CLICK APPLY)</div>
-          <div style="display:flex;flex-direction:column;gap:6px;">
-            ${vc.suggestions.map(sg => `
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 9px;border-radius:8px;background:rgba(255,255,255,0.85);border:1px solid rgba(15,23,42,0.08);">
-                <div style="font-size:0.73rem;line-height:1.4;color:var(--ink);">
-                  <strong>${escapeHtml(sg.title || 'Visual Upgrade')}:</strong> ${escapeHtml(sg.detail || '')}
-                </div>
-                ${sg.modifyPrompt ? `<button type="button" class="btn-ghost sm" style="white-space:nowrap;border-color:#7c3aed;color:#6d28d9;font-weight:700;padding:4px 9px;" onclick="applySeniorVisualSuggestion('${escapeHtml(String(sg.modifyPrompt).replace(/'/g, ''))}')">✨ Apply</button>` : ''}
+        ${(Array.isArray(vc.pillars) && vc.pillars.length) ? `
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px;">
+            ${vc.pillars.map(pl => `
+              <div style="padding:5px 8px;border-radius:7px;background:rgba(148,163,184,0.06);border:1px solid ${pl.pass ? 'rgba(16,185,129,0.28)' : 'rgba(239,68,68,0.4)'};font-size:0.71rem;">
+                <span style="font-weight:700;color:${pl.pass ? '#10b981' : '#ef4444'};">${pl.pass ? '✓' : '✗'} ${escapeHtml(String(pl.name || '').replace(/\s*\([^)]*\)/g, ''))}</span>
               </div>
             `).join('')}
           </div>
+        ` : ''}
+      </div>
+      ${(Array.isArray(vc.suggestions) && vc.suggestions.length) ? `
+        <div style="margin-top:8px;padding-top:7px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:5px;">
+          ${vc.suggestions.slice(0, 2).map(sg => `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:0.72rem;color:var(--ink-sec);">
+              <span>💡 <strong style="color:var(--ink);">${escapeHtml(sg.title || 'Quick Polish')}</strong></span>
+              ${sg.modifyPrompt ? `<button type="button" class="btn-ghost sm" style="white-space:nowrap;font-size:0.68rem;padding:2px 8px;" onclick="applySeniorVisualSuggestion('${escapeHtml(String(sg.modifyPrompt).replace(/'/g, ''))}')">✨ Apply</button>` : ''}
+            </div>
+          `).join('')}
         </div>
       ` : ''}
     </div>
@@ -2372,36 +2352,33 @@ window.openSeniorAgentAuditModal = function openSeniorAgentAuditModal() {
 
   const fixesHtml = (Array.isArray(sr.fixesApplied) && sr.fixesApplied.length > 0)
     ? `
-      <div style="margin-bottom:12px;padding:10px 13px;border-radius:10px;border:1px solid rgba(245,158,11,0.35);background:rgba(245,158,11,0.07);">
-        <div style="font-size:0.72rem;font-weight:800;color:#f59e0b;margin-bottom:5px;">🛠️ MISTAKES CAUGHT &amp; AUTO-FIXED BEFORE SHOWING YOU (${sr.fixesApplied.length})</div>
-        <ul style="margin:0;padding-left:16px;font-size:0.77rem;line-height:1.55;color:var(--ink);">
-          ${sr.fixesApplied.map(fx => `<li>${escapeHtml(fx)}</li>`).join('')}
-        </ul>
+      <div style="margin-bottom:10px;padding:8px 11px;border-radius:8px;border:1px solid rgba(245,158,11,0.35);background:rgba(245,158,11,0.06);font-size:0.73rem;color:var(--ink);">
+        <strong style="color:#f59e0b;">🛠️ Auto-Fixed (${sr.fixesApplied.length}):</strong> ${escapeHtml(sr.fixesApplied.join(' • '))}
       </div>
     `
     : `
-      <div style="margin-bottom:12px;padding:9px 13px;border-radius:10px;border:1px solid rgba(16,185,129,0.35);background:rgba(16,185,129,0.07);font-size:0.78rem;color:var(--ink);">
-        <strong style="color:#10b981;">✓ Zero Unresolved Flaws:</strong> ${escapeHtml(sr.verdictSummary || '')}
+      <div style="margin-bottom:10px;padding:8px 11px;border-radius:8px;border:1px solid rgba(16,185,129,0.3);background:rgba(16,185,129,0.06);font-size:0.74rem;color:var(--ink);">
+        <strong style="color:#10b981;">✓ Passed All Checks</strong> — Ready to show &amp; email.
       </div>
     `;
 
   const checksHtml = (Array.isArray(sr.checks) && sr.checks.length)
     ? `
-      <div style="border:1px solid var(--border);border-radius:10px;overflow:hidden;">
-        <table style="width:100%;border-collapse:collapse;font-size:0.76rem;">
+      <div style="border:1px solid var(--border);border-radius:9px;overflow:hidden;">
+        <table style="width:100%;border-collapse:collapse;font-size:0.73rem;">
           <thead>
             <tr style="background:rgba(148,163,184,0.08);text-align:left;">
-              <th style="padding:7px 10px;color:var(--ink-muted);">Area</th>
-              <th style="padding:7px 10px;color:var(--ink-muted);">10-Yr Senior Architect Checkpoint (${escapeHtml(sr.skillsBreakdown || '102 Skills')})</th>
-              <th style="padding:7px 10px;color:var(--ink-muted);text-align:right;">Result</th>
+              <th style="padding:6px 9px;color:var(--ink-muted);">Area</th>
+              <th style="padding:6px 9px;color:var(--ink-muted);">Check</th>
+              <th style="padding:6px 9px;color:var(--ink-muted);text-align:right;">Status</th>
             </tr>
           </thead>
           <tbody>
             ${sr.checks.map(c => `
               <tr style="border-top:1px solid var(--border);">
-                <td style="padding:7px 10px;font-weight:700;color:var(--ink);">${escapeHtml(c.area)}</td>
-                <td style="padding:7px 10px;color:var(--ink-sec);">${escapeHtml(c.label)}</td>
-                <td style="padding:7px 10px;text-align:right;font-weight:800;color:${c.pass ? '#10b981' : '#ef4444'};">${c.pass ? '✓ PASS' : '✗ FIX'}</td>
+                <td style="padding:5px 9px;font-weight:700;color:var(--ink);">${escapeHtml(c.area)}</td>
+                <td style="padding:5px 9px;color:var(--ink-sec);">${escapeHtml(String(c.label || '').replace(/\s*\([^)]*\)\s*$/g, ''))}</td>
+                <td style="padding:5px 9px;text-align:right;font-weight:800;white-space:nowrap;color:${c.pass ? '#10b981' : '#ef4444'};">${c.pass ? '✓ PASS' : '✗ FIX'}</td>
               </tr>
             `).join('')}
           </tbody>
@@ -2412,23 +2389,14 @@ window.openSeniorAgentAuditModal = function openSeniorAgentAuditModal() {
 
   document.getElementById('jmodal-body').innerHTML = `
     <div style="font-family:Inter,system-ui,sans-serif;">
-      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:11px;font-size:0.73rem;">
-        <span class="flat-tag ${isStrictlyApproved ? 'tag-emerald' : 'tag-amber'}">${isStrictlyApproved ? `✓ Senior Agent Approved (${sr.qualityScore}/100)` : `✗ HELD BACK (${sr.qualityScore}/100 — Fix Required)`}</span>
-        <span class="flat-tag tag-indigo">Skills Loaded: ${escapeHtml(sr.skillsBreakdown || '106 Skills')}</span>
-        ${sr.activeVertical ? `<span class="flat-tag tag-amber">Vertical: ${escapeHtml(sr.activeVertical)}</span>` : ''}
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;font-size:0.72rem;">
+        <span class="flat-tag ${isStrictlyApproved ? 'tag-emerald' : 'tag-amber'}">${isStrictlyApproved ? `✓ Approved (${sr.qualityScore}/100)` : `✗ Held (${sr.qualityScore}/100)`}</span>
+        ${sr.activeVertical ? `<span class="flat-tag tag-indigo">Industry: ${escapeHtml(sr.activeVertical)}</span>` : ''}
       </div>
       ${visionCardHtml}
-      ${(Array.isArray(sr.creativeDirectorNotes) && sr.creativeDirectorNotes.length) ? `
-        <div style="margin-bottom:12px;padding:10px 13px;border-radius:10px;border:1px solid rgba(124,58,237,0.32);background:rgba(124,58,237,0.06);">
-          <div style="font-size:0.72rem;font-weight:800;color:#7c3aed;margin-bottom:5px;">🎨 SENIOR CREATIVE DIRECTOR INDUSTRY CRAFT APPLIED</div>
-          <ul style="margin:0;padding-left:16px;font-size:0.77rem;line-height:1.55;color:var(--ink);">
-            ${sr.creativeDirectorNotes.map(n => `<li>${escapeHtml(n)}</li>`).join('')}
-          </ul>
-        </div>
-      ` : ''}
       ${fixesHtml}
       ${checksHtml}
-      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
         <button type="button" class="btn-ghost sm" onclick="closeJudgeSeoModal()">Close</button>
         ${!isStrictlyApproved
           ? `<button type="button" class="btn-green" onclick="closeJudgeSeoModal();developSingleLead('${escapeHtml(lead.id)}')">🛠️ Auto-Fix &amp; Re-Verify (100/100)</button>`

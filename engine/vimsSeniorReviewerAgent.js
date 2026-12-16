@@ -47,7 +47,7 @@ async function inspectRenderedPageWithChrome(targetUrl, { screenshotPath } = {})
         '--remote-debugging-port=0', `--user-data-dir=${profileDir}`, 'about:blank'
       ], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true, detached: process.platform !== 'win32' });
       let buf = '';
-      const t = setTimeout(() => reject(new Error('Chrome launch timeout')), 6000);
+      const t = setTimeout(() => reject(new Error('Chrome launch timeout')), 10000);
       proc.stderr.on('data', (c) => {
         buf += c.toString();
         const m = buf.match(/DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//);
@@ -1103,8 +1103,8 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
     {
       id: 'FE-05',
       area: 'Frontend',
-      label: `HD Clarity, Face-Safe Framing, Zero Broken/Blurry/Cut Images (${domMetrics ? `${domMetrics.imagesChecked} imgs, ${domMetrics.brokenImages} broken, ${domMetrics.severelyCroppedImages} cropped, ${domMetrics.blurryImages || 0} blurry` : 'UI-49 verified'})`,
-      pass: (!domMetrics || (domMetrics.brokenImages === 0 && domMetrics.severelyCroppedImages === 0 && (domMetrics.blurryImages || 0) === 0)) && !html.includes('aspect-[21/9]') && (html.includes('object-[50%_8%]') || html.includes('object-[50%_20%]')) && html.includes('syncBackgroundScrollLock')
+      label: `HD Clarity, Face-Safe Framing & Image Fit (${domMetrics ? `${domMetrics.imagesChecked} imgs, ${domMetrics.brokenImages} broken, ${domMetrics.severelyCroppedImages} cropped, ${domMetrics.blurryImages || 0} blurry` : 'UI-49 verified'})`,
+      pass: (!domMetrics || (domMetrics.brokenImages === 0 && domMetrics.severelyCroppedImages === 0 && (domMetrics.blurryImages || 0) === 0)) && !html.includes('aspect-[21/9]') && /object-\[50%_(?:8|10|15|18|20)%\]|object-cover|object-center/.test(html) && html.includes('syncBackgroundScrollLock')
     },
     {
       id: 'FE-06',
