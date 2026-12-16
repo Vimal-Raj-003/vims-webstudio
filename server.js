@@ -4653,6 +4653,52 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, userReviewedOk: lead.userReviewedOk, lead });
   }
 
+  // POST /api/delete-website — Delete a developed website from Website Library + /generated_websites disk folder
+  if (req.method === 'POST' && pathname === '/api/delete-website') {
+    const body = await readJsonBody(req);
+    const targetId = String(body.id || '').trim();
+    const lead = ALL_CATALOG_MAP.get(targetId) || getAllTrackedLeads().find(l => l.id === targetId || l.slug === targetId);
+    if (!lead) return sendJson(res, 404, { ok: false, error: 'Website not found' });
+
+    const rootDir = path.resolve(GENERATED_SITES_DIR);
+    for (const seg of new Set([lead.slug, lead.shortSubdomain, lead.id].filter(Boolean))) {
+      const cleanSeg = String(seg).replace(/[^a-zA-Z0-9_-]/g, '');
+      if (!cleanSeg) continue;
+      const cand = path.resolve(rootDir, cleanSeg);
+      if (cand.startsWith(rootDir + path.sep) && fs.existsSync(cand)) {
+        try { fs.rmSync(cand, { recursive: true, force: true }); } catch (e) {}
+      }
+    }
+
+    const bizName = lead.businessName || targetId;
+    if (String(lead.id).startsWith('direct-')) {
+      ALL_CATALOG_MAP.delete(lead.id);
+      const reg = lead.region || 'TN';
+      if (Array.isArray(REGION_LISTS[reg])) {
+        REGION_LISTS[reg] = REGION_LISTS[reg].filter(x => x && x.id !== lead.id);
+      }
+      try {
+        engineDb.db.prepare('DELETE FROM businesses WHERE id = ?').run(lead.id);
+        engineDb.db.prepare('DELETE FROM seen_fingerprints WHERE business_id = ?').run(lead.id);
+      } catch (e) {}
+    } else {
+      lead.websiteDeveloped = false;
+      lead.userReviewedOk = false;
+      lead.seniorAgentReview = null;
+      lead.gitStatus = 'not_initialized';
+      lead.aiGeneratedHtml = null;
+      lead.pipelineSteps = [];
+      lead.localRepoPath = null;
+      lead.designSpecs = null;
+      lead.frontendRecipe = null;
+      lead.backendRecipe = null;
+      lead.localAssets = null;
+      engineDb.upsertBusiness(lead);
+    }
+
+    return sendJson(res, 200, { ok: true, deletedId: lead.id, businessName: bizName });
+  }
+
   // POST /api/rebuild-and-send-another — Builds a Brand-New Website Design (New Font + Theme + Layout) & Sends to Client Email!
   if (req.method === 'POST' && pathname === '/api/rebuild-and-send-another') {
     const body = await readJsonBody(req);

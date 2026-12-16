@@ -3119,17 +3119,56 @@ function renderLibrary() {
       ? '<span style="color:#10b981;font-weight:800;">● Green Signal 100%</span>'
       : `<span style="color:#ef4444;font-weight:800;">● Held ${sr ? sr.qualityScore : 0}%</span>`;
     return `
-    <button type="button" class="lib-item ${active && active.id === l.id ? 'active' : ''}" onclick="selectFromLibrary('${l.id}')">
-      <div class="lib-item-sub">/hosted/${escapeHtml(l.shortSubdomain || l.slug)}</div>
+    <div role="button" tabindex="0" class="lib-item ${active && active.id === l.id ? 'active' : ''}" onclick="selectFromLibrary('${l.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectFromLibrary('${l.id}');}">
+      <div class="lib-item-top">
+        <div class="lib-item-sub" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">/hosted/${escapeHtml(l.shortSubdomain || l.slug)}</div>
+        <button type="button" class="lib-del-btn" onclick="deleteLibraryWebsite('${escapeHtml(l.id)}', event)" title="Delete website from Library" aria-label="Delete ${escapeHtml(l.businessName)}">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        </button>
+      </div>
       <div class="lib-item-title">${escapeHtml(l.businessName)}</div>
       <div class="lib-item-meta">
         <span>${l.approvedOk ? '✓ Emailed' : sigBadge}</span>
         <span>${escapeHtml(l.regionLabel)}</span>
       </div>
-    </button>
+    </div>
   `;
   }).join('');
 }
+
+window.deleteLibraryWebsite = async function deleteLibraryWebsite(leadId, ev) {
+  if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+  if (!leadId) return;
+  const lead = typeof findLeadAny === 'function' ? findLeadAny(leadId) : null;
+  const label = (lead && lead.businessName) ? lead.businessName : 'this website';
+  if (!window.confirm(`Delete "${label}" from Website Library?`)) return;
+
+  showTopLoader(true);
+  try {
+    const res = await fetch('/api/delete-website', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: leadId })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok || !d.ok) {
+      showToast(d.error || 'Could not delete website.');
+      return;
+    }
+    if (activeLeadId === leadId) {
+      activeLeadId = null;
+      lastRenderedIframeKey = '';
+    }
+    delete liveBuildStageMap[leadId];
+    await fetchState();
+    showToast(`🗑️ Deleted "${d.businessName || label}" from Website Library`);
+  } catch (err) {
+    console.error(err);
+    showToast('Error deleting website.');
+  } finally {
+    showTopLoader(false);
+  }
+};
 
 let activeOutcomeFilter = 'all'; // 'all' | 'sent' | 'viewed' | 'not_viewed'
 
@@ -3799,6 +3838,9 @@ function renderInspectorContent() {
             <button type="button" class="btn-ghost sm" onclick="openSeniorAgentAuditModal()">
               👨‍💻 View Full Audit Report
             </button>
+            <button type="button" class="btn-ghost sm" style="color:#ef4444;border-color:rgba(239,68,68,0.4);" onclick="deleteLibraryWebsite('${escapeHtml(lead.id)}', event)">
+              🗑 Delete
+            </button>
           </div>
         </div>
       `;
@@ -3846,6 +3888,7 @@ function renderInspectorContent() {
             <button type="button" id="vp-mobile-btn" class="util-seg-btn ${previewViewport === 'mobile' ? 'active' : ''}" onclick="setPreviewViewport('mobile')">Mobile</button>
           </div>
           <a href="${escapeHtml(publicLiveShareUrl)}?studioPreview=1" target="_blank" rel="noopener" class="btn-green" style="padding:5px 12px;font-size:0.73rem;text-decoration:none;">Open Live ↗</a>
+          <button type="button" class="btn-ghost sm" style="padding:5px 9px;font-size:0.72rem;color:#ef4444;border-color:rgba(239,68,68,0.35);" onclick="deleteLibraryWebsite('${escapeHtml(lead.id)}', event)" title="Delete this website from Library">🗑 Delete</button>
         </div>
       </div>
       <div class="preview-browser-bar" style="display:flex;align-items:center;gap:8px;">
