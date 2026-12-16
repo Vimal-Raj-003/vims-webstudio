@@ -324,13 +324,13 @@ function openSkillsVaultPage() {
   if (countryPage) countryPage.classList.add('hidden');
   if (skillsPage) skillsPage.classList.remove('hidden');
 
-  // Open Frontend Template Gallery immediately when entering Skills!
-  activeSkillsVaultTab = 'frontend';
+  // Keep all Skills panels collapsed by default until user clicks Frontend / Backend / Security!
+  activeSkillsVaultTab = '';
   ['frontend', 'backend', 'security'].forEach(k => {
     const tBtn = document.getElementById('sk-tab-' + k);
     const pan = document.getElementById('sk-panel-' + k);
-    if (tBtn) tBtn.classList.toggle('active', k === 'frontend');
-    if (pan) pan.classList.toggle('hidden', k !== 'frontend');
+    if (tBtn) tBtn.classList.remove('active');
+    if (pan) pan.classList.add('hidden');
   });
 
   loadSkillsCatalog();
@@ -497,7 +497,8 @@ function renderCountryReportTable() {
 }
 
 function switchSkillsVaultTab(tab) {
-  activeSkillsVaultTab = ['frontend', 'backend', 'security'].includes(tab) ? tab : 'frontend';
+  const nextTab = ['frontend', 'backend', 'security'].includes(tab) ? tab : '';
+  activeSkillsVaultTab = (nextTab && activeSkillsVaultTab === nextTab) ? '' : nextTab;
   ['frontend', 'backend', 'security'].forEach(k => {
     const tBtn = document.getElementById('sk-tab-' + k);
     const pan = document.getElementById('sk-panel-' + k);
