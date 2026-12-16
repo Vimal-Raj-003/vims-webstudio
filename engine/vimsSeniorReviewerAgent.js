@@ -124,7 +124,7 @@ async function inspectRenderedPageWithChrome(targetUrl, { screenshotPath } = {})
         for (const im of visibleImgs) {
           const isLogo = /logo/i.test(im.getAttribute('src') || '') || Boolean(im.closest('header'));
           const imgSrcLow = String(im.getAttribute('src') || '').toLowerCase();
-          if (!isLogo && /\.svg(\?|$)/i.test(imgSrcLow)) {
+          if (!isLogo && imgSrcLow.split('?')[0].endsWith('.svg')) {
             brokenImages++;
             continue;
           }
@@ -210,7 +210,7 @@ async function inspectRenderedPageWithChrome(targetUrl, { screenshotPath } = {})
         };
         const relLum = ([r, g, b]) => {
           const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
-          return 0.2126 * f(r) + 0.7152 * f(g) + 0.7152 * 0 + 0.0722 * f(b);
+          return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
         };
         const effBg = (el) => {
           let cur = el;
@@ -871,16 +871,18 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
     needsRebuild = true;
   }
 
-  // CHECK 4: Local /assets/ Binary Dimension, Provenance & Cache Version Audit (Purges Hubble/Wikimedia/stale/sliced files!)
+  // CHECK 4: Local /assets/ Binary Dimension, Provenance & Cache Version Audit (Purges portrait/low-res/stale files!)
   if (repoDir && fs.existsSync(path.join(repoDir, 'assets'))) {
     const assetsDir = path.join(repoDir, 'assets');
     const lockP = path.join(assetsDir, '.vertical_lock');
+    const manifestPath = path.join(assetsDir, '.asset_manifest.json');
     const lockVal = fs.existsSync(lockP) ? fs.readFileSync(lockP, 'utf8').trim() : '';
-    if (!lockVal.endsWith(':v6_1600hd_clean')) {
-      issuesDetected.push('Older cached local assets detected — upgrading to verified curated HD landscape photography.');
+    const manifestTxt = fs.existsSync(manifestPath) ? fs.readFileSync(manifestPath, 'utf8') : '';
+    if (!lockVal.endsWith(':v11_hd_face_safe') || /1589119908995|1517433670267/i.test(manifestTxt)) {
+      issuesDetected.push('Older or unverified local image cache detected — refreshing crisp HD landscape & face-safe assets.');
       needFreshAssetPersist = true;
       needsRebuild = true;
-      fixesApplied.push('Purged legacy cached images and refreshed curated HD landscape hero & card photography.');
+      fixesApplied.push('Upgraded local /assets/ photography to crisp 1200x800 landscape & face-centered HD files.');
     }
     const files = fs.readdirSync(assetsDir).filter((f) => /^(photo|item|hero)-\d+\.(png|jpg|jpeg|webp)$/i.test(f));
     let purgedBadImgs = 0;
@@ -890,29 +892,23 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
         const buf = fs.readFileSync(fullP);
         const dims = getImageDimensions(buf);
         const ratio = (dims.width && dims.height) ? (dims.width / dims.height) : 1.33;
-        // Cards render at 4:3 (1.33) or 16:10 (1.60). Any tall portrait image (ratio < 0.72) or skinny banner strip (ratio > 2.35) gets sliced/decapitated!
-        const causesSevereCrop = !dims.width || !dims.height || ratio < 0.72 || ratio > 2.35;
+        const causesSevereCrop = !dims.width || !dims.height || ratio < 0.98 || ratio > 2.25;
         if (!isQualityProductOrShowcaseBuffer(buf) || causesSevereCrop) {
           fs.unlinkSync(fullP);
           purgedBadImgs++;
+          const imM = f.match(/^item-(\d+)\./i);
+          if (imM) {
+            lead._forceCuratedItemSlots = Array.isArray(lead._forceCuratedItemSlots) ? lead._forceCuratedItemSlots : [];
+            if (!lead._forceCuratedItemSlots.includes(Number(imM[1]))) lead._forceCuratedItemSlots.push(Number(imM[1]));
+          }
         }
       } catch (e) {}
     }
-    const vLockPath = path.join(assetsDir, '.vertical_lock');
-    const manifestPath = path.join(assetsDir, '.asset_manifest.json');
-    const vLockVal = fs.existsSync(vLockPath) ? fs.readFileSync(vLockPath, 'utf8').trim() : '';
-    const manifestTxt = fs.existsSync(manifestPath) ? fs.readFileSync(manifestPath, 'utf8') : '';
-    if (!vLockVal.endsWith(':v8_exact_item_matched') || /1589119908995|1517433670267/i.test(manifestTxt)) {
-      issuesDetected.push('Outdated or mismatched dish/item image cache detected — re-fetching exact business & dish-matched photography.');
-      needFreshAssetPersist = true;
-      needsRebuild = true;
-      fixesApplied.push('Replaced generic/mismatched fallback photos with item-matched dish & product photography.');
-    }
     if (purgedBadImgs > 0) {
-      issuesDetected.push(`Detected ${purgedBadImgs} image(s) in /assets/ with mismatched aspect ratio or low resolution that would cut/slice subjects.`);
+      issuesDetected.push(`Detected ${purgedBadImgs} portrait/low-res image(s) in /assets/ that would crop/slice subjects.`);
       needFreshAssetPersist = true;
       needsRebuild = true;
-      fixesApplied.push(`Purged ${purgedBadImgs} aspect-mismatched/cropped image(s) and replaced with clean landscape-framed photography.`);
+      fixesApplied.push(`Replaced ${purgedBadImgs} cropped/low-res image(s) with crisp landscape HD photography.`);
     }
   }
   if (html.includes('data-floating-dock=') || !/data-hero-mode="(full-bleed-bg-slider|editorial-split-arch|centered-atelier|magazine-glass-bento|bento-showcase)"/.test(html)) {
@@ -949,10 +945,19 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
       ...(domMetrics.blurryDetails || []).map((c) => path.basename(String(c.src || '').split('?')[0]))
     ].filter(Boolean)));
     let fixedDomImgs = 0;
+    const mFile = path.join(repoDir, 'assets', '.asset_manifest.json');
+    let mObj = {};
+    try { if (fs.existsSync(mFile)) mObj = JSON.parse(fs.readFileSync(mFile, 'utf8') || '{}'); } catch (e) {}
     for (const bName of badSrcs) {
       const pFile = path.join(repoDir, 'assets', bName);
       if (fs.existsSync(pFile)) {
         try { fs.unlinkSync(pFile); fixedDomImgs++; } catch (e) {}
+      }
+      if (mObj[bName]) delete mObj[bName];
+      const imMatch = bName.match(/^item-(\d+)\./i);
+      if (imMatch) {
+        lead._forceCuratedItemSlots = Array.isArray(lead._forceCuratedItemSlots) ? lead._forceCuratedItemSlots : [];
+        if (!lead._forceCuratedItemSlots.includes(Number(imMatch[1]))) lead._forceCuratedItemSlots.push(Number(imMatch[1]));
       }
       // Also permanently strip this cropped/blurry image from lead.localAssets & liveAuditData so it NEVER re-enters on rebuild!
       if (lead.localAssets && Array.isArray(lead.localAssets.photos)) {
@@ -960,6 +965,9 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
       }
       if (lead.localAssets && Array.isArray(lead.localAssets.heroSlotPhotos)) {
         lead.localAssets.heroSlotPhotos = lead.localAssets.heroSlotPhotos.filter((p) => !String(p?.url || '').endsWith('/' + bName));
+      }
+      if (lead.localAssets && Array.isArray(lead.localAssets.itemSlotPhotos)) {
+        lead.localAssets.itemSlotPhotos = lead.localAssets.itemSlotPhotos.map((p) => (p && String(p.url || '').endsWith('/' + bName) ? null : p));
       }
       if (lead.liveAuditData && Array.isArray(lead.liveAuditData.realPhotos)) {
         const idxM = bName.match(/^photo-(\d+)\./i);
@@ -971,6 +979,7 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
         }
       }
     }
+    try { if (Object.keys(mObj).length || fs.existsSync(mFile)) fs.writeFileSync(mFile, JSON.stringify(mObj, null, 2), 'utf8'); } catch (e) {}
     if (lead.liveAuditData && Array.isArray(lead.liveAuditData.realPhotos)) {
       lead.liveAuditData.realPhotos = lead.liveAuditData.realPhotos.filter(Boolean);
     }

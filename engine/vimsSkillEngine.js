@@ -3,7 +3,7 @@ const path = require('path');
 const os = require('os');
 const https = require('https');
 const { spawn } = require('child_process');
-const { proxyBusinessAsset, isQualityProductOrShowcaseBuffer } = require('./brandExtractor');
+const { proxyBusinessAsset, isQualityProductOrShowcaseBuffer, getImageDimensions } = require('./brandExtractor');
 
 const BUNDLED_SKILLS_ROOT = path.join(__dirname, '..', 'vims-skills', 'vims-enterprise-web-architect');
 const ACTIVE_SKILLS_ROOT = fs.existsSync(BUNDLED_SKILLS_ROOT)
@@ -1843,11 +1843,10 @@ Return ONLY valid JSON:
 function enforceLandscapeCropUrl(rawUrl = '') {
   const u = String(rawUrl || '').trim();
   if (!u || !/images\.unsplash\.com/i.test(u)) return u;
-  // Force clean landscape 960x640 (3:2) with face/entropy-aware crop so Unsplash NEVER delivers tall portrait 0.67 photos into 4:3 / 16:10 cards!
-  let out = u.replace(/([?&])h=\d+/gi, '').replace(/([?&])crop=[^&]+/gi, '');
-  if (!/[?&]w=\d+/i.test(out)) out += (out.includes('?') ? '&' : '?') + 'w=960';
-  out += '&h=640&fit=crop&crop=faces,entropy';
-  return out;
+  // Force clean 1200x800 (3:2 HD) with face/entropy-aware crop so Unsplash NEVER serves portrait 0.67 photos or crops heads!
+  const clean = u.replace(/&?(w|h|fit|crop|q|auto)=[^&]*/gi, '').replace(/[?&]+$/, '');
+  const sep = clean.includes('?') ? '&' : '?';
+  return `${clean}${sep}auto=format&fit=crop&w=1200&h=800&crop=faces,entropy&q=84`;
 }
 function enforceHeroBannerCropUrl(rawUrl) {
   const u = String(rawUrl || '').trim();
@@ -1935,11 +1934,22 @@ async function persistLocalSiteAssets(lead, repoDir) {
     }
     return true;
   });
-  // Clean stale /assets/photo-* and /assets/item-* / hero-* when vertical or asset version changes so polluted Wikimedia/Hubble or SVG/cartoon images NEVER survive on disk!
+  const isLandscapeHdBuffer = (buf) => {
+    if (!isQualityProductOrShowcaseBuffer(buf)) return false;
+    try {
+      const d = getImageDimensions(buf);
+      if (!d || !d.width || !d.height) return false;
+      const r = d.width / d.height;
+      return d.width >= 500 && r >= 0.98 && r <= 2.25;
+    } catch (e) {
+      return false;
+    }
+  };
+  // Clean stale /assets/photo-* and /assets/item-* / hero-* when vertical or asset version changes so portrait/polluted images NEVER survive on disk!
   const markerFile = path.join(assetsDir, '.vertical_lock');
   const manifestFile = path.join(assetsDir, '.asset_manifest.json');
   const prevVertical = fs.existsSync(markerFile) ? fs.readFileSync(markerFile, 'utf8').trim() : '';
-  const verticalOrVersionChanged = prevVertical !== `${recipe.vertical}:v10_photo_only`;
+  const verticalOrVersionChanged = prevVertical !== `${recipe.vertical}:v11_hd_face_safe`;
   let prevManifest = {};
   try {
     if (!verticalOrVersionChanged && fs.existsSync(manifestFile)) {
@@ -1956,14 +1966,14 @@ async function persistLocalSiteAssets(lead, repoDir) {
     if (verticalOrVersionChanged && fs.existsSync(manifestFile)) {
       fs.unlinkSync(manifestFile);
     }
-    fs.writeFileSync(markerFile, `${recipe.vertical}:v10_photo_only`, 'utf8');
+    fs.writeFileSync(markerFile, `${recipe.vertical}:v11_hd_face_safe`, 'utf8');
   } catch (e) {}
 
   for (let i = 0; i < realPhotos.length; i++) {
     const ph = realPhotos[i];
     if (!ph || !ph.rawUrl) continue;
     const asset = await proxyBusinessAsset(ph.rawUrl, audit.finalUrl || lead.oldWebsiteUrl || '');
-    if (asset && asset.buffer && isQualityProductOrShowcaseBuffer(asset.buffer)) {
+    if (asset && asset.buffer && isLandscapeHdBuffer(asset.buffer)) {
       const ext = extFromMime(asset.contentType, ph.rawUrl);
       if (ext === '.svg' || /^\s*<svg/i.test(asset.buffer.slice(0, 120).toString('utf8'))) continue;
       const fileName = `photo-${localPhotos.length + 1}${ext}`;
@@ -2029,9 +2039,10 @@ async function persistLocalSiteAssets(lead, repoDir) {
           } catch (e) {}
         }
 
+        const forceCuratedOnly = Array.isArray(lead._forceCuratedItemSlots) && lead._forceCuratedItemSlots.includes(idx + 1);
         const candidateUrls = [];
         const hasBannedDishUrl = /1589119908995|1517433670267/i.test(cleanSpecUrl);
-        if (spec.query) {
+        if (spec.query && !forceCuratedOnly) {
           const liveMatches = await searchCleanItemImageUrls(spec.query, recipe.vertical).catch(() => []);
           for (const lu of liveMatches) candidateUrls.push(lu);
         }
@@ -2041,7 +2052,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
           let refOrigin = '';
           try { refOrigin = new URL(cUrl).origin + '/'; } catch (e) {}
           const downloaded = await proxyBusinessAsset(cUrl, refOrigin).catch(() => null);
-          if (downloaded && downloaded.buffer && isQualityProductOrShowcaseBuffer(downloaded.buffer)) {
+          if (downloaded && downloaded.buffer && isLandscapeHdBuffer(downloaded.buffer)) {
             fs.writeFileSync(path.join(assetsDir, fname), downloaded.buffer);
             nextManifest[fname] = cUrl;
             itemSlotPhotos[idx] = {
