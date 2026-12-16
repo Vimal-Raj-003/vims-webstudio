@@ -763,6 +763,18 @@ async function sendFollowUpToLead({ lead, scenarioKey = 'viewed_no_reply', custo
     smtpOk: !!smtpResult.ok
   });
   if (lead.followUpHistory.length > 20) lead.followUpHistory = lead.followUpHistory.slice(0, 20);
+  lead.emailSendHistory = Array.isArray(lead.emailSendHistory) ? lead.emailSendHistory : [];
+  lead.emailSendHistory.unshift({
+    to: toAddr,
+    sentAt: `${nowStr} (Follow-up: ${draft.scenarioTag})`,
+    liveUrl: previewHref,
+    smtpOk: !!smtpResult.ok,
+    billionMailSentSynced: !!smtpResult.billionMailSentSynced,
+    sender: PRIMARY_COMPANY_EMAIL,
+    mailServer: BILLIONMAIL_HOST,
+    subject: finalSubj
+  });
+  if (lead.emailSendHistory.length > 20) lead.emailSendHistory = lead.emailSendHistory.slice(0, 20);
   engineDb.upsertBusiness(lead);
   engineDb.logTrackingEvent(lead.id, 'followup_sent', { scenarioKey: draft.scenarioKey, to: toAddr, smtpOk: !!smtpResult.ok });
   if (notificationId) engineDb.markNotificationReplySent(notificationId);
