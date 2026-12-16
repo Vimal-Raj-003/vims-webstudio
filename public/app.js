@@ -1542,10 +1542,11 @@ async function selectAndBuildBusiness(leadId, regenerateTheme = false) {
   activeInspectorTab = 'website';
   lastRenderedIframeKey = '';
   const styleEl = document.getElementById('design-style-select');
+  const existingLead = typeof findLeadAny === 'function' ? findLeadAny(leadId) : null;
 
   showTopLoader(true);
   try {
-    await fetch('/api/develop-one', {
+    const res = await fetch('/api/develop-one', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1554,15 +1555,42 @@ async function selectAndBuildBusiness(leadId, regenerateTheme = false) {
         customInstruction: styleEl ? styleEl.value : ''
       })
     });
+    if (res.status === 404 && existingLead && (existingLead.oldWebsiteUrl || existingLead.businessName)) {
+      const rebuildRes = await fetch('/api/develop-from-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          urlOrName: (existingLead.oldWebsiteUrl && /^https?:\/\//i.test(existingLead.oldWebsiteUrl)) ? existingLead.oldWebsiteUrl : existingLead.businessName,
+          clientEmail: existingLead.email || '',
+          region: existingLead.region || directRegion || 'TN',
+          designStyle: styleEl ? styleEl.value : 'Auto-Match Industry Style'
+        })
+      });
+      const rebuildData = await rebuildRes.json().catch(() => ({}));
+      if (rebuildData.ok && rebuildData.lead) {
+        activeLeadId = rebuildData.lead.id;
+        await fetchState();
+        startLivePipelineAnimation(rebuildData.lead.id);
+        scrollToSection('sec-pipeline-inspector', 'nav-inspector');
+        return;
+      }
+    }
+    const devData = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (typeof showToast === 'function') showToast(devData.error || 'Could not rebuild — please refresh page and click Develop.');
+      return;
+    }
     await fetchState();
     startLivePipelineAnimation(leadId);
     scrollToSection('sec-pipeline-inspector', 'nav-inspector');
   } catch (err) {
     console.error(err);
+    if (typeof showToast === 'function') showToast('Rebuild failed — please refresh page and try again.');
   } finally {
     showTopLoader(false);
   }
 }
+window.developSingleLead = selectAndBuildBusiness;
 
 function setPreviewViewport(mode) {
   previewViewport = mode === 'mobile' ? 'mobile' : 'desktop';
@@ -2399,7 +2427,7 @@ window.openSeniorAgentAuditModal = function openSeniorAgentAuditModal() {
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
         <button type="button" class="btn-ghost sm" onclick="closeJudgeSeoModal()">Close</button>
         ${!isStrictlyApproved
-          ? `<button type="button" class="btn-green" onclick="closeJudgeSeoModal();developSingleLead('${escapeHtml(lead.id)}')">🛠️ Auto-Fix &amp; Re-Verify (100/100)</button>`
+          ? `<button type="button" class="btn-green" onclick="closeJudgeSeoModal();selectAndBuildBusiness('${escapeHtml(lead.id)}')">🛠️ Auto-Fix &amp; Re-Verify (100/100)</button>`
           : ((!lead.userReviewedOk && !lead.approvedOk) ? `<button type="button" class="btn-green" onclick="closeJudgeSeoModal();confirmUserWebsiteOkGate()">✓ OK — Approve for Email</button>` : '')
         }
       </div>
@@ -3765,7 +3793,7 @@ function renderInspectorContent() {
             ${failedChecksList.map(fc => `<div style="padding:4px 0;color:#ef4444;font-weight:700;">✗ [${escapeHtml(fc.id)}] ${escapeHtml(fc.label)}</div>`).join('')}
           </div>
           <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
-            <button type="button" class="btn-green" style="padding:8px 18px;font-weight:800;" onclick="developSingleLead('${escapeHtml(lead.id)}')">
+            <button type="button" class="btn-green" style="padding:8px 18px;font-weight:800;" onclick="selectAndBuildBusiness('${escapeHtml(lead.id)}')">
               🛠️ Auto-Fix &amp; Re-Verify (100/100)
             </button>
             <button type="button" class="btn-ghost sm" onclick="openSeniorAgentAuditModal()">
