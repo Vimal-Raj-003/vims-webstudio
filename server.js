@@ -1100,7 +1100,7 @@ const WEBSITE_MISTAKE_PROFILES = [
   }
 ];
 
-const EMAIL_PITCH_VERSION = 'v2026_coldcall_8';
+const EMAIL_PITCH_VERSION = 'v2026_coldcall_en_all4';
 
 const REGION_PITCH_CONFIG = {
   US: {
@@ -1127,9 +1127,9 @@ const REGION_PITCH_CONFIG = {
   TN: {
     regularPrice: '',
     offerPrice: '',
-    fallbackCity: 'Tamil Nadu',
-    greeting: (biz) => `வணக்கம் ${biz} குழுவினருக்கு,`,
-    signOff: 'நன்றி,'
+    fallbackCity: 'Chennai, Tamil Nadu',
+    greeting: (biz) => `Hello ${biz} Team,`,
+    signOff: 'Best regards,'
   }
 };
 
@@ -1150,59 +1150,9 @@ function buildPositiveEmailPitch(lead) {
   const hasRealWebsite = Boolean(lead.hasWebsite && /^https?:\/\//i.test(lead.oldWebsiteUrl || ''));
   const oldSite = String(lead.oldWebsiteUrl || '').trim();
   const designSuffix = (Number(lead.themeVariant) || 0) >= 1 ? ` (Option #${(Number(lead.themeVariant) || 0) + 1})` : '';
-
-  if (reg === 'TN') {
-    if (hasRealWebsite) {
-      return {
-        version: EMAIL_PITCH_VERSION,
-        region: reg,
-        pitchType: 'OLD_WEBSITE',
-        screenshotUrl,
-        subject: `${biz}-க்கு புதிய 2026 Website Preview ரெடி பண்ணியிருக்கோம்${designSuffix} — பாருங்க`,
-        body: [
-          cfg.greeting(biz),
-          ``,
-          `${city} பகுதியில் ${biz} வாடிக்கையாளர்களிடம் நல்ல பெயரும் நம்பிக்கையும் (${trustLabel}) பெற்றுள்ளது.`,
-          ``,
-          `உங்கள் தற்போதைய வெப்சைட்டை (${oldSite}) மொபைலில் பார்த்தபோது கொஞ்சம் பழைய மாதிரி தெரிந்ததால், வெறும் பேச்சாகச் சொல்லாமல் உங்கள் பிசினஸ் விவரங்கள் மற்றும் போட்டோக்களை வைத்து நாங்களே ஒரு புதிய 2026 வெப்சைட் preview ரெடி பண்ணியிருக்கிறோம்.`,
-          ``,
-          `👉 இங்கே click செய்து உங்கள் புது வெப்சைட்டைப் பாருங்கள் (கீழே வெப்சைட் Screenshot-உம் இணைத்துள்ளோம்):`,
-          `${liveUrl}`,
-          ``,
-          `உங்கள் போனில் இதை ஒருமுறை open செய்து பாருங்கள் — இதில் உங்கள் services, Google Map, WhatsApp enquiry மற்றும் நேரடி call button எல்லாம் வேலை செய்யும். இதுபோல நவீன வெப்சைட் இருந்தால் வாடிக்கையாளர்களிடம் இருந்து நேரடி enquiries இன்னும் வேகமாக வரும்.`,
-          ``,
-          `இந்த preview உங்களுக்குப் பிடித்திருந்தால், இந்த மெயிலுக்கு reply பண்ணுங்கள் அல்லது எங்களுக்கு call பண்ணுங்கள் — உங்கள் domain-ல் இதே போல live பண்ணிக்கொடுக்கிறோம்.`,
-          ``,
-          cfg.signOff,
-          `VIMS Enterprise Web Studio`,
-          `${PRIMARY_COMPANY_EMAIL} | https://vimsenterprise.com`
-        ].join('\n')
-      };
-    }
-    return {
-      version: EMAIL_PITCH_VERSION,
-      region: reg,
-      pitchType: 'NO_WEBSITE',
-      screenshotUrl,
-      subject: `${biz} (${city}) — உங்களுக்காக ஒரு Live 2026 Website Preview பண்ணியிருக்கோம்${designSuffix}`,
-      body: [
-        cfg.greeting(biz),
-        ``,
-        `${city} பகுதியில் ${biz} வாடிக்கையாளர்களிடம் நல்ல மதிப்பும் Google-ல் சிறந்த ரேட்டிங்கும் (${trustLabel}) பெற்றுள்ளது — உங்கள் பிசினஸுக்கு ஆன்லைனில் நல்ல scope உள்ளது.`,
-        ``,
-        `தற்போது உங்களுக்கு தனி அதிகாரப்பூர்வ 2026 வெப்சைட் இல்லாததால், Google-ல் தேடும் புதிய வாடிக்கையாளர்கள் உங்களைத் தாண்டி மற்றவர்களுக்குச் செல்ல வாய்ப்புள்ளது. நீங்களே நேரில் பார்த்துப் புரிந்துகொள்வதற்காக, நாங்களே ${biz}-க்கு ஒரு முழுமையான 2026 வெப்சைட் preview உருவாக்கி வைத்துள்ளோம்.`,
-        ``,
-        `👉 இங்கே click செய்து உங்கள் வெப்சைட்டை try பண்ணிப் பாருங்கள் (கீழே வெப்சைட் Screenshot-உம் இணைத்துள்ளோம்):`,
-        `${liveUrl}`,
-        ``,
-        `உங்கள் போனில் இதை open பண்ணி பாருங்கள் — இந்த design மற்றும் வசதிகள் உங்களுக்குப் பிடித்திருந்தால், இந்த மெயிலுக்கு reply பண்ணுங்கள் அல்லது நேரடியாக எங்களிடம் பேசுங்கள்.`,
-        ``,
-        cfg.signOff,
-        `VIMS Enterprise Web Studio`,
-        `${PRIMARY_COMPANY_EMAIL} | https://vimsenterprise.com`
-      ].join('\n')
-    };
-  }
+  const pricingLines = (cfg.regularPrice && cfg.offerPrice)
+    ? [``, `Normally a full setup like this is ${cfg.regularPrice}, and right now under our Year-End Offer we launch it all-inclusive for ${cfg.offerPrice}.`]
+    : [];
 
   if (hasRealWebsite) {
     return {
@@ -1222,8 +1172,7 @@ function buildPositiveEmailPitch(lead) {
         `${liveUrl}`,
         ``,
         `Open it on your phone for 30 seconds — your services, booking/enquiry desk, WhatsApp & map are all live.`,
-        ``,
-        `Normally we build complete 2026 business websites like this for ${cfg.regularPrice}, and right now under our Year-End Offer we're launching full upgraded sites for ${cfg.offerPrice}.`,
+        ...pricingLines,
         ``,
         `Have a look at the preview and screenshot below — if you like the direction, just reply "YES" or reach out and we can connect it live to your domain.`,
         ``,
@@ -1239,20 +1188,21 @@ function buildPositiveEmailPitch(lead) {
     region: reg,
     pitchType: 'NO_WEBSITE',
     screenshotUrl,
-    subject: `${biz} (${trustLabel} in ${city}) — we built a live 2026 website preview for you${designSuffix}`,
+    subject: `Looked up ${biz} online today — loved your reviews, couldn't find your website${designSuffix}`,
     body: [
       cfg.greeting(biz),
       ``,
-      `Your business ${biz} in ${city} already has strong customer trust and Google presence (${trustLabel}) — people are actively looking for what you offer, and adding a clean official website gives you huge scope to capture more direct jobs and enquiries.`,
+      `I was searching for ${biz} in ${city} online today — your Google rating and customer reputation (${trustLabel}) genuinely look great!`,
       ``,
-      `Instead of just explaining over a call, our team put together a complete, ready-to-launch 2026 website preview specifically for ${biz} so you can try it yourself first:`,
+      `But when I tried clicking through to see more details, I couldn't find an official website for ${biz} anywhere online. That usually means high-intent local customers who search Google right before buying end up calling a competitor simply because they saw a website there first.`,
       ``,
-      `👉 Check out your live website preview here (screenshot attached below):`,
+      `Instead of just cold-calling to point this out, our team went ahead and built a complete, live 2026 website preview for ${biz} so you can see how strong it looks on your own phone right now:`,
+      ``,
+      `👉 Try your live interactive preview here (screenshot attached below):`,
       `${liveUrl}`,
+      ...pricingLines,
       ``,
-      `Normally our complete setup is ${cfg.regularPrice}, and right now under our Year-End Offer we're offering it for ${cfg.offerPrice} all-inclusive.`,
-      ``,
-      `Take 30 seconds to try the link and check the screenshot below — if this fits ${biz}, reply to this email and we'll take care of getting it live for you!`,
+      `Take 30 seconds to check the link and screenshot below — if you like how ${biz} looks online, just reply "YES" and we'll connect it live for you!`,
       ``,
       cfg.signOff,
       `VIMS Enterprise Web Studio`,
