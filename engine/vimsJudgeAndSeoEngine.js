@@ -274,6 +274,11 @@ const NAMED_INDUSTRY_COMPETITORS = {
       { name: 'Sree Anandhaas', domain: 'sreeanandhaas.com', da: 43, seoScore: 87, monthlyTraffic: '41,000', keywordsCount: '1,280', topKeyword: 'south indian catering & sweets', estRevenue: '₹6L – ₹11L / mo' },
       { name: 'Tirunelveli Halwa Kadai', domain: 'tirunelvelihalwa.net', da: 39, seoScore: 85, monthlyTraffic: '29,400', keywordsCount: '860', topKeyword: 'authentic wheat halwa delivery', estRevenue: '₹4.5L – ₹8.5L / mo' }
     ],
+    bakery: [
+      { name: 'The French Loaf', domain: 'thefrenchloaf.com', da: 45, seoScore: 91, monthlyTraffic: '64,000', keywordsCount: '2,180', topKeyword: 'custom cakes & bakery', estRevenue: '₹10L – ₹18L / mo' },
+      { name: 'McRennett Bakery', domain: 'mcrennett.com', da: 42, seoScore: 89, monthlyTraffic: '48,500', keywordsCount: '1,640', topKeyword: 'fresh cakes & pastries', estRevenue: '₹8L – ₹15L / mo' },
+      { name: 'Adyar Ananda Bhavan (A2B)', domain: 'aabsweets.com', da: 54, seoScore: 92, monthlyTraffic: '118,000', keywordsCount: '3,640', topKeyword: 'bakery & sweet gift box', estRevenue: '₹14L – ₹24L / mo' }
+    ],
     hotel: [
       { name: 'GRT Hotels & Resorts', domain: 'grthotels.com', da: 55, seoScore: 93, monthlyTraffic: '96,000', keywordsCount: '3,120', topKeyword: 'direct hotel room booking', estRevenue: '₹18L – ₹32L / mo' },
       { name: 'The Residency Hotels', domain: 'theresidency.com', da: 52, seoScore: 90, monthlyTraffic: '78,000', keywordsCount: '2,540', topKeyword: 'luxury business hotel & banquet', estRevenue: '₹15L – ₹26L / mo' },
@@ -324,6 +329,11 @@ const NAMED_INDUSTRY_COMPETITORS = {
     ]
   },
   US: {
+    bakery: [
+      { name: 'Magnolia Bakery', domain: 'magnoliabakery.com', da: 67, seoScore: 94, monthlyTraffic: '485,000', keywordsCount: '18,200', topKeyword: 'custom cakes & bakery delivery', estRevenue: '$38k – $72k / mo' },
+      { name: 'Nothing Bundt Cakes', domain: 'nothingbundtcakes.com', da: 64, seoScore: 93, monthlyTraffic: '720,000', keywordsCount: '22,400', topKeyword: 'fresh bakery cakes near me', estRevenue: '$42k – $80k / mo' },
+      { name: "Porto's Bakery & Cafe", domain: 'portosbakery.com', da: 61, seoScore: 92, monthlyTraffic: '390,000', keywordsCount: '12,900', topKeyword: 'family bakery & pastry orders', estRevenue: '$34k – $64k / mo' }
+    ],
     sweets_food: [
       { name: "Jersey Mike's Subs", domain: 'jerseymikes.com', da: 68, seoScore: 94, monthlyTraffic: '1,450,000', keywordsCount: '42,000', topKeyword: 'fresh sub sandwiches & catering', estRevenue: '$45k – $85k / mo' },
       { name: "Jimmy John's", domain: 'jimmyjohns.com', da: 71, seoScore: 93, monthlyTraffic: '1,620,000', keywordsCount: '48,500', topKeyword: 'deli subs delivery near me', estRevenue: '$50k – $95k / mo' },
@@ -380,6 +390,11 @@ const NAMED_INDUSTRY_COMPETITORS = {
       { name: 'Novomed Wellness & Clinics', domain: 'novomed.com', da: 54, seoScore: 93, monthlyTraffic: '118,000', keywordsCount: '4,200', topKeyword: 'integrative health consultation dubai', estRevenue: 'AED 125k+ / mo' },
       { name: 'Talise Holistic Wellness', domain: 'jumeirah.com', da: 62, seoScore: 90, monthlyTraffic: '92,000', keywordsCount: '3,100', topKeyword: 'mindful wellness sanctuary dubai', estRevenue: 'AED 110k+ / mo' }
     ],
+    bakery: [
+      { name: 'Home Bakery Dubai', domain: 'homebakery.ae', da: 51, seoScore: 93, monthlyTraffic: '94,000', keywordsCount: '3,400', topKeyword: 'custom cakes & bakery dubai', estRevenue: 'AED 95k – 170k / mo' },
+      { name: 'PAUL Bakery & Restaurant', domain: 'paularabia.com', da: 54, seoScore: 91, monthlyTraffic: '118,000', keywordsCount: '4,100', topKeyword: 'fresh bread & pastry uae', estRevenue: 'AED 110k – 190k / mo' },
+      { name: 'Magnolia Bakery UAE', domain: 'magnoliabakery.ae', da: 48, seoScore: 89, monthlyTraffic: '62,000', keywordsCount: '2,250', topKeyword: 'celebration cakes & cupcakes', estRevenue: 'AED 75k – 130k / mo' }
+    ],
     default: [
       { name: 'Emirates Premier Group', domain: 'emiratespremier.ae', da: 55, seoScore: 93, monthlyTraffic: '92,000', keywordsCount: '3,200', topKeyword: 'dubai online booking & whatsapp desk', estRevenue: 'AED 95k – 170k / mo' },
       { name: 'Gulf Choice UAE', domain: 'gulfchoice.ae', da: 50, seoScore: 90, monthlyTraffic: '61,500', keywordsCount: '2,140', topKeyword: 'uae verified showroom & delivery', estRevenue: 'AED 70k – 125k / mo' },
@@ -393,6 +408,11 @@ const NAMED_INDUSTRY_COMPETITORS = {
       { name: 'HealthSpace Integrative Care', domain: 'healthspaceclinics.com.au', da: 49, seoScore: 90, monthlyTraffic: '54,000', keywordsCount: '1,980', topKeyword: 'chiropractic & holistic wellness sydney', estRevenue: 'A$24k – $45k / mo' },
       { name: 'Nutrition Australia Clinic', domain: 'nutritionaustralia.org', da: 61, seoScore: 91, monthlyTraffic: '145,000', keywordsCount: '5,100', topKeyword: 'clinical nutrition plan australia', estRevenue: 'A$38k – $68k / mo' },
       { name: 'Vitality Integrative Studio', domain: 'vitalityclinic.com.au', da: 45, seoScore: 88, monthlyTraffic: '36,000', keywordsCount: '1,240', topKeyword: 'preventive wellness consultation', estRevenue: 'A$18k – $34k / mo' }
+    ],
+    bakery: [
+      { name: 'Bakers Delight', domain: 'bakersdelight.com.au', da: 62, seoScore: 93, monthlyTraffic: '340,000', keywordsCount: '11,200', topKeyword: 'fresh sourdough & bakery', estRevenue: 'A$36k – $68k / mo' },
+      { name: 'Bourke Street Bakery', domain: 'bourkestreetbakery.com.au', da: 53, seoScore: 91, monthlyTraffic: '92,000', keywordsCount: '3,200', topKeyword: 'artisan pastries & pickup', estRevenue: 'A$24k – $45k / mo' },
+      { name: 'Brunetti Classico', domain: 'brunetticlassico.com.au', da: 50, seoScore: 89, monthlyTraffic: '76,000', keywordsCount: '2,650', topKeyword: 'celebration cakes melbourne', estRevenue: 'A$22k – $40k / mo' }
     ],
     default: [
       { name: 'Michael Hill / Pacific Leaders AU', domain: 'pacificleaders.com.au', da: 57, seoScore: 94, monthlyTraffic: '110,000', keywordsCount: '4,100', topKeyword: 'online booking & australian delivery', estRevenue: 'A$38k – $72k / mo' },
@@ -410,7 +430,8 @@ function detectDetailedVerticalKey(lead = {}) {
   if (/silk|saree|pattu|handloom|textile|boutique|garment|abaya/.test(txt)) return 'silks';
   if (/jewel|gold|diamond|thanga|bullion/.test(txt)) return 'jewellery';
   if (/hospital|clinic|dental|\beye\b|ortho|medical|derma|\bscan\b|doctor|healthcare/.test(txt)) return 'healthcare';
-  if (/sweet|halwa|bakery|\bsub\b|\bsubs\b|sandwich|deli|restaurant|\bmess\b|cafe|mandi|biryani|catering|food|patisserie/.test(txt)) return 'sweets_food';
+  if (/bakery|patisserie|cake\s*shop|boulangerie|pastry|donut|cupcake/.test(txt)) return 'bakery';
+  if (/sweet|halwa|\bsub\b|\bsubs\b|sandwich|deli|restaurant|\bmess\b|cafe|mandi|biryani|catering|food/.test(txt)) return 'sweets_food';
   if (/hotel|resort|residency|\binn\b|mahal|banquet|\bstay\b|palace/.test(txt)) return 'hotel';
   if (/school|academy|college|institute|tuition|coaching|training|education/.test(txt)) return 'education';
   if (/\bauto\b|car\s*care|garage|mechanic|tyre|tire|detailing|motors/.test(txt)) return 'auto_repair';
@@ -457,6 +478,11 @@ function buildKeywordGapRows(lead = {}, cityShort = 'Local Area', namedCompetito
       { kw: `${bName} timings, doctors & appointment`, vol: '1,100 / mo', intent: 'Brand Direct', leader: c1 },
       { kw: `top rated specialist clinic near me`, vol: '1,650 / mo', intent: 'Local Pack', leader: c3 },
       { kw: `24x7 diagnostic scan & specialist care ${cityShort}`, vol: '790 / mo', intent: 'Urgent Care', leader: c2 }
+    ],
+    bakery: [
+      { kw: `best bakery & cakes in ${cityShort}`, vol: '3,600 / mo', intent: 'High Order Intent', leader: c1 },
+      { kw: `birthday cake & online pre-order ${cityShort}`, vol: '2,400 / mo', intent: 'Transactional', leader: c2 },
+      { kw: `${bName} ${cityShort} menu & pickup`, vol: '1,350 / mo', intent: 'Brand Direct', leader: c1 }
     ],
     sweets_food: [
       { kw: `best ${vKey === 'sweets_food' ? 'fresh food, sweets & catering' : 'restaurant'} in ${cityShort}`, vol: '3,400 / mo', intent: 'High Order Intent', leader: c1 },
@@ -603,42 +629,42 @@ function buildClientClosingSeoReport(lead = {}, { port = 4600 } = {}) {
     targetPos: 'Top 3 (Page 1)'
   }));
 
-  // 4. 5-Point Core Technical SEO & Conversion Audit (Medium Length, Crisp Text)
+  // 4. 5-Point Core Technical SEO & Conversion Audit (Plain, Crisp & 5-Sec Scannable)
   const technicalAudit = [
     {
-      parameter: 'HTTPS / SSL Security',
+      parameter: 'SSL Security (HTTPS)',
       category: 'Security',
       status: oldUsesHttps ? 'pass' : 'fail',
-      currentFinding: !hasOldWeb ? 'No Domain / SSL' : (oldUsesHttps ? 'Basic SSL' : 'Not Secure (HTTP)'),
-      upgradedFix: 'Full HTTPS + Security Shield'
+      currentFinding: !hasOldWeb ? 'No Domain' : (oldUsesHttps ? 'Basic SSL' : 'Not Secure'),
+      upgradedFix: 'Full HTTPS Shield'
     },
     {
-      parameter: 'Mobile & Core Web Vitals',
+      parameter: 'Mobile Speed',
       category: 'Speed & UX',
       status: oldHasViewport ? 'warn' : 'fail',
       currentFinding: !hasOldWeb ? 'No Mobile Site' : `Slow (${beforeScore}/100)`,
-      upgradedFix: '98/100 Mobile (< 1.2s Load)'
+      upgradedFix: 'Fast 98/100 (<1.2s)'
     },
     {
-      parameter: 'Local SEO & XML Sitemap',
+      parameter: 'Google Maps & Local SEO',
       category: 'Google Rank',
       status: 'fail',
-      currentFinding: `Not Ranked in ${cityShort}`,
-      upgradedFix: `${cityShort} Meta + Sitemap.xml`
+      currentFinding: `Weak in ${cityShort}`,
+      upgradedFix: `${cityShort} Local SEO`
     },
     {
-      parameter: 'Google & AI Schema (JSON-LD)',
+      parameter: 'AI Search Ready',
       category: 'AI & SERP',
       status: 'fail',
-      currentFinding: '0 Rich Schema',
-      upgradedFix: 'LocalBusiness + AI FAQ Schema'
+      currentFinding: 'Missing Schema',
+      upgradedFix: 'Google & AI Schema'
     },
     {
-      parameter: 'Direct Leads & UPI QR Pay',
+      parameter: 'Booking & Online Pay',
       category: 'Conversion',
       status: 'fail',
-      currentFinding: 'No Booking / QR Pay',
-      upgradedFix: 'WhatsApp + CRM + Live UPI QR'
+      currentFinding: 'Missing',
+      upgradedFix: 'WhatsApp + Pay QR'
     }
   ];
 

@@ -3760,37 +3760,28 @@ const server = http.createServer(async (req, res) => {
       `).join('')}
     </div>
 
-    <div class="sec-h"><span>2. How You Compare in ${escH(fullLoc)}</span><span>Clear Market Overview</span></div>
+    <div class="sec-h"><span>2. How You Compare (${escH(rep.city || fullLoc)})</span><span>Clear Market Overview</span></div>
     <table>
       <thead>
         <tr>
           <th>Business</th>
-          <th>Google SEO Score</th>
-          <th>Monthly Visitors</th>
-          <th>Business Impact</th>
+          <th>Score</th>
+          <th>Monthly Visits</th>
+          <th>Est. Impact</th>
         </tr>
       </thead>
       <tbody>
         ${compMatrix.map(r => {
-          let subText = '';
-          if (r.isClientCurrent) {
-            subText = clientOldUrl
-              ? `<div style="font-size:11px;margin-top:3px;"><a href="${escH(clientOldUrl)}" target="_blank" rel="noopener" style="color:#6d28d9;font-weight:600;">🌐 ${escH(r.domain || clientOldUrl)} ↗</a></div>`
-              : `<div style="font-size:11px;color:#b45309;margin-top:3px;">No Website Currently</div>`;
-          } else if (r.isClientProjected) {
-            subText = `<div style="font-size:11px;color:#047857;margin-top:3px;">2026 Fast Mobile + Local Google SEO Site</div>`;
-          } else {
-            subText = `<div style="font-size:11px;color:#64748b;margin-top:3px;">Industry Leader (${escH(r.topKeyword || r.domain || 'High Google Visibility')})</div>`;
-          }
+          const visitsStr = /offline/i.test(String(r.monthlyTraffic || '')) ? r.monthlyTraffic : `${String(r.monthlyTraffic || '').replace(/\s*\/\s*mo$/i, '')}/mo`;
           return `
           <tr style="${r.isClientCurrent ? 'background:#fff1f2;' : (r.isClientProjected ? 'background:#ecfdf5;' : '')}">
             <td>
-              <span class="pill ${r.isClientCurrent ? 'p-red' : (r.isClientProjected ? 'p-green' : 'p-indigo')}">${escH(r.isClientCurrent ? 'TODAY' : (r.isClientProjected ? 'NEW SITE' : r.rankLabel))}</span>
+              <span class="pill ${r.isClientCurrent ? 'p-red' : (r.isClientProjected ? 'p-green' : 'p-indigo')}">${escH(r.isClientCurrent ? 'TODAY' : (r.isClientProjected ? 'NEW SITE' : r.rankLabel.replace(' Competitor', '')))}</span>
               <strong style="margin-left:5px;">${escH(r.name)}</strong>
-              ${subText}
+              ${r.isClientCurrent && clientOldUrl ? `<div style="font-size:11px;margin-top:2px;"><a href="${escH(clientOldUrl)}" target="_blank" rel="noopener" style="color:#6d28d9;font-weight:600;">🌐 ${escH(r.domain || clientOldUrl)} ↗</a></div>` : ''}
             </td>
-            <td style="font-weight:800;color:${Number(r.seoScore) >= 85 ? '#047857' : '#b91c1c'};white-space:nowrap;">${escH(String(r.seoScore))} / 100</td>
-            <td style="white-space:nowrap;"><strong>${escH(r.monthlyTraffic)} / mo</strong></td>
+            <td style="font-weight:800;color:${Number(r.seoScore) >= 85 ? '#047857' : '#b91c1c'};white-space:nowrap;">${escH(String(r.seoScore))}/100</td>
+            <td style="white-space:nowrap;"><strong>${escH(visitsStr)}</strong></td>
             <td style="font-weight:700;color:${r.isClientCurrent ? '#b91c1c' : (r.isClientProjected ? '#047857' : '#0f172a')};">${escH(r.estRevenue)}</td>
           </tr>
         `;
@@ -3798,28 +3789,27 @@ const server = http.createServer(async (req, res) => {
       </tbody>
     </table>
 
-    <div class="sec-h"><span>3. What Customers Search on Google (${escH(rep.city)})</span><span>Local Buyer Searches</span></div>
+    <div class="sec-h"><span>3. Local Google Searches (${escH(rep.city)})</span><span>Buyer Searches</span></div>
     <table>
       <thead>
-        <tr><th>Customer Search Phrase</th><th>Monthly Searches</th><th>Today</th><th>Leading Business</th><th>With New Site</th></tr>
+        <tr><th>Customer Search</th><th>Searches</th><th>Today</th><th>New Site</th></tr>
       </thead>
       <tbody>
         ${kwGaps.map(k => `
           <tr>
             <td><strong>"${escH(k.kw)}"</strong></td>
-            <td style="white-space:nowrap;">${escH(k.vol)}</td>
+            <td style="white-space:nowrap;">${escH(String(k.vol || '').replace(/\s*\/\s*mo$/i, '/mo'))}</td>
             <td style="color:#b91c1c;font-weight:600;white-space:nowrap;">${escH(k.currentPos)}</td>
-            <td>${escH(k.leader)}</td>
             <td style="color:#047857;font-weight:700;white-space:nowrap;">${escH(k.targetPos)}</td>
           </tr>
         `).join('')}
       </tbody>
     </table>
 
-    <div class="sec-h"><span>4. Simple 5-Point Upgrade Checklist</span><span>What We Fixed For You</span></div>
+    <div class="sec-h"><span>4. What We Fixed (5 Quick Wins)</span></div>
     <table>
       <thead>
-        <tr><th>What Customers Need</th><th>Before (Old Status)</th><th>Included in Your Upgraded 2026 Website</th></tr>
+        <tr><th>Feature</th><th>Before</th><th>New Site</th></tr>
       </thead>
       <tbody>
         ${techRows.map(t => `
