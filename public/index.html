@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Tamil:wght@400;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261211_clean_inspector_top" />
+  <link rel="stylesheet" href="styles.css?v=20261216_sidebar_collapse_v1" />
   <style>
     body, input, textarea, select, button { font-family: 'Inter', 'Noto Sans Tamil', system-ui, sans-serif; }
     /* Permanent Violet (#7c3aed) Theme */
@@ -978,37 +978,41 @@
 
   <div id="studio-layout-root" class="studio-layout hidden">
     <!-- CLEAN SIDEBAR -->
-    <aside class="studio-sidebar">
+    <aside id="studio-sidebar" class="studio-sidebar">
       <div class="sidebar-top">
         <div class="brand-row">
-          <div class="brand-icon">V</div>
+          <div class="brand-icon" title="VIMS WebStudio">V</div>
           <div class="brand-title">VIMS WebStudio</div>
         </div>
 
         <nav class="side-nav" style="margin-top:16px;">
-          <button type="button" id="nav-radar" class="side-nav-btn active" onclick="scrollToSection('sec-radar', 'nav-radar')">
-            <span>⚡ Discover</span>
+          <button type="button" id="nav-radar" class="side-nav-btn active" title="Discover" onclick="scrollToSection('sec-radar', 'nav-radar')">
+            <span class="nav-ico">⚡</span><span class="nav-lbl">Discover</span>
           </button>
-          <button type="button" id="nav-direct" class="side-nav-btn" onclick="scrollToSection('sec-direct', 'nav-direct')">
-            <span>+ Create from URL</span>
+          <button type="button" id="nav-direct" class="side-nav-btn" title="Create from URL" onclick="scrollToSection('sec-direct', 'nav-direct')">
+            <span class="nav-ico">+</span><span class="nav-lbl">Create from URL</span>
           </button>
-          <button type="button" id="nav-library" class="side-nav-btn" onclick="scrollToSection('sec-pipeline-inspector', 'nav-library')">
-            <span>☰ Website Library</span>
+          <button type="button" id="nav-library" class="side-nav-btn" title="Website Library" onclick="scrollToSection('sec-pipeline-inspector', 'nav-library')">
+            <span class="nav-ico">☰</span><span class="nav-lbl">Website Library</span>
           </button>
-          <button type="button" id="nav-skills" class="side-nav-btn" onclick="openSkillsVaultPage()">
-            <span>🧩 Skills</span>
+          <button type="button" id="nav-skills" class="side-nav-btn" title="Skills" onclick="openSkillsVaultPage()">
+            <span class="nav-ico">🧩</span><span class="nav-lbl">Skills</span>
           </button>
-          <button type="button" id="nav-inspector" class="side-nav-btn" onclick="scrollToSection('sec-pipeline-inspector', 'nav-inspector')">
-            <span>▣ Website Inspector</span>
+          <button type="button" id="nav-inspector" class="side-nav-btn" title="Website Inspector" onclick="scrollToSection('sec-pipeline-inspector', 'nav-inspector')">
+            <span class="nav-ico">▣</span><span class="nav-lbl">Website Inspector</span>
           </button>
-          <button type="button" id="nav-outcome" class="side-nav-btn" onclick="openEmailOutcomeTab()">
-            <span>✉ Email Outcome</span>
+          <button type="button" id="nav-outcome" class="side-nav-btn" title="Email Outcome" onclick="openEmailOutcomeTab()">
+            <span class="nav-ico">✉</span><span class="nav-lbl">Email Outcome</span>
           </button>
-          <button type="button" id="nav-country-report" class="side-nav-btn" onclick="openCountryReportPage()">
-            <span>◎ Country Send Report</span>
+          <button type="button" id="nav-country-report" class="side-nav-btn" title="Country Send Report" onclick="openCountryReportPage()">
+            <span class="nav-ico">◎</span><span class="nav-lbl">Country Send Report</span>
           </button>
         </nav>
       </div>
+
+      <button type="button" id="sidebar-collapse-btn" class="sidebar-collapse-btn" onclick="toggleStudioSidebarCollapse()" title="Collapse / Expand Menu">
+        <span id="sidebar-collapse-ico">«</span><span class="collapse-lbl">Collapse Menu</span>
+      </button>
     </aside>
 
     <!-- MAIN WORKSPACE -->
@@ -1558,6 +1562,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261216_skills_collapsed_v1"></script>
+  <script src="app.js?v=20261216_sidebar_collapse_v1"></script>
 </body>
 </html>

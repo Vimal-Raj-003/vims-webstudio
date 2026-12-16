@@ -50,11 +50,26 @@ function setStudioAccent() {
   try { localStorage.setItem('vims_studio_accent', 'purple'); } catch (e) {}
 }
 
+function applyStudioSidebarCollapsed(collapsed) {
+  const sb = document.getElementById('studio-sidebar');
+  const ico = document.getElementById('sidebar-collapse-ico');
+  if (sb) sb.classList.toggle('collapsed', !!collapsed);
+  if (ico) ico.textContent = collapsed ? '»' : '«';
+  try { localStorage.setItem('vims_sidebar_collapsed', collapsed ? '1' : '0'); } catch (e) {}
+}
+
+window.toggleStudioSidebarCollapse = function toggleStudioSidebarCollapse() {
+  const sb = document.getElementById('studio-sidebar');
+  const next = !(sb && sb.classList.contains('collapsed'));
+  applyStudioSidebarCollapsed(next);
+};
+
 document.addEventListener('DOMContentLoaded', () => {
   try {
     const savedTheme = localStorage.getItem('vims_studio_theme');
     setStudioTheme(savedTheme === 'light' ? 'light' : 'matte');
     setStudioAccent();
+    applyStudioSidebarCollapsed(localStorage.getItem('vims_sidebar_collapsed') === '1');
   } catch (e) {
     setStudioTheme('matte');
     setStudioAccent();
