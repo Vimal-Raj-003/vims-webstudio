@@ -1245,6 +1245,7 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
   const passedCount = checks.filter((c) => c.pass).length;
   const qualityScore = Math.min(100, Math.round((passedCount / checks.length) * 100));
   const strictlyApproved = passedCount === checks.length;
+  const postFontCount = ((html.match(/fonts\.googleapis\.com\/css2\?([^"']+)/i) || [])[1]?.match(/family=/g) || []).length;
 
   const CREATIVE_DIRECTOR_NOTES = {
     jewellery: [

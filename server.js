@@ -2625,6 +2625,7 @@ async function writeWebsiteAndStageGitRepo(lead) {
       });
     });
   } catch (err) {
+    console.error('[writeWebsiteAndStageGitRepo] Error:', err && err.stack ? err.stack : err);
     return false;
   }
 }
