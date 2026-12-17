@@ -925,7 +925,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     !lead.category ||
     /^specialist$/i.test(lead.category) ||
     /auto-match|established commercial|advisory services|sweets,\s*bakery\s*&\s*dining/i.test(lead.category) ||
-    (recipe.vertical === 'indian_sweets_mithai' && /bakery|cake|patisserie/i.test(lead.category))
+    (recipe.vertical === 'indian_sweets_mithai' && /bakery|cake|patisserie/i.test(lead.category)) ||
+    (recipe.vertical !== 'healthcare' && recipe.vertical !== 'dental_optical' && /hospital|specialist\s*clinic|diagnostic\s*centre/i.test(lead.category))
   ) {
     if (recipe.verticalLabel) {
       lead.category = recipe.verticalLabel;
@@ -1290,10 +1291,10 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const activeSurfaceMode = tv >= 1
     ? (ARCHETYPE_SURFACE_MAP[activeLayoutArchetype] || 'editorial-lookbook')
     : (p.surfaceMode || recipe.surfaceMode || 'crisp-ecommerce-clean');
-  const effectiveDarkSurface = activeLayoutArchetype === 'dark-luxury' || activeLayoutArchetype === 'cyber-3d' || (tv === 0 && !!p.isDarkSurface);
-  const rootBg = activeLayoutArchetype === 'cyber-3d' ? '#070B16' : (activeLayoutArchetype === 'dark-luxury' ? '#0B090D' : (effectiveDarkSurface ? '#0B090D' : p.bg));
-  const rootSurface = activeLayoutArchetype === 'cyber-3d' ? '#0F172A' : (activeLayoutArchetype === 'dark-luxury' ? '#141118' : p.surface);
-  const rootText = effectiveDarkSurface ? '#FAF5E8' : (activeLayoutArchetype === 'clinical-portal' ? '#0F172A' : p.text);
+  const effectiveDarkSurface = activeLayoutArchetype === 'dark-luxury' || (tv === 0 && activeLayoutArchetype !== 'cyber-3d' && !!p.isDarkSurface);
+  const rootBg = activeLayoutArchetype === 'cyber-3d' ? '#F5F7FF' : (activeLayoutArchetype === 'dark-luxury' ? '#0B090D' : (effectiveDarkSurface ? '#0B090D' : p.bg));
+  const rootSurface = activeLayoutArchetype === 'cyber-3d' ? '#FFFFFF' : (activeLayoutArchetype === 'dark-luxury' ? '#141118' : p.surface);
+  const rootText = effectiveDarkSurface ? '#FAF5E8' : (activeLayoutArchetype === 'clinical-portal' || activeLayoutArchetype === 'cyber-3d' ? '#0F172A' : p.text);
   const rootMuted = effectiveDarkSurface ? '#CBD5E1' : '#475569';
   const showThreeStepGuide = activeLayoutArchetype === 'clinical-portal' || activeLayoutArchetype === 'zigzag-suites';
 
@@ -1566,35 +1567,35 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   };
 
   const renderCyber3dGlassHero = () => `
-    <section data-hero-mode="cyber-3d-aurora" data-archetype="${designArchetype}" class="relative py-14 sm:py-20 px-5 sm:px-8 overflow-hidden text-white" style="background:radial-gradient(circle at 18% 20%, rgba(67,56,202,0.34), transparent 45%), radial-gradient(circle at 82% 75%, rgba(8,145,178,0.28), transparent 48%), #070B16;">
-      <canvas id="hero-3d-canvas" class="absolute inset-0 w-full h-full z-0 pointer-events-none"></canvas>
+    <section data-hero-mode="cyber-3d-aurora" data-archetype="${designArchetype}" class="relative py-12 sm:py-16 px-5 sm:px-8 overflow-hidden border-b border-indigo-100/90" style="background:radial-gradient(ellipse 75% 65% at 15% 10%, rgba(67,56,202,0.09), transparent 60%), radial-gradient(ellipse 65% 60% at 88% 85%, rgba(8,145,178,0.10), transparent 55%), linear-gradient(180deg, #F5F7FF 0%, #FFFFFF 100%);">
+      <div class="absolute inset-0 pointer-events-none opacity-[0.42]" style="background-image:linear-gradient(to right, rgba(99,102,241,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(99,102,241,0.06) 1px, transparent 1px); background-size:36px 36px;"></div>
       <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center relative z-10">
         <div class="lg:col-span-6">
-          <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-[0.18em] border border-cyan-400/35 bg-cyan-400/10 text-cyan-300 mb-4">
-            ${SVG.sparkles} <span>${esc(cityShort)} • Next-Gen Architecture</span>
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-[0.16em] bg-white/90 backdrop-blur-md border border-indigo-200/90 shadow-2xs mb-4" style="color:var(--primary);">
+            ${SVG.sparkles} <span>${esc(cityShort)} • ${esc(recipe.verticalLabel || 'Digital Engineering & Design')}</span>
           </div>
-          <h1 class="text-3xl sm:text-4xl lg:text-[2.85rem] font-bold leading-[1.12] tracking-tight mb-4 text-white" style="font-family:var(--font-head);">${esc(content.headline)}</h1>
-          <p class="text-slate-300 text-sm sm:text-base leading-relaxed mb-7 max-w-lg">${esc(heroLeadCopy)}</p>
+          <h1 class="text-3xl sm:text-4xl lg:text-[2.75rem] font-bold leading-[1.13] tracking-tight mb-4 text-slate-950" style="font-family:var(--font-head);">${esc(content.headline)}</h1>
+          <p class="text-slate-600 text-sm sm:text-[15.5px] leading-relaxed mb-7 max-w-lg">${esc(heroLeadCopy)}</p>
           <div class="flex flex-wrap items-center gap-3">
-            <button type="button" onclick="switchSitePage('services')" class="px-6 py-3.5 rounded-full font-bold text-sm text-white shadow-xl hover:opacity-95 transition inline-flex items-center gap-2 border border-indigo-400/40" style="background:linear-gradient(135deg, var(--primary), var(--accent));">
+            <button type="button" onclick="switchSitePage('services')" class="px-6 py-3.5 rounded-full font-bold text-sm text-white shadow-[0_12px_28px_-6px_rgba(67,56,202,0.42)] hover:opacity-95 transition inline-flex items-center gap-2" style="background:linear-gradient(135deg, var(--primary), var(--accent));">
               <span>Explore ${esc(p.navServiceWord)}</span> ${SVG.arrow}
             </button>
-            <button type="button" onclick="switchSitePage('contact')" class="px-5 py-3.5 rounded-full font-bold text-sm bg-white/10 backdrop-blur-md border border-white/20 text-white hover:bg-white/20 transition inline-flex items-center gap-2">
+            <button type="button" onclick="switchSitePage('contact')" class="px-5 py-3.5 rounded-full font-bold text-sm bg-white/90 backdrop-blur-md border border-slate-200 text-slate-900 hover:bg-slate-50 shadow-xs transition inline-flex items-center gap-2">
               ${SVG.phone} <span>${esc(primaryPhoneClean)}</span>
             </button>
           </div>
         </div>
         <div class="lg:col-span-6">
-          <div class="vims-glass-card rounded-3xl p-4 sm:p-5 space-y-4">
-            ${sp1 ? `<div class="rounded-2xl overflow-hidden aspect-[16/9] border border-cyan-400/20"><img src="${esc(sp1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover object-[50%_15%]" /></div>` : ''}
+          <div class="vims-glass-card backdrop-blur-md rounded-3xl p-4 sm:p-5 space-y-4">
+            ${sp1 ? `<div class="rounded-2xl overflow-hidden aspect-[16/10] border border-slate-200/80 bg-slate-100"><img src="${esc(sp1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover object-[50%_15%]" /></div>` : ''}
             <div class="grid grid-cols-2 gap-3">
-              <div class="rounded-xl p-3 bg-white/[0.05] border border-cyan-400/20">
-                <div class="text-[10px] font-bold uppercase tracking-wider text-cyan-300">Client Trust</div>
-                <div class="text-base font-extrabold text-white mt-0.5">${esc(ratingNoStar)} Verified</div>
+              <div class="rounded-xl p-3.5 bg-slate-50/95 border border-slate-200/80">
+                <div class="text-[10px] font-extrabold uppercase tracking-wider" style="color:var(--primary);">Verified Presence</div>
+                <div class="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5 truncate">${esc(/verified/i.test(ratingNoStar) ? ratingNoStar : `${ratingNoStar} Verified`)}</div>
               </div>
-              <div class="rounded-xl p-3 bg-white/[0.05] border border-indigo-400/25">
-                <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-300">Delivery Stack</div>
-                <div class="text-base font-extrabold text-white mt-0.5">24×7 Priority SLA</div>
+              <div class="rounded-xl p-3.5 bg-slate-50/95 border border-slate-200/80">
+                <div class="text-[10px] font-extrabold uppercase tracking-wider text-cyan-700">Engagement Model</div>
+                <div class="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5">Dedicated Delivery Desk</div>
               </div>
             </div>
           </div>
@@ -2101,37 +2102,40 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     .swiper-pagination-bullet-active { background: var(--primary) !important; }
     details > summary { list-style: none; }
     details > summary::-webkit-details-marker { display: none; }
-    ${p.isDarkSurface || activeLayoutArchetype === 'dark-luxury' || activeLayoutArchetype === 'cyber-3d' ? `
-    /* Heritage Luxury (Gold Hairline) & Cyber-3D Aurora Glassmorphism Dark Modes (WCAG Contrast Locked) */
-    header.sticky { background: ${activeLayoutArchetype === 'cyber-3d' ? 'rgba(7, 11, 22, 0.82)' : 'rgba(11, 9, 13, 0.92)'} !important; backdrop-filter: blur(16px) !important; -webkit-backdrop-filter: blur(16px) !important; border-bottom-color: ${activeLayoutArchetype === 'cyber-3d' ? 'rgba(56,189,248,0.22)' : 'rgba(212,175,55,0.28)'} !important; }
+    ${effectiveDarkSurface ? `
+    /* Heritage Luxury (Gold Hairline) Dark Mode (WCAG Contrast Locked) */
+    header.sticky { background: rgba(11, 9, 13, 0.92) !important; backdrop-filter: blur(16px) !important; -webkit-backdrop-filter: blur(16px) !important; border-bottom-color: rgba(212,175,55,0.28) !important; }
     header .text-slate-900, header .text-slate-800 { color: #f8fafc !important; }
     header .text-slate-600, header .text-slate-500 { color: #cbd5e1 !important; }
-    header #hdr-city-sub { color: ${activeLayoutArchetype === 'cyber-3d' ? '#67E8F9' : '#FCD34D'} !important; }
+    header #hdr-city-sub { color: #FCD34D !important; }
     header #hdr-cart-btn, header #mob-menu-btn, header #lang-btn { background: rgba(255,255,255,0.12) !important; border-color: rgba(255,255,255,0.28) !important; color: #f8fafc !important; }
     header #hdr-cart-btn:hover, header #mob-menu-btn:hover, header #lang-btn:hover { background: rgba(255,255,255,0.22) !important; }
     header nav { background: rgba(255,255,255,0.08) !important; border-color: rgba(255,255,255,0.14) !important; }
-    .vims-marquee-band { background: ${activeLayoutArchetype === 'cyber-3d' ? 'rgba(15, 23, 42, 0.92)' : '#141118'} !important; border-color: rgba(255,255,255,0.12) !important; }
-    .vims-marquee-track { color: ${activeLayoutArchetype === 'cyber-3d' ? '#67E8F9' : '#FCD34D'} !important; }
-    .vims-eyebrow { color: ${activeLayoutArchetype === 'cyber-3d' ? '#67E8F9' : '#FCD34D'} !important; border-color: rgba(255,255,255,0.16) !important; }
+    .vims-marquee-band { background: #141118 !important; border-color: rgba(255,255,255,0.12) !important; }
+    .vims-marquee-track { color: #FCD34D !important; }
+    .vims-eyebrow { color: #FCD34D !important; border-color: rgba(255,255,255,0.16) !important; }
     #services .cat-pill.bg-white, #services #catalog-search { background: rgba(255,255,255,0.10) !important; border-color: rgba(255,255,255,0.20) !important; color: #f1f5f9 !important; }
     #services .cat-pill.bg-white:hover { background: rgba(255,255,255,0.18) !important; }
     #services #catalog-search::placeholder { color: #94a3b8 !important; }
     #about .bg-amber-50 { background: rgba(245,158,11,0.18) !important; color: #FCD34D !important; border-color: rgba(245,158,11,0.35) !important; }
     #about summary .bg-slate-100 { background: rgba(255,255,255,0.14) !important; color: #f8fafc !important; }
     #home h1, #services h2, #gallery h2, #about h2, #about h3, #about h4, #about summary { color: #f8fafc !important; }
-    .catalog-card, #gallery, #gallery a.glightbox, #about .bg-white, #about details.bg-white, #subpage-banner { background-color: ${activeLayoutArchetype === 'cyber-3d' ? 'rgba(15, 23, 42, 0.72)' : '#141118'} !important; border-color: ${activeLayoutArchetype === 'cyber-3d' ? 'rgba(56,189,248,0.25)' : 'rgba(212,175,55,0.34)'} !important; color: #f8fafc !important; ${activeLayoutArchetype === 'cyber-3d' ? 'backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);' : ''} }
+    .catalog-card, #gallery, #gallery a.glightbox, #about .bg-white, #about details.bg-white, #subpage-banner { background-color: #141118 !important; border-color: rgba(212,175,55,0.34) !important; color: #f8fafc !important; }
     .catalog-card .text-slate-950, .catalog-card .text-slate-900, #about .text-slate-900, #subpage-banner .text-slate-900 { color: #f8fafc !important; }
     .catalog-card .text-slate-700, .catalog-card .text-slate-800, #about .text-slate-700, #gallery .text-slate-800 { color: #e2e8f0 !important; }
     #about .text-slate-500, #gallery .text-slate-500, #subpage-banner .text-slate-700 { color: #cbd5e1 !important; }
     .catalog-card .bg-slate-50\\/85 { background: rgba(255,255,255,0.04) !important; border-top-color: rgba(255,255,255,0.08) !important; }
+    ` : activeLayoutArchetype === 'cyber-3d' ? `
+    /* Modern Aurora Tech Light Frosted Glassmorphism (Executive Studio Polish) */
+    header.sticky { background: rgba(245, 247, 255, 0.84) !important; backdrop-filter: blur(16px) !important; -webkit-backdrop-filter: blur(16px) !important; border-bottom: 1px solid rgba(67, 56, 202, 0.12) !important; }
     ` : ''}
     /* Real Glassmorphism & Industry Surface Mode Styles (MS2) */
     .vims-glass-panel {
-      background: rgba(255, 255, 255, 0.76);
+      background: rgba(255, 255, 255, 0.82);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(255, 255, 255, 0.70);
-      box-shadow: 0 22px 54px -14px rgba(15, 23, 42, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow: 0 22px 54px -14px rgba(15, 23, 42, 0.14);
     }
     .vims-glass-dark {
       background: rgba(15, 23, 42, 0.62);
@@ -2141,11 +2145,11 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
     }
     .vims-glass-card {
-      background: rgba(15, 23, 42, 0.68);
+      background: rgba(255, 255, 255, 0.88);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(56, 189, 248, 0.26);
-      box-shadow: 0 20px 50px -12px rgba(8, 145, 178, 0.28);
+      border: 1px solid rgba(67, 56, 202, 0.14);
+      box-shadow: 0 20px 48px -14px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.9);
     }
     ${activeSurfaceMode === 'glassmorphic-luxury' ? `
     header.sticky { background: rgba(250, 248, 244, 0.76) !important; backdrop-filter: blur(16px) !important; -webkit-backdrop-filter: blur(16px) !important; }
@@ -2685,30 +2689,34 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         `).join('')}
       </div>
     ` : activeCatalogLayout === 'cyber-3d' ? `
-      <!-- ARCHETYPE 7: Tech / Startup Glassmorphic Bento Cards (backdrop-filter: blur(16px) + 1px Glowing Borders) -->
+      <!-- ARCHETYPE 7: Tech / Startup Executive Light Glassmorphism Studio Cards -->
       <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         ${offerings.map((card, idx) => `
           <article
             data-cat="${esc(card.tag)}"
             data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}"
             data-spotlight="true"
-            class="catalog-card vims-glass-card group rounded-2xl overflow-hidden flex flex-col justify-between h-full ${idx === 0 ? 'lg:col-span-2' : ''}"
+            class="catalog-card vims-glass-card backdrop-blur-md group rounded-2xl overflow-hidden flex flex-col justify-between h-full"
           >
-            <div class="p-6 relative z-10">
-              <div class="flex items-center justify-between gap-2 mb-3">
-                <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-cyan-400/15 border border-cyan-400/30 text-cyan-300">MODULE 0${idx + 1} · ${esc(card.tag)}</span>
-                <span class="text-xs font-extrabold text-indigo-300">${esc(loc.currency)}${card.unitPrice}</span>
+            <div>
+              ${card.photo ? `
+                <div class="aspect-[16/9] overflow-hidden bg-slate-100 relative cursor-pointer border-b border-slate-200/70" onclick="openItemModal(${idx})">
+                  <img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover object-[50%_15%] group-hover:scale-105 transition duration-500" onerror="this.parentElement.style.display='none'" />
+                  <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/90 backdrop-blur-md border border-indigo-200/80 text-[10px] font-extrabold uppercase tracking-wider shadow-2xs" style="color:var(--primary);">0${idx + 1} · ${esc(card.tag)}</span>
+                </div>
+              ` : ''}
+              <div class="p-6 relative z-10">
+                ${!card.photo ? `<div class="mb-2.5"><span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-indigo-50 border border-indigo-200/80" style="color:var(--primary);">0${idx + 1} · ${esc(card.tag)}</span></div>` : ''}
+                <h3 class="text-lg sm:text-xl font-bold text-slate-950 mb-2 leading-snug" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">${esc(card.desc)}</p>
+                <ul class="space-y-1.5 text-xs text-slate-700 font-medium">
+                  ${card.specs.slice(0, 3).map((sp) => `<li class="flex items-center gap-2"><span class="text-indigo-600 font-bold">✓</span> <span>${esc(sp)}</span></li>`).join('')}
+                </ul>
               </div>
-              <h3 class="text-xl font-bold text-white mb-2" style="font-family:var(--font-head);">${esc(card.title)}</h3>
-              <p class="text-sm text-slate-300 leading-relaxed mb-4">${esc(card.desc)}</p>
-              ${card.photo && idx === 0 ? `<div class="aspect-[16/9] rounded-xl overflow-hidden mb-4 border border-cyan-400/20"><img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover object-[50%_15%]" /></div>` : ''}
-              <ul class="space-y-1.5 text-xs text-slate-200">
-                ${card.specs.slice(0, 3).map((sp) => `<li class="flex items-center gap-2"><span class="text-cyan-400">▸</span> <span>${esc(sp)}</span></li>`).join('')}
-              </ul>
             </div>
-            <div class="no-print px-6 py-4 border-t border-cyan-400/20 flex items-center justify-between gap-2 relative z-10">
-              <button type="button" onclick="openItemModal(${idx})" class="text-xs font-extrabold text-cyan-300 hover:underline">Architecture Specs →</button>
-              <button type="button" onclick="enquireItem(${idx})" class="px-4 py-2 rounded-full text-white text-xs font-extrabold" style="background:linear-gradient(135deg, var(--primary), var(--accent));">Deploy Inquiry</button>
+            <div class="no-print px-6 py-4 bg-slate-50/85 border-t border-slate-200/70 flex items-center justify-between gap-2 relative z-10">
+              <button type="button" onclick="openItemModal(${idx})" class="text-xs font-extrabold hover:underline" style="color:var(--primary);">Architecture Specs →</button>
+              <button type="button" onclick="enquireItem(${idx})" class="px-4 py-2 rounded-full text-white text-xs font-extrabold shadow-xs hover:opacity-95 transition" style="background:linear-gradient(135deg, var(--primary), var(--accent));">Request Scope</button>
             </div>
           </article>
         `).join('')}
@@ -3970,54 +3978,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       }, { passive: true });
     });
 
-    (function initHero3dCanvas() {
-      const cvs = document.getElementById('hero-3d-canvas');
-      if (!cvs) return;
-      const ctx = cvs.getContext('2d');
-      let w = cvs.width = cvs.offsetWidth || 1200;
-      let h = cvs.height = cvs.offsetHeight || 520;
-      let isVisible = true;
-      if ('IntersectionObserver' in window) {
-        new IntersectionObserver((entries) => {
-          isVisible = entries[0]?.isIntersecting ?? true;
-        }).observe(cvs);
-      }
-      const nodes = Array.from({ length: 26 }, () => ({
-        x: Math.random() * w,
-        y: Math.random() * h,
-        vx: (Math.random() - 0.5) * 0.4,
-        vy: (Math.random() - 0.5) * 0.4,
-        r: Math.random() * 1.8 + 1
-      }));
-      function draw() {
-        if (isVisible) {
-          ctx.clearRect(0, 0, w, h);
-          for (let i = 0; i < nodes.length; i++) {
-            const a = nodes[i];
-            a.x += a.vx; a.y += a.vy;
-            if (a.x < 0 || a.x > w) a.vx *= -1;
-            if (a.y < 0 || a.y > h) a.vy *= -1;
-            ctx.beginPath();
-            ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(103, 232, 249, 0.7)';
-            ctx.fill();
-            for (let j = i + 1; j < nodes.length; j++) {
-              const b = nodes[j];
-              const dist = Math.hypot(a.x - b.x, a.y - b.y);
-              if (dist < 120) {
-                ctx.beginPath();
-                ctx.moveTo(a.x, a.y);
-                ctx.lineTo(b.x, b.y);
-                ctx.strokeStyle = 'rgba(129, 140, 248, ' + (0.2 * (1 - dist / 120)).toFixed(3) + ')';
-                ctx.stroke();
-              }
-            }
-          }
-        }
-        requestAnimationFrame(draw);
-      }
-      draw();
-    })();
+    /* Architectural dot/canvas loop removed for clean executive tech surface */
 
     if (typeof Swiper !== 'undefined') {
       if (document.querySelector('.heroBgSwiper')) {
