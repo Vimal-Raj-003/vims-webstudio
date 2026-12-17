@@ -804,6 +804,7 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
   if (!isMedicalVert && /Upload Doctor Prescription/i.test(visibleBodyOnly)) {
     issuesDetected.push('Medical prescription upload field leaked onto a non-medical website.');
     lead.backendRecipe = null;
+    lead._activeBackend = null;
     fixesApplied.push('Removed clinical prescription upload control from non-medical enquiry desk.');
     needsRebuild = true;
   }

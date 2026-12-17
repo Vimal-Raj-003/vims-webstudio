@@ -308,10 +308,10 @@ function analyzeBackendRecipe(lead = {}) {
   let hasQuoteCrm = !isSimpleInfoOffice && !hasCommerceCart && !hasSlotBooking && (quoteVerticals.has(vertical) || /quote|rfq|crm|lead\s*pipeline/.test(fullText));
 
   // 5. Detect Attachment / Prescription / Spec Upload Capability (BS-09)
-  // NEVER show "Upload Doctor Prescription" on wellness advisory, salon, hotel, or retail sites unless explicitly medical/pharmacy!
+  // NEVER show "Upload Doctor Prescription" on tech, wellness advisory, salon, hotel, or non-medical sites!
   const isClinicalOrPharmacy =
     ['healthcare', 'dental_optical'].includes(vertical) ||
-    (vertical !== 'wellness_advisory' && /\b(pharmacy|medicine|medicines|prescription|hospital|medical\s*clinic|diagnostic|pathology|dental)\b/.test(fullText));
+    (['grocery', 'general_commercial'].includes(vertical) && /\b(pharmacy|chemist|medical\s*store|medicine\s*shop)\b/.test(fullText));
   const isEngineeringSpec =
     ['events_signage_media', 'real_estate_interior', 'industrial', 'home_trades'].includes(vertical) &&
     /\b(print|signage|cnc|architect|interior|roofing|builder|fabrication)\b/.test(fullText);
