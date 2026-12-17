@@ -2060,7 +2060,7 @@ function renderDirectShareBar(lead, publicLiveShareUrl = '') {
             id="direct-share-link-input"
             class="field-input"
             value="${escapeHtml(savedLink)}"
-            placeholder="Paste any website link here..."
+            placeholder="Paste custom link (or auto-uses current site)..."
             oninput="saveDirectShareField('${jsId}','link',this.value)"
             onchange="saveDirectShareField('${jsId}','link',this.value)"
             onpaste="setTimeout(()=>{var el=document.getElementById('direct-share-link-input');if(el)saveDirectShareField('${jsId}','link',el.value);},0)"
@@ -2140,12 +2140,8 @@ window.sendDirectWebsiteLinkToEmails = async function sendDirectWebsiteLinkToEma
   const em2 = (document.getElementById('direct-share-email-2')?.value || '').trim();
   const recipients = Array.from(new Set([em1, em2].filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))));
 
-  if (!normalizedInputLink) {
-    showToast('Please paste or enter a website link before clicking Send.');
-    const lEl = document.getElementById('direct-share-link-input');
-    if (lEl) lEl.focus();
-    return;
-  }
+  const defaultUrl = `${INSTABOX_HOST_ORIGIN}/hosted/${lead.slug || lead.shortSubdomain || lead.id}`;
+  const cleanLink = normalizedInputLink || defaultUrl;
 
   if (!recipients.length) {
     showToast('Please enter at least 1 valid Email ID before clicking Send.');
@@ -2155,7 +2151,7 @@ window.sendDirectWebsiteLinkToEmails = async function sendDirectWebsiteLinkToEma
   }
 
   // Persist user values before async send
-  window.saveDirectShareField(lead.id, 'link', rawLinkVal);
+  window.saveDirectShareField(lead.id, 'link', rawLinkVal || defaultUrl);
   window.saveDirectShareField(lead.id, 'email1', em1);
   window.saveDirectShareField(lead.id, 'email2', em2);
 
@@ -2168,8 +2164,6 @@ window.sendDirectWebsiteLinkToEmails = async function sendDirectWebsiteLinkToEma
   showTopLoader(true);
   try {
     const leadSlug = String(lead.slug || lead.shortSubdomain || lead.id || '').toLowerCase();
-    const defaultUrl = `${INSTABOX_HOST_ORIGIN}/hosted/${lead.slug || lead.shortSubdomain || lead.id}`;
-    const cleanLink = normalizedInputLink;
     const isSameLeadLink = cleanLink.toLowerCase() === defaultUrl.toLowerCase() || (leadSlug && cleanLink.toLowerCase().includes(leadSlug));
 
     let subject = `Website Live Preview — Shared via VIMS Enterprise WebStudio`;
