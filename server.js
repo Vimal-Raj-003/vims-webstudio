@@ -118,7 +118,16 @@ const net = require('net');
 })();
 
 // Official BillionMail Outbound Mail Engine + InstaBox Live Hosting URL
-const INSTABOX_PUBLIC_URL = (process.env.INSTABOX_PUBLIC_URL || 'https://4600-agrhjgwqzdqp7xrh3u7xa3vywi.instabox.tech').replace(/\/$/, '');
+const RAW_INSTABOX_PUBLIC_URL = (process.env.INSTABOX_PUBLIC_URL || 'https://4600-agrhjgwqzdqp7xrh3u7xa3vywi.instabox.tech').replace(/\/$/, '');
+const INSTABOX_PUBLIC_URL = /https?:\/\/(?:web|we)\.vimsenterprise\.com/i.test(RAW_INSTABOX_PUBLIC_URL)
+  ? 'https://4600-agrhjgwqzdqp7xrh3u7xa3vywi.instabox.tech'
+  : RAW_INSTABOX_PUBLIC_URL;
+function stripPrivatePortalUrls(val) {
+  if (!val || typeof val !== 'string') return val;
+  return val
+    .replace(/https?:\/\/(?:web|we)\.vimsenterprise\.com/gi, INSTABOX_PUBLIC_URL)
+    .replace(/\b(?:web|we)\.vimsenterprise\.com\b/gi, INSTABOX_PUBLIC_URL.replace(/^https?:\/\//i, ''));
+}
 const BILLIONMAIL_HOST = process.env.BILLIONMAIL_HOST || 'billionmail.vimsenterprise.com';
 const BILLIONMAIL_PORT = Number(process.env.BILLIONMAIL_PORT) || 465;
 const PRIMARY_COMPANY_EMAIL = process.env.BILLIONMAIL_USER || 'vimal@vimsenterprise.com';
@@ -700,7 +709,15 @@ function appendToBillionMailSentFolder({ to, subject, bodyText, leadId }) {
   });
 }
 
-async function sendRealEmailViaGmail(payload) {
+async function sendRealEmailViaGmail(rawPayload) {
+  const payload = {
+    ...(rawPayload || {}),
+    subject: stripPrivatePortalUrls(rawPayload?.subject || ''),
+    bodyText: stripPrivatePortalUrls(rawPayload?.bodyText || ''),
+    screenshotUrl: stripPrivatePortalUrls(rawPayload?.screenshotUrl || ''),
+    previewHref: stripPrivatePortalUrls(rawPayload?.previewHref || ''),
+    seoReportUrl: stripPrivatePortalUrls(rawPayload?.seoReportUrl || '')
+  };
   let sentRes = await sendViaBillionMailHttpsApi(payload);
   if (!sentRes.ok) {
     const res465 = await sendViaBillionMailSmtps465(payload);
@@ -4123,6 +4140,7 @@ const server = http.createServer(async (req, res) => {
         unreadNotifications: engineDb.getUnreadNotificationCount()
       },
       notifications: engineDb.listNotifications(30),
+      instaboxPublicUrl: INSTABOX_PUBLIC_URL,
       followUpScenarios: followUpEngine.REPLY_SCENARIOS,
       regionCategories,
       leads: displayedLeads.map(slimLead),
@@ -4897,7 +4915,7 @@ const server = http.createServer(async (req, res) => {
     lead.deployedLiveUrl = `${INSTABOX_PUBLIC_URL}/hosted/${lead.slug || lead.shortSubdomain || lead.id}`;
     const publicShareUrl = lead.deployedLiveUrl;
     const customShareLink = (typeof body.customShareLink === 'string' && /^https?:\/\//i.test(body.customShareLink.trim()))
-      ? body.customShareLink.trim()
+      ? stripPrivatePortalUrls(body.customShareLink.trim())
       : '';
     const effectiveLiveUrl = customShareLink || publicShareUrl;
     await writeWebsiteAndStageGitRepo(lead);

@@ -14,7 +14,19 @@ let buildStartTime = 0;
 let recognition = null;
 let isRecordingVoice = false;
 let studioAuthenticated = false;
-const INSTABOX_HOST_ORIGIN = (window.location.origin && /^https?:\/\//i.test(window.location.origin)) ? window.location.origin.replace(/\/$/, '') : 'https://4600-agrhjgwqzdqp7xrh3u7xa3vywi.instabox.tech';
+const isPrivatePortalHost = (u) => /(?:^|\/\/)(?:[a-z0-9-]+\.)?(?:web|we)\.vimsenterprise\.com\b|^https?:\/\/(?:localhost|127\.0\.0\.1)\b/i.test(String(u || ''));
+let INSTABOX_HOST_ORIGIN = (window.location.origin && /^https?:\/\//i.test(window.location.origin) && !isPrivatePortalHost(window.location.origin))
+  ? window.location.origin.replace(/\/$/, '')
+  : 'https://4600-agrhjgwqzdqp7xrh3u7xa3vywi.instabox.tech';
+function syncPublicHostOrigin(stateObj) {
+  const pub = stateObj && stateObj.instaboxPublicUrl ? String(stateObj.instaboxPublicUrl).replace(/\/$/, '') : '';
+  if (pub && /^https?:\/\//i.test(pub) && !isPrivatePortalHost(pub)) {
+    INSTABOX_HOST_ORIGIN = pub;
+  }
+}
+function sanitizePublicClientUrl(u) {
+  return String(u || '').replace(/https?:\/\/(?:web|we)\.vimsenterprise\.com/gi, INSTABOX_HOST_ORIGIN);
+}
 const clearedBox1LeadIds = new Set(JSON.parse(localStorage.getItem('vims_cleared_box1_ids') || '[]'));
 const saveClearedBox1 = () => { try { localStorage.setItem('vims_cleared_box1_ids', JSON.stringify(Array.from(clearedBox1LeadIds))); } catch (e) {} };
 window.handleBox1EmailInput = function handleBox1EmailInput(leadId, val) {
@@ -2020,18 +2032,14 @@ function renderDirectShareBar(lead, publicLiveShareUrl = '') {
   const rawSavedLink = (window.customDirectShareLinks && window.customDirectShareLinks[lead.id] !== undefined)
     ? window.customDirectShareLinks[lead.id]
     : fallbackUrl;
-  const savedLink = (rawSavedLink === `https://web.vimsenterprise.com/hosted/${slug}`)
-    ? fallbackUrl
+  const savedLink = /(?:web|we)\.vimsenterprise\.com/i.test(rawSavedLink)
+    ? sanitizePublicClientUrl(rawSavedLink)
     : rawSavedLink;
-  // Always auto-fill Box 1 with primary business email unless user typed a non-empty override in this session
+  // Always auto-fill Email box with primary business email unless user typed a non-empty override in this session
   const sessionCustomE1 = (window.customBox1EmailValues && typeof window.customBox1EmailValues[lead.id] === 'string' && window.customBox1EmailValues[lead.id].trim())
     ? window.customBox1EmailValues[lead.id]
     : '';
   const savedEmail1 = sessionCustomE1 || fallbackOwnerEmail;
-  const sessionCustomE2 = (window.customBox2EmailValues && typeof window.customBox2EmailValues[lead.id] === 'string' && window.customBox2EmailValues[lead.id].trim())
-    ? window.customBox2EmailValues[lead.id]
-    : '';
-  const savedEmail2 = sessionCustomE2 || autoSecondaryEmail;
 
   const safeId = escapeHtml(lead.id);
   const jsId = escapeHtml(String(lead.id).replace(/'/g, "\\'"));
@@ -2043,14 +2051,14 @@ function renderDirectShareBar(lead, publicLiveShareUrl = '') {
     <div id="website-direct-share-bar" style="margin-top:10px;padding:11px 13px;border-radius:12px;border:1px solid var(--green-border);background:var(--card);">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
         <span style="font-size:0.71rem;font-weight:800;letter-spacing:0.04em;color:var(--green);display:inline-flex;align-items:center;gap:6px;">
-          <span>✉️ SEND ANY WEBSITE LINK TO EMAIL (1 OR 2 EMAIL IDs)</span>
+          <span>✉️ SEND WEBSITE LINK TO EMAIL</span>
         </span>
         <span style="font-size:0.69rem;color:var(--ink-muted);display:inline-flex;align-items:center;gap:8px;">
-          <span>Paste any link &amp; enter any 1 or 2 email IDs → Send</span>
+          <span>Website Link (auto-filled if blank) &amp; 1 Email ID → Send</span>
           <button type="button" class="btn-ghost sm" style="height:22px;padding:0 7px;font-size:0.65rem;" onclick="resetDirectShareDefaults('${jsId}','${jsDefUrl}','${jsDefEm}')" title="Reset link and email back to this business defaults">↺ Reset</button>
         </span>
       </div>
-      <div style="display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr) auto;gap:6px;align-items:center;width:100%;max-width:100%;box-sizing:border-box;">
+      <div style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.1fr) auto;gap:6px;align-items:center;width:100%;max-width:100%;box-sizing:border-box;">
         <div style="display:flex;align-items:center;gap:3px;min-width:0;">
           <input
             type="text"
@@ -2089,7 +2097,7 @@ function renderDirectShareBar(lead, publicLiveShareUrl = '') {
             autocomplete="off"
             id="direct-share-email-1"
             class="field-input"
-            placeholder="Email ID 1..."
+            placeholder="Client Email ID..."
             value="${escapeHtml(savedEmail1)}"
             oninput="saveDirectShareField('${jsId}','email1',this.value)"
             onchange="saveDirectShareField('${jsId}','email1',this.value)"
@@ -2097,23 +2105,7 @@ function renderDirectShareBar(lead, publicLiveShareUrl = '') {
             onkeydown="if(event.key==='Enter'){event.preventDefault();sendDirectWebsiteLinkToEmails();}"
             style="margin:0;flex:1;min-width:0;height:36px;padding:0 8px;font-size:0.76rem;"
           />
-          <button type="button" class="btn-ghost sm" title="Clear Email 1" style="height:36px;padding:0 6px;font-size:0.68rem;flex-shrink:0;" onclick="clearDirectShareField('${jsId}','email1','direct-share-email-1')">✕</button>
-        </div>
-        <div style="display:flex;align-items:center;gap:3px;min-width:0;">
-          <input
-            type="email"
-            autocomplete="off"
-            id="direct-share-email-2"
-            class="field-input"
-            placeholder="Email ID 2 (opt)"
-            value="${escapeHtml(savedEmail2)}"
-            oninput="saveDirectShareField('${jsId}','email2',this.value)"
-            onchange="saveDirectShareField('${jsId}','email2',this.value)"
-            onpaste="setTimeout(()=>{var el=document.getElementById('direct-share-email-2');if(el)saveDirectShareField('${jsId}','email2',el.value);},0)"
-            onkeydown="if(event.key==='Enter'){event.preventDefault();sendDirectWebsiteLinkToEmails();}"
-            style="margin:0;flex:1;min-width:0;height:36px;padding:0 8px;font-size:0.76rem;"
-          />
-          <button type="button" class="btn-ghost sm" title="Clear Email 2" style="height:36px;padding:0 6px;font-size:0.68rem;flex-shrink:0;" onclick="clearDirectShareField('${jsId}','email2','direct-share-email-2')">✕</button>
+          <button type="button" class="btn-ghost sm" title="Clear Email" style="height:36px;padding:0 6px;font-size:0.68rem;flex-shrink:0;" onclick="clearDirectShareField('${jsId}','email1','direct-share-email-1')">✕</button>
         </div>
         <button
           type="button"
@@ -2134,26 +2126,24 @@ window.sendDirectWebsiteLinkToEmails = async function sendDirectWebsiteLinkToEma
   if (!lead) return;
   const rawLinkVal = (document.getElementById('direct-share-link-input')?.value || '').trim();
   const normalizedInputLink = rawLinkVal
-    ? (/^https?:\/\//i.test(rawLinkVal) ? rawLinkVal : `https://${rawLinkVal}`)
+    ? sanitizePublicClientUrl(/^https?:\/\//i.test(rawLinkVal) ? rawLinkVal : `https://${rawLinkVal}`)
     : '';
   const em1 = (document.getElementById('direct-share-email-1')?.value || '').trim();
-  const em2 = (document.getElementById('direct-share-email-2')?.value || '').trim();
-  const recipients = Array.from(new Set([em1, em2].filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))));
+  const recipients = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em1) ? [em1] : [];
 
   const defaultUrl = `${INSTABOX_HOST_ORIGIN}/hosted/${lead.slug || lead.shortSubdomain || lead.id}`;
-  const cleanLink = normalizedInputLink || defaultUrl;
+  const cleanLink = sanitizePublicClientUrl(normalizedInputLink || defaultUrl);
 
   if (!recipients.length) {
-    showToast('Please enter at least 1 valid Email ID before clicking Send.');
+    showToast('Please enter a valid Email ID before clicking Send.');
     const e1 = document.getElementById('direct-share-email-1');
     if (e1) e1.focus();
     return;
   }
 
   // Persist user values before async send
-  window.saveDirectShareField(lead.id, 'link', rawLinkVal || defaultUrl);
+  window.saveDirectShareField(lead.id, 'link', cleanLink);
   window.saveDirectShareField(lead.id, 'email1', em1);
-  window.saveDirectShareField(lead.id, 'email2', em2);
 
   const btn = document.getElementById('btn-direct-share-send');
   const origTxt = btn ? btn.innerHTML : '✉ Send';
@@ -2480,6 +2470,7 @@ async function fetchState() {
           const r2 = await fetch(`/api/state?${qs.toString()}`).catch(() => null);
           if (r2 && r2.ok) {
             appState = await r2.json();
+            syncPublicHostOrigin(appState);
             renderAll();
             return;
           }
@@ -2502,6 +2493,7 @@ async function fetchState() {
       });
     }
     appState = nextState;
+    syncPublicHostOrigin(appState);
     renderAll();
   } catch (err) {
     console.error(err);
@@ -3963,7 +3955,8 @@ function renderInspectorContent() {
       ? `Tamil Nadu (English • No Price) • ${hasSiteFlag ? 'Existing Website Redesign' : 'New Business Website'}`
       : `${regUpper === 'DUBAI' ? 'Dubai (1,000 → 800 AED)' : regUpper === 'AU' ? 'Australia (AUD $1,000 → $800)' : 'USA ($1,000 → $800 USD)'} • ${hasSiteFlag ? 'Existing Website Redesign' : 'New Business Website'}`;
     let syncedPitchBody = String(pitch.body || '')
-      .replace(/https?:\/\/web\.vimsenterprise\.com\/hosted\/[a-z0-9_-]+/gi, cleanLiveUrl)
+      .replace(/https?:\/\/(?:web|we)\.vimsenterprise\.com\/hosted\/[a-z0-9_-]+/gi, cleanLiveUrl)
+      .replace(/https?:\/\/(?:web|we)\.vimsenterprise\.com/gi, INSTABOX_HOST_ORIGIN)
       .replace(/https?:\/\/[0-9a-z-]+\.instabox\.tech\/hosted\/[a-z0-9_-]+/gi, cleanLiveUrl);
     if (!syncedPitchBody.includes('/api/seo-report/')) {
       syncedPitchBody = syncedPitchBody.trim() + `\n\n📊 Attached SEO & Competitor Audit Report (PDF):\n${cleanSeoReportUrl}`;
