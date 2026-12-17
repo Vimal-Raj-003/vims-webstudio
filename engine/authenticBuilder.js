@@ -1567,7 +1567,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   };
 
   const renderCyber3dGlassHero = () => `
-    <section data-hero-mode="cyber-3d-aurora" data-archetype="${designArchetype}" class="relative py-12 sm:py-16 px-5 sm:px-8 overflow-hidden border-b border-indigo-100/90" style="background:radial-gradient(ellipse 75% 65% at 15% 10%, rgba(67,56,202,0.09), transparent 60%), radial-gradient(ellipse 65% 60% at 88% 85%, rgba(8,145,178,0.10), transparent 55%), linear-gradient(180deg, #F5F7FF 0%, #FFFFFF 100%);">
+    <section data-hero-mode="cyber-3d-aurora" data-archetype="${designArchetype}" class="relative py-12 sm:py-16 px-5 sm:px-8 overflow-hidden border-b border-indigo-100/90 bg-[#F5F7FF]">
+      <div class="absolute inset-0 pointer-events-none" style="background:radial-gradient(ellipse 75% 65% at 15% 10%, rgba(67,56,202,0.09), transparent 60%), radial-gradient(ellipse 65% 60% at 88% 85%, rgba(8,145,178,0.10), transparent 55%), linear-gradient(180deg, rgba(245,247,255,0.6) 0%, rgba(255,255,255,0.85) 100%);"></div>
       <div class="absolute inset-0 pointer-events-none opacity-[0.42]" style="background-image:linear-gradient(to right, rgba(99,102,241,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(99,102,241,0.06) 1px, transparent 1px); background-size:36px 36px;"></div>
       <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center relative z-10">
         <div class="lg:col-span-6">

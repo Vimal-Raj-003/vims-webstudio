@@ -221,8 +221,8 @@ async function inspectRenderedPageWithChrome(targetUrl, { screenshotPath } = {})
             if (st.backgroundImage && /gradient/i.test(st.backgroundImage)) {
               const gMatches = st.backgroundImage.match(/rgba?\\(\\d+,\\s*\\d+,\\s*\\d+(?:,\\s*[0-9.]+)?\\)/g);
               if (gMatches && gMatches.length) {
-                const gc = parseRgb(gMatches[0]);
-                if (gc) return gc;
+                const solidGrad = gMatches.map(parseRgb).find((gc) => gc && gc[3] >= 0.55);
+                if (solidGrad) return solidGrad;
               }
             }
             cur = cur.parentElement;
