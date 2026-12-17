@@ -1623,6 +1623,10 @@ body {
 }
 
 /* Option 1 Engine Settings Modal */
+body:has(.studio-modal-backdrop:not(.hidden)) {
+  overflow: hidden;
+}
+
 .studio-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -1633,11 +1637,16 @@ body {
   align-items: center;
   justify-content: center;
   padding: 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .studio-modal-card {
   width: 100%;
   max-width: 680px;
+  max-height: 90vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--card);
   border: 1px solid var(--border-strong);
   border-radius: 14px;
@@ -1649,9 +1658,14 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding-bottom: 12px;
+  padding: 16px 20px 12px;
+  margin: -20px -20px 14px;
+  position: sticky;
+  top: -20px;
+  z-index: 5;
+  background: var(--card);
   border-bottom: 1px solid var(--border);
-  margin-bottom: 14px;
+  border-radius: 14px 14px 0 0;
 }
 
 .engine-badge-grid {

@@ -1077,135 +1077,170 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
   const recipe = lead.frontendRecipe || selectFrontendMicroserviceRecipe(lead);
   const bk = lead.backendRecipe || analyzeBackendRecipe(lead);
   const sec = analyzeSecurityRecipe(lead);
-  const postVisible = html.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '');
-  const postFontCount = ((html.match(/fonts\.googleapis\.com\/css2\?([^"']+)/i) || [])[1]?.match(/family=/g) || []).length;
-  const postIsFood = ['indian_sweets_mithai', 'bakery', 'restaurant', 'deli_sub_cafe', 'grocery', 'seafood_agro_food'].includes(recipe.vertical);
-  const postIsMed = ['healthcare', 'dental_optical'].includes(recipe.vertical);
 
-  const checks = [
-    {
-      id: 'FE-01',
-      area: 'Frontend',
-      label: `Domain-Authentic Industry Recipe ([${recipe.vertical}] — Zero Cross-Template Leaks)`,
-      pass: Boolean(recipe && recipe.vertical) &&
-        (postIsFood || !/Ingredients &amp; Details|Ingredients & Details/i.test(postVisible)) &&
-        (postIsMed || !/Upload Doctor Prescription/i.test(postVisible))
-    },
-    {
-      id: 'FE-02',
-      area: 'Frontend',
-      label: `WCAG AA/AAA Computed Contrast Lock (${domMetrics ? `${domMetrics.minContrastRatio}:1 verified in Chrome` : 'UI-45 verified'})`,
-      pass: html.includes('UI-45 Global Form Input Contrast Lock') && (!domMetrics || domMetrics.minContrastRatio >= 4.2)
-    },
-    {
-      id: 'FE-03',
-      area: 'Frontend',
-      label: `Unbreakable 72px Header, Aligned Controls & Zero Text Overlap (${domMetrics ? `${domMetrics.headerHeightPx}px hdr, ${domMetrics.overlappingTextPairs} overlaps` : '72px locked'})`,
-      pass: html.includes('h-[72px]') && (!domMetrics || (domMetrics.headerHeightPx <= 78 && domMetrics.qbHeightSpreadPx <= 8 && domMetrics.overlappingTextPairs === 0 && domMetrics.clippedButtonsOrHeadings === 0))
-    },
-    {
-      id: 'FE-04',
-      area: 'Frontend',
-      label: '5-Page Multi-View Router (Home, About, Services, Gallery, Contact)',
-      pass: html.includes("switchSitePage('home')") && html.includes("switchSitePage('contact')")
-    },
-    {
-      id: 'FE-05',
-      area: 'Frontend',
-      label: `HD Clarity, Face-Safe Framing & Image Fit (${domMetrics ? `${domMetrics.imagesChecked} imgs, ${domMetrics.brokenImages} broken, ${domMetrics.severelyCroppedImages} cropped, ${domMetrics.blurryImages || 0} blurry` : 'UI-49 verified'})`,
-      pass: (!domMetrics || (domMetrics.brokenImages === 0 && domMetrics.severelyCroppedImages === 0 && (domMetrics.blurryImages || 0) === 0)) && !html.includes('aspect-[21/9]') && /object-\[50%_(?:8|10|15|18|20)%\]|object-cover|object-center/.test(html) && html.includes('syncBackgroundScrollLock')
-    },
-    {
-      id: 'FE-06',
-      area: 'Frontend',
-      label: `Zero Dummy Phones, Generic Locations or Font Bloat (${postFontCount || 2} brand fonts loaded)`,
-      pass: !/\+91\s*98400\s*00000|\(214\)\s*555-0100|★\s*[0-9.]+\s*★|Official 2026|Direct Verified Entry|Tamil Nadu,\s*India|(\bSpecialist\b\s*){2,}/i.test(postVisible) && postFontCount <= 4
-    },
-    {
-      id: 'FE-07',
-      area: 'Frontend',
-      label: `Zero Horizontal Overflow Desktop & Mobile (${domMetrics ? `1440px: ${domMetrics.desktopOverflowPx}px, 390px: ${domMetrics.mobileOverflowPx}px` : '0px overflow'})`,
-      pass: !domMetrics || (domMetrics.desktopOverflowPx <= 2 && domMetrics.mobileOverflowPx <= 2)
-    },
-    {
-      id: 'FE-08',
-      area: 'Creative Dir',
-      label: `2026 Industry-Signature Showcase & Aesthetic Craft (${recipe.vertical === 'jewellery' ? 'Royal Gold & Temple-Arch Vault + Bullion Ribbon' : recipe.vertical === 'silk_sarees_handloom' ? 'Handloom Arch Promenade + Video Drape Desk' : 'Bespoke Glass-Depth Industry Showcase'})`,
-      pass: html.includes('data-creative-signature=') && (html.includes('backdrop-blur-md') || html.includes('backdrop-blur-xl') || html.includes('backdrop-filter')) && !html.includes('User-Selected UI Framework: Ant Design')
-    },
-    {
-      id: 'FE-09',
-      area: 'Visual AI',
-      label: `Full-Page 10/10 Creative Director Eye-Test — Header, Headings, Font Scale, HD Images, Copy & Footer (${visionCritique ? `${visionCritique.ownerImpressionScore}/10 Owner Appeal` : '10/10'})`,
-      pass: !visionCritique || (visionCritique.ownerImpressionScore >= 9.5 && visionCritique.verdict === 'APPROVE')
-    },
-    {
-      id: 'FE-10',
-      area: 'UI Polish',
-      label: `2026 Multi-Archetype Layout & Unobstructed Cards (Zero Floating Overlay Collisions: ${domMetrics ? `${domMetrics.fixedOverlayCollisions || 0} overlaps` : '0 overlaps'})`,
-      pass: /data-hero-mode="(full-bleed-bg-slider|editorial-split-arch|centered-atelier|magazine-glass-bento|bento-showcase|hotel-zigzag-glass|bento-lookbook|ecommerce-search-store|culinary-menu-hero|dark-luxury-heritage|clinical-portal-hero|academic-portal-hero|cyber-3d-aurora|industrial-precision-counter)"/.test(html) &&
-        !html.includes('data-floating-dock=') &&
-        (!domMetrics || (domMetrics.fixedOverlayCollisions || 0) === 0) &&
-        !/Verified Establishment • Direct Official Desk/i.test(postVisible)
-    },
-    {
-      id: 'FE-11',
-      area: 'Brand & Footer',
-      label: `Customer Business Name, Location, Logo & Executive Footer (${domMetrics ? `Logo broken=${domMetrics.headerLogoBroken || 0}, Footer ${domMetrics.footerContrastRatio || 7.5}:1` : 'Verified'})`,
-      pass: Boolean(lead.businessName && postVisible.toLowerCase().includes(String(lead.businessName).split(' ')[0].toLowerCase())) &&
-        (!domMetrics || ((domMetrics.headerLogoBroken || 0) === 0 && domMetrics.footerExists !== false && domMetrics.footerHasCopyright !== false && domMetrics.footerHasContact !== false && (domMetrics.footerContrastRatio || 7.5) >= 4.5))
-    },
-    {
-      id: 'FE-12',
-      area: 'Asset Fit',
-      label: `Business-Matched Imagery & Palette Harmony ([${recipe.vertical}] — Zero Off-Topic Media)`,
-      pass: Boolean(recipe && recipe.vertical && recipe.primary && /^#[0-9a-f]{6}$/i.test(recipe.primary)) &&
-        !/wikimedia|wikipedia|nasa\.gov|hubble|galaxy|nebula|sedoparking|hugedomains/i.test(html) &&
-        (!domMetrics || ((domMetrics.primaryCtaContrast || 6.8) >= 4.0 && domMetrics.hasAboveFoldVisual !== false))
-    },
-    {
-      id: 'FE-13',
-      area: 'Hero Landing',
-      label: `1-Second Business Owner Hero Impression (${domMetrics ? `${domMetrics.heroWords || 0} words, H1 ${domMetrics.h1WordCount || 0}w, ${domMetrics.heroHeightPx || 540}px` : 'Minimal & Clean'})`,
-      pass: !domMetrics || ((domMetrics.heroWords || 0) <= 38 && (domMetrics.h1WordCount || 0) <= 10 && (domMetrics.heroHeightPx || 540) <= 780 && domMetrics.hasAboveFoldVisual !== false)
-    },
-    {
-      id: 'BE-01',
-      area: 'Backend',
-      label: `Live SQLite Backend & API Smoke-Test (${(bk.activeSkillCodes || []).length}/${beVaultCount} Backend Skills — ${backendSmokeOk ? '200 OK' : 'FAILED'})`,
-      pass: html.includes('/api/site-backend/') && backendSmokeOk
-    },
-    {
-      id: 'BE-02',
-      area: 'Backend',
-      label: 'Universal Razorpay Checkout (Server Order + HMAC-SHA256 + UPI QR)',
-      pass: html.includes('checkout.razorpay.com/v1/checkout.js') && html.includes('/razorpay-order')
-    },
-    {
-      id: 'BE-03',
-      area: 'Backend',
-      label: 'Interactive Legal Policies Modal (Privacy, Terms, Refund & Delivery — BS-13)',
-      pass: html.includes('id="legal-policy-modal"') && html.includes("openLegalPolicyModal('refund')")
-    },
-    {
-      id: 'BE-04',
-      area: 'Backend',
-      label: 'Live Embedded Google Map & Printable A4 Brochure PDF',
-      pass: html.includes('maps.google.com/maps') && html.includes('printBrochure()')
-    },
-    {
-      id: 'BE-05',
-      area: 'Backend',
-      label: 'AEO Rich JSON-LD Schema.org (@graph + PostalAddress + FAQPage — BS-11)',
-      pass: html.includes('application/ld+json')
-    },
-    {
-      id: 'SEC-01',
-      area: 'Security',
-      label: `OWASP Top-10 Shield, Honeypot Anti-Bot & ${sec.privacyFooterBadge}`,
-      pass: html.includes('id="f-hp"')
+  const evaluateChecks = (curHtml, curDom, curVision) => {
+    const postVisible = curHtml.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '');
+    const postFontCount = ((curHtml.match(/fonts\.googleapis\.com\/css2\?([^"']+)/i) || [])[1]?.match(/family=/g) || []).length;
+    const postIsFood = ['indian_sweets_mithai', 'bakery', 'restaurant', 'deli_sub_cafe', 'grocery', 'seafood_agro_food'].includes(recipe.vertical);
+    const postIsMed = ['healthcare', 'dental_optical'].includes(recipe.vertical);
+
+    return [
+      {
+        id: 'FE-01',
+        area: 'Frontend',
+        label: `Domain-Authentic Industry Recipe ([${recipe.vertical}] — Zero Cross-Template Leaks)`,
+        pass: Boolean(recipe && recipe.vertical) &&
+          (postIsFood || !/Ingredients &amp; Details|Ingredients & Details/i.test(postVisible)) &&
+          (postIsMed || !/Upload Doctor Prescription/i.test(postVisible))
+      },
+      {
+        id: 'FE-02',
+        area: 'Frontend',
+        label: `WCAG AA/AAA Computed Contrast Lock (${curDom ? `${curDom.minContrastRatio}:1 verified in Chrome` : 'UI-45 verified'})`,
+        pass: curHtml.includes('UI-45 Global Form Input Contrast Lock') && (!curDom || curDom.minContrastRatio >= 4.2)
+      },
+      {
+        id: 'FE-03',
+        area: 'Frontend',
+        label: `Unbreakable 72px Header, Aligned Controls & Zero Text Overlap (${curDom ? `${curDom.headerHeightPx}px hdr, ${curDom.overlappingTextPairs} overlaps` : '72px locked'})`,
+        pass: curHtml.includes('h-[72px]') && (!curDom || (curDom.headerHeightPx <= 78 && curDom.qbHeightSpreadPx <= 8 && curDom.overlappingTextPairs === 0 && curDom.clippedButtonsOrHeadings === 0))
+      },
+      {
+        id: 'FE-04',
+        area: 'Frontend',
+        label: '5-Page Multi-View Router (Home, About, Services, Gallery, Contact)',
+        pass: curHtml.includes("switchSitePage('home')") && curHtml.includes("switchSitePage('contact')")
+      },
+      {
+        id: 'FE-05',
+        area: 'Frontend',
+        label: `HD Clarity, Face-Safe Framing & Image Fit (${curDom ? `${curDom.imagesChecked} imgs, ${curDom.brokenImages} broken, ${curDom.severelyCroppedImages} cropped, ${curDom.blurryImages || 0} blurry` : 'UI-49 verified'})`,
+        pass: (!curDom || (curDom.brokenImages === 0 && curDom.severelyCroppedImages === 0 && (curDom.blurryImages || 0) === 0)) && !curHtml.includes('aspect-[21/9]') && /object-\[50%_(?:8|10|15|18|20)%\]|object-cover|object-center/.test(curHtml) && curHtml.includes('syncBackgroundScrollLock')
+      },
+      {
+        id: 'FE-06',
+        area: 'Frontend',
+        label: `Zero Dummy Phones, Generic Locations or Font Bloat (${postFontCount || 2} brand fonts loaded)`,
+        pass: !/\+91\s*98400\s*00000|\(214\)\s*555-0100|★\s*[0-9.]+\s*★|Official 2026|Direct Verified Entry|Tamil Nadu,\s*India|(\bSpecialist\b\s*){2,}/i.test(postVisible) && postFontCount <= 4
+      },
+      {
+        id: 'FE-07',
+        area: 'Frontend',
+        label: `Zero Horizontal Overflow Desktop & Mobile (${curDom ? `1440px: ${curDom.desktopOverflowPx}px, 390px: ${curDom.mobileOverflowPx}px` : '0px overflow'})`,
+        pass: !curDom || (curDom.desktopOverflowPx <= 2 && curDom.mobileOverflowPx <= 2)
+      },
+      {
+        id: 'FE-08',
+        area: 'Creative Dir',
+        label: `2026 Industry-Signature Showcase & Aesthetic Craft (${recipe.vertical === 'jewellery' ? 'Royal Gold & Temple-Arch Vault + Bullion Ribbon' : recipe.vertical === 'silk_sarees_handloom' ? 'Handloom Arch Promenade + Video Drape Desk' : 'Bespoke Glass-Depth Industry Showcase'})`,
+        pass: curHtml.includes('data-creative-signature=') && (curHtml.includes('backdrop-blur-md') || curHtml.includes('backdrop-blur-xl') || curHtml.includes('backdrop-filter')) && !curHtml.includes('User-Selected UI Framework: Ant Design')
+      },
+      {
+        id: 'FE-09',
+        area: 'Visual AI',
+        label: `Full-Page 10/10 Creative Director Eye-Test — Header, Headings, Font Scale, HD Images, Copy & Footer (${curVision ? `${curVision.ownerImpressionScore}/10 Owner Appeal` : '10/10'})`,
+        pass: !curVision || (curVision.ownerImpressionScore >= 9.5 && curVision.verdict === 'APPROVE')
+      },
+      {
+        id: 'FE-10',
+        area: 'UI Polish',
+        label: `2026 Multi-Archetype Layout & Unobstructed Cards (Zero Floating Overlay Collisions: ${curDom ? `${curDom.fixedOverlayCollisions || 0} overlaps` : '0 overlaps'})`,
+        pass: /data-hero-mode="(full-bleed-bg-slider|editorial-split-arch|centered-atelier|magazine-glass-bento|bento-showcase|hotel-zigzag-glass|bento-lookbook|ecommerce-search-store|culinary-menu-hero|dark-luxury-heritage|clinical-portal-hero|academic-portal-hero|cyber-3d-aurora|industrial-precision-counter)"/.test(curHtml) &&
+          !curHtml.includes('data-floating-dock=') &&
+          (!curDom || (curDom.fixedOverlayCollisions || 0) === 0) &&
+          !/Verified Establishment • Direct Official Desk/i.test(postVisible)
+      },
+      {
+        id: 'FE-11',
+        area: 'Brand & Footer',
+        label: `Customer Business Name, Location, Logo & Executive Footer (${curDom ? `Logo broken=${curDom.headerLogoBroken || 0}, Footer ${curDom.footerContrastRatio || 7.5}:1` : 'Verified'})`,
+        pass: Boolean(lead.businessName && postVisible.toLowerCase().includes(String(lead.businessName).split(' ')[0].toLowerCase())) &&
+          (!curDom || ((curDom.headerLogoBroken || 0) === 0 && curDom.footerExists !== false && curDom.footerHasCopyright !== false && curDom.footerHasContact !== false && (curDom.footerContrastRatio || 7.5) >= 4.5))
+      },
+      {
+        id: 'FE-12',
+        area: 'Asset Fit',
+        label: `Business-Matched Imagery & Palette Harmony ([${recipe.vertical}] — Zero Off-Topic Media)`,
+        pass: Boolean(recipe && recipe.vertical && recipe.primary && /^#[0-9a-f]{6}$/i.test(recipe.primary)) &&
+          !/wikimedia|wikipedia|nasa\.gov|hubble|galaxy|nebula|sedoparking|hugedomains/i.test(curHtml) &&
+          (!curDom || ((curDom.primaryCtaContrast || 6.8) >= 4.0 && curDom.hasAboveFoldVisual !== false))
+      },
+      {
+        id: 'FE-13',
+        area: 'Hero Landing',
+        label: `1-Second Business Owner Hero Impression (${curDom ? `${curDom.heroWords || 0} words, H1 ${curDom.h1WordCount || 0}w, ${curDom.heroHeightPx || 540}px` : 'Minimal & Clean'})`,
+        pass: !curDom || ((curDom.heroWords || 0) <= 38 && (curDom.h1WordCount || 0) <= 10 && (curDom.heroHeightPx || 540) <= 780 && curDom.hasAboveFoldVisual !== false)
+      },
+      {
+        id: 'BE-01',
+        area: 'Backend',
+        label: `Live SQLite Backend & API Smoke-Test (${(bk.activeSkillCodes || []).length}/${beVaultCount} Backend Skills — ${backendSmokeOk ? '200 OK' : 'FAILED'})`,
+        pass: curHtml.includes('/api/site-backend/') && backendSmokeOk
+      },
+      {
+        id: 'BE-02',
+        area: 'Backend',
+        label: 'Universal Razorpay Checkout (Server Order + HMAC-SHA256 + UPI QR)',
+        pass: curHtml.includes('checkout.razorpay.com/v1/checkout.js') && curHtml.includes('/razorpay-order')
+      },
+      {
+        id: 'BE-03',
+        area: 'Backend',
+        label: 'Interactive Legal Policies Modal (Privacy, Terms, Refund & Delivery — BS-13)',
+        pass: curHtml.includes('id="legal-policy-modal"') && curHtml.includes("openLegalPolicyModal('refund')")
+      },
+      {
+        id: 'BE-04',
+        area: 'Backend',
+        label: 'Live Embedded Google Map & Printable A4 Brochure PDF',
+        pass: curHtml.includes('maps.google.com/maps') && curHtml.includes('printBrochure()')
+      },
+      {
+        id: 'BE-05',
+        area: 'Backend',
+        label: 'AEO Rich JSON-LD Schema.org (@graph + PostalAddress + FAQPage — BS-11)',
+        pass: curHtml.includes('application/ld+json')
+      },
+      {
+        id: 'SEC-01',
+        area: 'Security',
+        label: `OWASP Top-10 Shield, Honeypot Anti-Bot & ${sec.privacyFooterBadge}`,
+        pass: curHtml.includes('id="f-hp"')
+      }
+    ];
+  };
+
+  let checks = evaluateChecks(html, cleanDomMetrics, visionCritique);
+  const failedBeforeHeal = checks.filter((c) => !c.pass).map((c) => c.id);
+  if (failedBeforeHeal.length > 0 && typeof rebuildFn === 'function') {
+    issuesDetected.push(`Pre-show self-heal triggered for ${failedBeforeHeal.join(', ')} — resolving inside Senior Agent pipeline before release.`);
+    if (failedBeforeHeal.some((id) => id === 'FE-05' || id === 'FE-11' || id === 'FE-12')) {
+      lead._forceCuratedItemSlots = [0, 1, 2, 3, 4, 5];
+      if (lead.liveAuditData) lead.liveAuditData.realPhotos = [];
+      if (lead.localAssets) lead.localAssets.photos = [];
+      if ((cleanDomMetrics?.headerLogoBroken || 0) > 0 && lead.localAssets) lead.localAssets.logoUrl = '';
+      if (repoDir) { try { await persistLocalSiteAssets(lead, repoDir); } catch (e) {} }
     }
-  ];
+    lead.siteCustomEdits.polishHeader = true;
+    lead.siteCustomEdits.normalizeTypography = true;
+    lead.siteCustomEdits.compactCopy = true;
+    lead.siteCustomEdits.polishFooter = true;
+    await rebuildFn(lead);
+    html = inspectCurrentHtml();
+    domMetrics = await inspectRenderedPageWithChrome(targetInspectUrl, { screenshotPath: qaShotPath });
+    visionCritique = await runVisionCreativeDirectorCritique(lead, {
+      screenshotBase64: domMetrics?.screenshotBase64 || '',
+      domMetrics,
+      recipe: lead.frontendRecipe || recipeForVision,
+      settings: settings || {}
+    });
+    if (domMetrics) {
+      Object.assign(cleanDomMetrics || {}, domMetrics);
+      if (cleanDomMetrics) delete cleanDomMetrics.screenshotBase64;
+    }
+    fixesApplied.push(`Auto-healed ${failedBeforeHeal.join(', ')} and re-verified rendered DOM in headless Chrome.`);
+    checks = evaluateChecks(html, cleanDomMetrics, visionCritique);
+  }
 
   const passedCount = checks.filter((c) => c.pass).length;
   const qualityScore = Math.min(100, Math.round((passedCount / checks.length) * 100));

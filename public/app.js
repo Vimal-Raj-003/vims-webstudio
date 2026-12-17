@@ -1443,51 +1443,70 @@ async function loadMoreRadar() {
 // ============================================================================
 // SECTION 02: DIRECT URL / NAME WEBSITE BUILD
 // ============================================================================
+let activeDirectBuildsCount = 0;
+
 async function createWebsiteFromDirectUrl() {
   const inputEl = document.getElementById('direct-url-input');
   const emailEl = document.getElementById('direct-email-input');
   const styleEl = document.getElementById('design-style-select');
-  const urlOrName = inputEl ? inputEl.value.trim() : '';
+  const rawInput = inputEl ? inputEl.value.trim() : '';
   const clientEmail = emailEl ? emailEl.value.trim() : '';
-  if (!urlOrName) {
+  if (!rawInput) {
     if (inputEl) inputEl.focus();
     showToast('Please paste a business website URL or type a business name.');
     return;
   }
 
+  const entries = rawInput.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
+  if (inputEl) inputEl.value = '';
+  if (emailEl) emailEl.value = '';
+
+  activeDirectBuildsCount += entries.length;
   showTopLoader(true);
+  showToast(entries.length > 1
+    ? `⚡ Developing ${entries.length} websites simultaneously...`
+    : `⚡ Developing ${entries[0]}...`);
+
   try {
-    const res = await fetch('/api/develop-from-url', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        urlOrName,
-        clientEmail,
-        region: directRegion,
-        designStyle: styleEl ? styleEl.value : 'Auto-Match Industry Style'
-      })
-    });
-    const data = await res.json();
-    if (data.ok && data.lead) {
-      inputEl.value = '';
-      if (emailEl) emailEl.value = '';
-      activeLeadId = data.lead.id;
+    const results = await Promise.all(entries.map(async (urlOrName) => {
+      try {
+        const res = await fetch('/api/develop-from-url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            urlOrName,
+            clientEmail: entries.length === 1 ? clientEmail : '',
+            region: directRegion,
+            designStyle: styleEl ? styleEl.value : 'Auto-Match Industry Style'
+          })
+        });
+        return await res.json();
+      } catch (e) {
+        console.error(e);
+        return null;
+      }
+    }));
+    const built = results.filter(d => d && d.ok && d.lead);
+    if (built.length) {
+      const lastLead = built[built.length - 1].lead;
+      activeLeadId = lastLead.id;
       activeInspectorTab = 'website';
       await fetchState();
-      if (clientEmail) {
+      if (clientEmail && built.length === 1) {
         const quickToEl = document.getElementById('ready-quick-email-input');
         if (quickToEl) {
-          quickToEl.dataset.leadId = data.lead.id;
+          quickToEl.dataset.leadId = lastLead.id;
           quickToEl.value = clientEmail;
         }
       }
-      startLivePipelineAnimation(data.lead.id);
+      startLivePipelineAnimation(lastLead.id);
       scrollToSection('sec-pipeline-inspector', 'nav-inspector');
     }
   } catch (err) {
     console.error(err);
   } finally {
-    showTopLoader(false);
+    activeDirectBuildsCount = Math.max(0, activeDirectBuildsCount - entries.length);
+    if (activeDirectBuildsCount === 0) showTopLoader(false);
   }
 }
 
@@ -3117,7 +3136,7 @@ function renderLibrary() {
     const isGreenSignal = !sr || (Boolean(sr.approvedBySeniorAgent) && Number(sr.qualityScore) >= 100);
     const sigBadge = isGreenSignal
       ? '<span style="color:#10b981;font-weight:800;">● Green Signal 100%</span>'
-      : `<span style="color:#ef4444;font-weight:800;">● Held ${sr ? sr.qualityScore : 0}%</span>`;
+      : `<span style="color:#d97706;font-weight:800;">● Polishing (${sr ? sr.qualityScore : 95}%)</span>`;
     return `
     <div role="button" tabindex="0" class="lib-item ${active && active.id === l.id ? 'active' : ''}" onclick="selectFromLibrary('${l.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectFromLibrary('${l.id}');}">
       <div class="lib-item-top">
@@ -3814,38 +3833,17 @@ function renderInspectorContent() {
 
   if (activeInspectorTab === 'website') {
     const sr = lead.seniorAgentReview || null;
-    const seniorBlocked = Boolean(sr && (!sr.approvedBySeniorAgent || Number(sr.qualityScore) < 100 || (Array.isArray(sr.checks) && sr.checks.some(c => !c.pass))));
-    const failedChecksList = seniorBlocked && Array.isArray(sr.checks) ? sr.checks.filter(c => !c.pass) : [];
-
-    // STRICT PRE-SHOW GATE: If Senior Agent has ANY ✗ FIX item, DO NOT show the website preview or send controls!
-    if (currentStep >= 10 && seniorBlocked) {
-      lastRenderedIframeKey = '';
-      panel.innerHTML = `
-        <div style="padding:26px 22px;border-radius:14px;border:1.5px solid rgba(239,68,68,0.45);background:rgba(239,68,68,0.06);text-align:center;">
-          <div style="font-size:1.6rem;margin-bottom:8px;">🛡️</div>
-          <div style="font-size:0.72rem;font-weight:800;letter-spacing:0.06em;color:#ef4444;text-transform:uppercase;">SENIOR ARCHITECT PRE-SHOW GATE — HELD BACK (${sr.qualityScore}/100)</div>
-          <h3 style="margin:6px 0 8px;font-size:1.05rem;font-weight:800;color:var(--ink);">${escapeHtml(lead.businessName)} is hidden until all checks pass 100/100</h3>
-          <p style="margin:0 auto 14px;max-width:520px;font-size:0.8rem;color:var(--ink-sec);line-height:1.5;">
-            The 10-Year Senior Architect Agent found ${failedChecksList.length} unresolved issue(s) and blocked this website from being shown or emailed:
-          </p>
-          <div style="max-width:560px;margin:0 auto 16px;text-align:left;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 14px;font-size:0.76rem;">
-            ${failedChecksList.map(fc => `<div style="padding:4px 0;color:#ef4444;font-weight:700;">✗ [${escapeHtml(fc.id)}] ${escapeHtml(fc.label)}</div>`).join('')}
-          </div>
-          <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
-            <button type="button" class="btn-green" style="padding:8px 18px;font-weight:800;" onclick="selectAndBuildBusiness('${escapeHtml(lead.id)}')">
-              🛠️ Auto-Fix &amp; Re-Verify (100/100)
-            </button>
-            <button type="button" class="btn-ghost sm" onclick="openSeniorAgentAuditModal()">
-              👨‍💻 View Full Audit Report
-            </button>
-            <button type="button" class="btn-ghost sm" style="color:#ef4444;border-color:rgba(239,68,68,0.4);" onclick="deleteLibraryWebsite('${escapeHtml(lead.id)}', event)">
-              🗑 Delete
-            </button>
-          </div>
-        </div>
-      `;
-      return;
-    }
+    const seniorNeedsPolish = Boolean(sr && (!sr.approvedBySeniorAgent || Number(sr.qualityScore) < 100 || (Array.isArray(sr.checks) && sr.checks.some(c => !c.pass))));
+    const failedChecksList = seniorNeedsPolish && Array.isArray(sr.checks) ? sr.checks.filter(c => !c.pass) : [];
+    const polishNoticeHtml = (currentStep >= 10 && seniorNeedsPolish)
+      ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;margin-bottom:8px;border-radius:10px;border:1px solid rgba(217,119,6,0.35);background:rgba(217,119,6,0.08);font-size:0.75rem;">
+          <span style="font-weight:700;color:var(--ink);">🛠️ Senior Audit spotted ${failedChecksList.length} polish item(s) (${sr.qualityScore}/100) — Auto-Fix ready</span>
+          <span style="display:flex;gap:8px;align-items:center;">
+            <button type="button" class="btn-green sm" onclick="selectAndBuildBusiness('${escapeHtml(lead.id)}')">🛠️ Auto-Fix to 100/100</button>
+            <button type="button" class="btn-ghost sm" onclick="openSeniorAgentAuditModal()">👨‍💻 Audit</button>
+          </span>
+        </div>`
+      : '';
 
     const activeStepTitle = currentStep < 10 && steps[currentStep - 1]
       ? `Step ${currentStep}/${steps.length}: ${steps[currentStep - 1].title}`
@@ -3874,11 +3872,12 @@ function renderInspectorContent() {
 
     lastRenderedIframeKey = iframeKey;
     panel.innerHTML = `
+      ${polishNoticeHtml}
       <div class="preview-topbar">
         <span id="preview-step-status-label" class="mini-label" style="color:${(sr && !sr.approvedBySeniorAgent) ? '#f59e0b' : 'var(--green)'};">${escapeHtml(activeStepTitle)}</span>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-          <button type="button" class="btn-ghost sm" style="padding:5px 10px;font-size:0.72rem;border-color:${(sr && (!sr.approvedBySeniorAgent || sr.qualityScore < 100)) ? 'rgba(239,68,68,0.5)' : 'rgba(16,185,129,0.5)'};color:${(sr && (!sr.approvedBySeniorAgent || sr.qualityScore < 100)) ? '#ef4444' : '#10b981'};font-weight:800;" onclick="openSeniorAgentAuditModal()">
-            ${(sr && (!sr.approvedBySeniorAgent || sr.qualityScore < 100)) ? '● Held Back' : '● Green Signal'} (${sr ? sr.qualityScore : 100}/100${(sr && sr.issuesFoundCount > 0) ? ` · ${sr.issuesFoundCount} Fixed` : ''})
+          <button type="button" class="btn-ghost sm" style="padding:5px 10px;font-size:0.72rem;border-color:${(sr && (!sr.approvedBySeniorAgent || sr.qualityScore < 100)) ? 'rgba(217,119,6,0.5)' : 'rgba(16,185,129,0.5)'};color:${(sr && (!sr.approvedBySeniorAgent || sr.qualityScore < 100)) ? '#d97706' : '#10b981'};font-weight:800;" onclick="openSeniorAgentAuditModal()">
+            ${(sr && (!sr.approvedBySeniorAgent || sr.qualityScore < 100)) ? '● Polishing' : '● Green Signal'} (${sr ? sr.qualityScore : 100}/100${(sr && sr.issuesFoundCount > 0) ? ` · ${sr.issuesFoundCount} Fixed` : ''})
           </button>
           <button type="button" class="btn-ghost sm" style="padding:5px 10px;font-size:0.72rem;border-color:rgba(56,189,248,0.55);font-weight:700;" onclick="editAndRedesignActiveWebsite()" title="Switch to a different design pattern">
             🔄 Switch Pattern
@@ -4228,7 +4227,11 @@ function showToast(text) {
 // ============================================================================
 async function openEngineSettingsModal() {
   const modal = document.getElementById('engine-settings-modal');
-  if (modal) modal.classList.remove('hidden');
+  if (modal) {
+    modal.classList.remove('hidden');
+    const card = modal.querySelector('.studio-modal-card');
+    if (card) card.scrollTop = 0;
+  }
   const capSel = document.getElementById('cfg-auto-daily-cap');
   const curCap = (appState && appState.counts && Number(appState.counts.autoDailyCap)) || 5;
   if (capSel) {

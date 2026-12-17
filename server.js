@@ -3576,7 +3576,11 @@ const server = http.createServer(async (req, res) => {
       return res.end('Forbidden');
     }
 
-    const lead = getAllTrackedLeads().find(l => l.slug === slug || l.shortSubdomain === slug || l.id === slug);
+    const allTracked = getAllTrackedLeads();
+    const lead = allTracked.find(l => l.websiteDeveloped && (l.slug === slug || l.id === slug))
+      || allTracked.find(l => l.websiteDeveloped && l.shortSubdomain === slug)
+      || allTracked.find(l => l.slug === slug || l.id === slug)
+      || allTracked.find(l => l.shortSubdomain === slug);
 
     // Track real email recipient opens when a recipient clicks the emailed website link (either via ?lid=... or direct non-studio browser open!)
     if (!subPath && lead && lead.emailStatus && lead.emailStatus !== 'not_sent') {
@@ -3603,9 +3607,16 @@ const server = http.createServer(async (req, res) => {
 
     // Serve local persisted assets (/hosted/:slug/assets/*), /admin, /sitemap.xml, /robots.txt
     if (subPath) {
-      const siteDir = path.join(GENERATED_SITES_DIR, lead ? (lead.slug || lead.id) : slug);
       const mappedSub = subPath === 'admin' ? 'admin.html' : subPath;
-      const safeCheck = sec.verifyTenantSafePath(rawUrlStr, mappedSub, siteDir, slug, req);
+      const directSlugDir = path.join(GENERATED_SITES_DIR, slug);
+      const leadSlugDir = path.join(GENERATED_SITES_DIR, lead ? (lead.slug || lead.id) : slug);
+      const directSafe = sec.verifyTenantSafePath(rawUrlStr, mappedSub, directSlugDir, slug, req);
+      const siteDir = (directSafe.ok && fs.existsSync(directSafe.resolvedTarget) && fs.statSync(directSafe.resolvedTarget).isFile())
+        ? directSlugDir
+        : leadSlugDir;
+      const safeCheck = siteDir === directSlugDir
+        ? directSafe
+        : sec.verifyTenantSafePath(rawUrlStr, mappedSub, siteDir, slug, req);
       if (!safeCheck.ok) {
         res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', ...sec.getSecurityHeaders({ isPrivate: true }) });
         return res.end('Forbidden');
@@ -3625,7 +3636,9 @@ const server = http.createServer(async (req, res) => {
       return res.end('Asset not found');
     }
 
-    const diskIndex = path.join(GENERATED_SITES_DIR, lead ? (lead.slug || lead.id) : slug, 'index.html');
+    const directDiskIndex = path.join(GENERATED_SITES_DIR, slug, 'index.html');
+    const leadDiskIndex = path.join(GENERATED_SITES_DIR, lead ? (lead.slug || lead.id) : slug, 'index.html');
+    const diskIndex = fs.existsSync(directDiskIndex) ? directDiskIndex : leadDiskIndex;
     if (fs.existsSync(diskIndex)) {
       const htmlBuf = fs.readFileSync(diskIndex);
       if (/\bgzip\b/i.test(req.headers['accept-encoding'] || '') && htmlBuf.length > 1024) {
