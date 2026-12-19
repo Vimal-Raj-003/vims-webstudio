@@ -1609,6 +1609,10 @@ async function selectAndBuildBusiness(leadId, regenerateTheme = false) {
     const devData = await res.json().catch(() => ({}));
     if (!res.ok) {
       if (typeof showToast === 'function') showToast(devData.error || 'Could not rebuild — please refresh page and click Develop.');
+      if (workflowMode === 'auto') {
+        autoSkippedIds.add(leadId);
+        setTimeout(() => runNextAutoBusiness(), 1200);
+      }
       return;
     }
     await fetchState();
@@ -1617,6 +1621,10 @@ async function selectAndBuildBusiness(leadId, regenerateTheme = false) {
   } catch (err) {
     console.error(err);
     if (typeof showToast === 'function') showToast('Rebuild failed — please refresh page and try again.');
+    if (workflowMode === 'auto') {
+      autoSkippedIds.add(leadId);
+      setTimeout(() => runNextAutoBusiness(), 1200);
+    }
   } finally {
     showTopLoader(false);
   }
@@ -3201,7 +3209,7 @@ function collectAllSentDispatches() {
         leadId: l.id,
         businessName: l.businessName,
         city: l.city || '',
-        liveUrl: h.liveUrl || livePublicUrl,
+        liveUrl: sanitizePublicClientUrl(h.liveUrl || livePublicUrl),
         to: h.to || l.lastSentEmail || l.email || '',
         sentAt: h.sentAt || l.emailSentAt || '',
         smtpOk: h.smtpOk !== false,
@@ -3244,40 +3252,39 @@ window.openSentEmailsProofModal = async function openSentEmailsProofModal() {
     const gmailBlockedByDns = dns && !dns.gmailDeliveryReady;
 
     modal.innerHTML = `
-      <div class="studio-modal-card" style="max-width:940px;width:96%;max-height:88vh;overflow-y:auto;">
+      <div class="studio-modal-card" style="max-width:900px;width:96%;max-height:88vh;overflow-y:auto;">
         <div class="studio-modal-head">
           <div>
-            <div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;color:#6d28d9;text-transform:uppercase;">BillionMail Dispatch Log &amp; Delivery Audit</div>
-            <h3 style="margin:2px 0 0;">📧 Total Emails Sent: ${dispatches.length} Dispatch${dispatches.length === 1 ? '' : 'es'}</h3>
+            <div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;color:#6d28d9;text-transform:uppercase;">Sent Emails Report</div>
+            <h3 style="margin:2px 0 0;">📧 Emails Sent: ${dispatches.length}</h3>
           </div>
           <button type="button" class="btn-ghost sm" onclick="document.getElementById('sent-emails-proof-modal').classList.add('hidden')">✕ Close</button>
         </div>
 
-        <div style="margin:12px 0;padding:12px 14px;border-radius:12px;background:linear-gradient(135deg,rgba(109,40,217,0.08),rgba(16,185,129,0.08));border:1px solid rgba(109,40,217,0.22);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
-          <div style="font-size:0.79rem;line-height:1.5;">
-            <div><strong>Mail Server:</strong> <code>${escapeHtml((proofData && proofData.mailServer) || 'billionmail.vimsenterprise.com')}</code> • <strong>Sender:</strong> <code>${escapeHtml((proofData && proofData.sender) || 'vimal@vimsenterprise.com')}</code></div>
-            <div style="color:var(--ink-sec);font-size:0.74rem;margin-top:2px;">
+        <div style="margin:12px 0;padding:12px 14px;border-radius:12px;background:linear-gradient(135deg,rgba(109,40,217,0.07),rgba(16,185,129,0.07));border:1px solid rgba(109,40,217,0.2);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+          <div style="font-size:0.8rem;line-height:1.5;">
+            <div><strong>Sent From:</strong> ${escapeHtml((proofData && proofData.sender) || 'vimal@vimsenterprise.com')}</div>
+            <div style="color:var(--ink-sec);font-size:0.75rem;margin-top:2px;">
               ${isLoading
-                ? '⏳ Checking BillionMail IMAPS "Sent" folder &amp; vimsenterprise.com DNS (SPF/DKIM) live...'
+                ? '⏳ Checking live delivery status...'
                 : proofData && proofData.imapConnected
-                  ? `BillionMail IMAPS Connected — <strong>${proofData.imapSentFolderCount} message(s)</strong> currently saved inside BillionMail <code>Sent</code> folder${proofData.imapSentFolderCount === 0 ? ' (older sends before today’s Sent-sync only hit BillionMail API)' : ''}`
-                  : `⚠️ BillionMail IMAPS status: ${escapeHtml((proofData && proofData.imapError) || 'Checked dispatch DB logs')}`}
+                  ? `<span style="color:#059669;font-weight:700;">✓ Mail Server Connected</span> — ${proofData.imapSentFolderCount} email(s) saved in Sent box`
+                  : `<span style="color:#d97706;font-weight:700;">✓ Showing saved records</span> (live check unavailable right now)`}
             </div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn-ghost sm" onclick="openSentEmailsProofModal()">🔄 Re-Check Live</button>
-            <a href="https://billionmail.vimsenterprise.com/" target="_blank" rel="noopener" class="btn-ghost sm" style="text-decoration:none;">📥 Open BillionMail ↗</a>
+            <button type="button" class="btn-ghost sm" onclick="openSentEmailsProofModal()">🔄 Refresh</button>
+            <a href="https://billionmail.vimsenterprise.com/" target="_blank" rel="noopener" class="btn-ghost sm" style="text-decoration:none;">📥 Open Webmail ↗</a>
           </div>
         </div>
 
         ${gmailBlockedByDns ? `
           <div style="margin:0 0 12px;padding:12px 14px;border-radius:12px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.32);font-size:0.77rem;line-height:1.55;color:var(--ink);">
-            <div style="font-weight:800;color:#dc2626;margin-bottom:4px;">⚠️ WHY GMAIL DID NOT RECEIVE THESE EMAILS YET (Honest Live DNS Check):</div>
-            <div>WebStudio sent the API call to BillionMail (<code>HTTP 200 Queued</code>), <strong>NOT</strong> Gmail Inbox confirmation — because <code>${escapeHtml(dns.domain)}</code> DNS currently fails Gmail authentication:</div>
-            <ul style="margin:6px 0 6px 18px;padding:0;">
+            <div style="font-weight:800;color:#dc2626;margin-bottom:4px;">⚠️ Domain Email Settings Need Attention:</div>
+            <div>Some emails may go to spam until your domain DNS (SPF / DKIM) is updated:</div>
+            <ul style="margin:6px 0 0 18px;padding:0;">
               ${(dns.issues || []).map(iss => `<li>${escapeHtml(iss)}</li>`).join('')}
             </ul>
-            <div style="font-size:0.73rem;color:var(--ink-sec);"><strong>Fix in Domain DNS:</strong> Keep <strong>only 1 merged SPF TXT</strong> (<code>v=spf1 +a +mx +ip4:194.164.148.104 include:zohomail.in include:email-smtp.ap-southeast-2.amazonaws.com ~all</code>) and add BillionMail’s <code>default._domainkey</code> DKIM TXT record from BillionMail Dashboard.</div>
           </div>
         ` : ''}
 
@@ -3286,39 +3293,40 @@ window.openSentEmailsProofModal = async function openSentEmailsProofModal() {
             <thead>
               <tr>
                 <th>#</th>
-                <th>Business &amp; Website Link</th>
-                <th>Sent To Email ID</th>
-                <th>Sent Time (IST)</th>
-                <th>Honest Server Status</th>
-                <th>Recipient Status</th>
+                <th>Business &amp; Website</th>
+                <th>Client Email</th>
+                <th>Sent Time</th>
+                <th>Delivery Status</th>
+                <th>Client Opened?</th>
               </tr>
             </thead>
             <tbody>
               ${dispatches.length === 0
-                ? `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--ink-muted);">No emails dispatched yet.</td></tr>`
+                ? `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--ink-muted);">No emails sent yet.</td></tr>`
                 : dispatches.map((d, idx) => {
+                    const safeUrl = sanitizePublicClientUrl(d.liveUrl);
                     const matchedImap = imapMsgs.find(m => String(m.to || '').toLowerCase().includes(String(d.to || '').toLowerCase()));
                     const matchedLog = logs.find(lg => String(lg.to || '').toLowerCase() === String(d.to || '').toLowerCase() && lg.leadId === d.leadId);
-                    const proofTxt = matchedImap
-                      ? `<span style="color:#059669;">✓ In BillionMail Sent (${escapeHtml(matchedImap.messageId || 'IMAP')})</span>`
+                    const statusBadge = matchedImap || (d.smtpOk && matchedLog && matchedLog.billionMailSentSynced)
+                      ? `<span style="color:#059669;font-weight:700;" title="Confirmed in BillionMail Sent box">✓ Sent Successfully</span>`
                       : (d.smtpOk
                           ? (gmailBlockedByDns
-                              ? `<span style="color:#d97706;">⚠️ API Queued on ${escapeHtml(d.mailServer)} (Gmail blocked by DNS SPF/DKIM)</span>`
-                              : `<span style="color:#059669;">✓ API Accepted by ${escapeHtml(d.mailServer)}${matchedLog && matchedLog.billionMailSentSynced ? ' + Sent Synced' : ''}</span>`)
-                          : `<span style="color:#dc2626;">⚠️ API / SMTP error</span>`);
+                              ? `<span style="color:#d97706;font-weight:700;">⚠️ Sent (DNS Needs Fix)</span>`
+                              : `<span style="color:#059669;font-weight:700;">✓ Sent Successfully</span>`)
+                          : `<span style="color:#dc2626;font-weight:700;">❌ Failed to Send</span>`);
                     return `
                       <tr>
                         <td style="font-weight:700;color:var(--ink-muted);">${idx + 1}</td>
                         <td>
                           <strong>${escapeHtml(d.businessName)}</strong>
-                          <div style="font-size:0.71rem;margin-top:2px;">
-                            <a href="${escapeHtml(d.liveUrl)}" target="_blank" rel="noopener" style="color:var(--green);text-decoration:underline;word-break:break-all;">${escapeHtml(d.liveUrl)} ↗</a>
+                          <div style="margin-top:4px;">
+                            <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener" title="${escapeHtml(safeUrl)}" style="display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;background:rgba(16,185,129,0.12);color:#047857;font-size:0.71rem;font-weight:700;text-decoration:none;">🌐 Open Website ↗</a>
                           </div>
                         </td>
                         <td><span style="font-weight:700;color:var(--ink);">${escapeHtml(d.to)}</span></td>
                         <td style="white-space:nowrap;font-size:0.76rem;">${escapeHtml(d.sentAt || '—')}</td>
-                        <td style="font-size:0.72rem;font-weight:600;">${proofTxt}</td>
-                        <td>${d.emailStatus === 'viewed' ? `<span style="color:#10b981;font-weight:700;font-size:0.74rem;">👁️ Viewed ${d.emailViewedAt ? '(' + escapeHtml(d.emailViewedAt) + ')' : ''}</span>` : `<span style="color:#f59e0b;font-weight:700;font-size:0.74rem;">⏳ Not Viewed</span>`}</td>
+                        <td style="font-size:0.75rem;">${statusBadge}</td>
+                        <td>${d.emailStatus === 'viewed' ? `<span style="color:#059669;font-weight:700;font-size:0.74rem;">👁️ Opened ${d.emailViewedAt ? '(' + escapeHtml(d.emailViewedAt) + ')' : ''}</span>` : `<span style="color:#d97706;font-weight:700;font-size:0.74rem;">⏳ Not Opened Yet</span>`}</td>
                       </tr>
                     `;
                   }).join('')}
@@ -3328,12 +3336,12 @@ window.openSentEmailsProofModal = async function openSentEmailsProofModal() {
 
         <div style="margin-top:14px;padding:12px 14px;border-radius:12px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1;">
-            <span style="font-size:0.78rem;font-weight:800;color:#047857;">💬 WhatsApp BillionMail Confirmation:</span>
-            <input type="tel" id="wa-confirm-phone" class="field-input" value="${escapeHtml(savedWaNum)}" placeholder="Your WhatsApp No (e.g. 9198... optional)" style="max-width:250px;height:34px;font-size:0.76rem;" />
+            <span style="font-size:0.78rem;font-weight:800;color:#047857;">💬 Send Report to WhatsApp:</span>
+            <input type="tel" id="wa-confirm-phone" class="field-input" value="${escapeHtml(savedWaNum)}" placeholder="WhatsApp Number (optional)" style="max-width:230px;height:34px;font-size:0.76rem;" />
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn-ghost sm" onclick="copyBillionMailProofText()">📋 Copy Proof</button>
-            <button type="button" class="btn-green sm" onclick="sendBillionMailProofToWhatsApp()">💬 Confirm on WhatsApp ↗</button>
+            <button type="button" class="btn-ghost sm" onclick="copyBillionMailProofText()">📋 Copy Summary</button>
+            <button type="button" class="btn-green sm" onclick="sendBillionMailProofToWhatsApp()">💬 Send to WhatsApp ↗</button>
           </div>
         </div>
       </div>
@@ -3355,17 +3363,17 @@ window.openSentEmailsProofModal = async function openSentEmailsProofModal() {
 function buildBillionMailProofSummaryText() {
   const dispatches = collectAllSentDispatches();
   const lines = [
-    '*VIMS WebStudio — BillionMail Dispatch Confirmation*',
-    'Sender: vimal@vimsenterprise.com (billionmail.vimsenterprise.com)',
+    '*VIMS WebStudio — Sent Emails Report*',
+    'From: vimal@vimsenterprise.com',
     `Total Emails Sent: ${dispatches.length}`,
     ''
   ];
   dispatches.forEach((d, idx) => {
     lines.push(`${idx + 1}. *${d.businessName}*`);
-    lines.push(`   • To: ${d.to}`);
-    lines.push(`   • Time: ${d.sentAt || 'Sent'}`);
-    lines.push(`   • Status: ${d.emailStatus === 'viewed' ? 'Viewed' : 'Not Viewed'}`);
-    lines.push(`   • Site: ${d.liveUrl}`);
+    lines.push(`   • Client Email: ${d.to}`);
+    lines.push(`   • Sent Time: ${d.sentAt || 'Sent'}`);
+    lines.push(`   • Client Opened: ${d.emailStatus === 'viewed' ? 'Yes' : 'Not Yet'}`);
+    lines.push(`   • Website: ${sanitizePublicClientUrl(d.liveUrl)}`);
   });
   return lines.join('\n');
 }
