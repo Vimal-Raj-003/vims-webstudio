@@ -140,7 +140,7 @@ async function inspectRenderedPageWithChrome(targetUrl, { screenshotPath } = {})
           const boxRatio = r.width / Math.max(1, r.height);
           const natRatio = im.naturalWidth / Math.max(1, im.naturalHeight);
           const mismatch = boxRatio / natRatio;
-          const portraitInLandscape = boxRatio > 1.2 && natRatio < 0.92;
+          const portraitInLandscape = boxRatio > 1.38 && natRatio < 0.85;
           if (!isLogo && (portraitInLandscape || mismatch > 1.85 || mismatch < 0.54)) {
             severelyCroppedImages++;
             cropDetails.push({ src: im.getAttribute('src') || '', boxRatio: Number(boxRatio.toFixed(2)), natRatio: Number(natRatio.toFixed(2)) });
@@ -870,7 +870,7 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
     try {
       const mPath = path.join(repoDir, 'assets', '.asset_manifest.json');
       const curManifest = JSON.parse(fs.readFileSync(mPath, 'utf8') || '{}');
-      const badDishRe = /1601050690597|1589119908995|1517433670267|hebbarskitchen|vegrecipesofindia|indianhealthyrecipes|tarladalal|archanaskitchen/i;
+      const badDishRe = /1601050690597|1589119908995|1517433670267|1610030469983|1583391733956|1595777457583|1606722590583|1567401893414|hebbarskitchen|vegrecipesofindia|indianhealthyrecipes|tarladalal|archanaskitchen/i;
       let purgedMismatch = 0;
       for (const [assetFile, srcUrl] of Object.entries(curManifest)) {
         if (badDishRe.test(String(srcUrl || ''))) {

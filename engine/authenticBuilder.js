@@ -1002,27 +1002,45 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     .filter((sp) => sp && sp.fallbackUrl)
     .map((sp) => ({ url: sp.fallbackUrl, alt: sp.title || '' }));
 
-  // UI-46 + Senior Developer Anti-Repetition Rule:
-  // Partition Hero vs Offerings Cards vs Visual Gallery so the visitor does NOT see the exact same 3 photos repeated 3 times!
+  // UI-46 + Senior Developer Anti-Repetition & Real-Website-First Rule:
+  // Prioritize verified real photos from the client's existing website (`photo-*.jpg`) for Hero, Cards & Gallery!
   const authenticSiteOnlyPhotos = cleanScrapedPhotos.filter((ph) => /\/assets\/photo-\d+\./i.test(String(ph?.url || '')));
-  const hasAuthenticClientPhotoSet = authenticSiteOnlyPhotos.length >= 4;
-  const heroDedicatedPool = heroSlotPhotos.length
-    ? heroSlotPhotos
-    : (hasAuthenticClientPhotoSet
-      ? authenticSiteOnlyPhotos.slice(0, Math.min(4, authenticSiteOnlyPhotos.length))
-      : (cleanScrapedPhotos.length >= 2 ? cleanScrapedPhotos : (itemSlotPhotos.length >= 4 ? [itemSlotPhotos[4] || itemSlotPhotos[0], itemSlotPhotos[5] || itemSlotPhotos[1]].filter(Boolean) : specFallbackPhotos.slice(0, 2))));
+  const isWideShowcasePhoto = (ph) => !ph?.width || !ph?.height || (Number(ph.width) >= 600 && Number(ph.width) / Number(ph.height) >= 0.94);
+  const wideOfficialPhotos = authenticSiteOnlyPhotos.filter(isWideShowcasePhoto);
+  const productOfficialPhotos = authenticSiteOnlyPhotos.filter((ph) => Number(ph?.width || 0) > 0 && Number(ph?.height || 0) > 0 && Number(ph.width) / Number(ph.height) < 1.15);
+  const hasAuthenticClientPhotoSet = authenticSiteOnlyPhotos.length >= 2;
+
+  const dedupPhotosByUrl = (arr) => {
+    const out = [];
+    const seen = new Set();
+    for (const item of arr) {
+      const u = String(item?.url || '').trim();
+      const base = u.split('?')[0];
+      if (!u || seen.has(base)) continue;
+      seen.add(base);
+      out.push(item);
+    }
+    return out;
+  };
+
+  const heroDedicatedPool = dedupPhotosByUrl([
+    ...wideOfficialPhotos,
+    ...heroSlotPhotos,
+    ...(wideOfficialPhotos.length ? [] : cleanScrapedPhotos.filter(isWideShowcasePhoto)),
+    ...itemSlotPhotos,
+    ...specFallbackPhotos
+  ]).slice(0, 5);
 
   const usesHeadSafeFraming = ['healthcare', 'dental_optical', 'hotel', 'education', 'salon', 'fitness_sports', 'silk_sarees_handloom', 'boutique'].includes(recipe.vertical);
   const imgObjCls = usesHeadSafeFraming ? 'object-[50%_15%]' : 'object-center';
-  const cardPhotoOffset = cleanScrapedPhotos.length >= 8 ? 2 : (cleanScrapedPhotos.length >= 6 ? 1 : 0);
+  const cardOfficialPool = productOfficialPhotos.length >= 3
+    ? productOfficialPhotos
+    : authenticSiteOnlyPhotos.filter((ph) => !ph?.width || (Number(ph.width) / Math.max(1, Number(ph.height))) <= 2.2);
   const galleryRawList = hasAuthenticClientPhotoSet
-    ? (cleanScrapedPhotos.length >= 7
-      ? [...cleanScrapedPhotos.slice(4), ...cleanScrapedPhotos.slice(0, 4)]
-      : [...cleanScrapedPhotos])
-    : [...heroSlotPhotos, ...(itemSlotPhotos.length ? itemSlotPhotos : specFallbackPhotos)];
+    ? dedupPhotosByUrl([...wideOfficialPhotos, ...heroSlotPhotos, ...itemSlotPhotos, ...cleanScrapedPhotos.filter(isWideShowcasePhoto)])
+    : dedupPhotosByUrl([...heroSlotPhotos, ...(itemSlotPhotos.length ? itemSlotPhotos : specFallbackPhotos)]);
 
-  const photoList = galleryRawList
-    .filter((x, idx, arr) => x && x.url && arr.findIndex(y => y.url === x.url) === idx);
+  const photoList = galleryRawList;
 
   const junkCopyRe = /cookie|copyright|all rights|javascript|fill the form|make a booking|room enquiry|2343151|product is unavailable|choose a different combination|out of stock|enable cookies/i;
   const extractedParas = Array.isArray(audit.aboutParagraphs)
@@ -1055,9 +1073,11 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const offerings = [];
   for (let i = 0; i < 6; i++) {
     const tpl = content.offerings[i % content.offerings.length];
-    const scrapedPhotoForCard = hasAuthenticClientPhotoSet
-      ? cleanScrapedPhotos[(i + cardPhotoOffset) % cleanScrapedPhotos.length]
-      : cleanScrapedPhotos[i];
+    const scrapedPhotoForCard = (i === 0)
+      ? (wideOfficialPhotos.find((ph) => Number(ph.width || 0) / Math.max(1, Number(ph.height || 1)) <= 2.1) || itemSlotPhotos[0] || cardOfficialPool[0] || cleanScrapedPhotos[0])
+      : (cardOfficialPool.length
+        ? cardOfficialPool[(i - 1) % cardOfficialPool.length]
+        : cleanScrapedPhotos[i]);
     const photoLabel = cleanScrapedProductLabel(scrapedPhotoForCard?.alt, lead.businessName);
     const cardFromSite = scrapedCards[i];
     const candidateTitle = cardFromSite?.title || photoLabel || tpl.title;
@@ -1076,6 +1096,9 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     } else if (photoList.length > 0) {
       matchedPhoto = photoList[i % photoList.length]?.url || '';
     }
+    const matchedRatio = (scrapedPhotoForCard?.width && scrapedPhotoForCard?.height)
+      ? (Number(scrapedPhotoForCard.width) / Number(scrapedPhotoForCard.height))
+      : 1.5;
 
     const itemOv = (customEdits.itemOverrides && customEdits.itemOverrides[i]) || {};
     offerings.push({
@@ -1085,7 +1108,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       specs: (Array.isArray(tpl.specs) && tpl.specs.length ? tpl.specs : ['Verified Quality Standard', `Available in ${cityShort}`, 'Direct Priority Desk']).map(applyWordSwaps),
       packSizes: tpl.packSizes || null,
       customUnitPrice: itemOv.unitPrice ? Number(itemOv.unitPrice) : null,
-      photo: matchedPhoto
+      photo: matchedPhoto,
+      isPortraitProduct: matchedRatio > 0 && matchedRatio < 0.94
     });
   }
   while (offerings.length < 6) {
@@ -1236,14 +1260,20 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   };
 
   // Clean category subtitle for cards/hero (strip any trailing 'in Tamil Nadu, India')
-  const heroBgSlides = heroSlotPhotos.length
-    ? heroSlotPhotos
+  const heroBgSlides = heroDedicatedPool.length
+    ? heroDedicatedPool
     : (heroPhotos.length ? heroPhotos : specFallbackPhotos.slice(0, 3));
 
-  // HERO 1: HOTEL / RESORT — Full-Bleed Swiper Hero + Real Frosted Glass Booking Bar (backdrop-filter: blur(16px))
-  const sp1 = heroBgSlides[0]?.url || offerings[0]?.photo || firstHeroImg;
-  const sp2 = heroBgSlides[1]?.url || offerings[1]?.photo || sp1;
-  const sp3 = heroBgSlides[2]?.url || offerings[2]?.photo || sp1;
+  // HERO 1: Pick 3 strictly unique wide showcase slides so Hero Collage NEVER shows duplicate images
+  const heroDistinctUrls = dedupPhotosByUrl([
+    ...heroBgSlides,
+    ...itemSlotPhotos,
+    ...offerings.map((o) => ({ url: o.photo })),
+    ...photoList
+  ]).map((x) => x.url);
+  const sp1 = heroDistinctUrls[0] || firstHeroImg;
+  const sp2 = heroDistinctUrls[1] || sp1;
+  const sp3 = heroDistinctUrls[2] || sp2;
 
   // Multi-Archetype Layout Router: Enforces the 8 Real Layout Archetypes from INDUSTRY_PRESET_MAP!
   const tv = Number(lead.themeVariant || 0);
@@ -1910,7 +1940,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             ${offerings.slice(0, 4).map((it, idx) => `
               <div onclick="openItemModal(${idx})" class="group cursor-pointer rounded-t-[120px] rounded-b-2xl overflow-hidden border border-amber-300/25 bg-white/[0.05] backdrop-blur-md hover:-translate-y-1.5 transition duration-500">
-                <div class="aspect-[4/3] overflow-hidden relative">
+                <div class="${it.isPortraitProduct ? 'aspect-square' : 'aspect-[4/3]'} overflow-hidden relative">
                   ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-110 transition duration-700" />` : ''}
                   <div class="absolute inset-0 bg-gradient-to-t from-[#240811]/85 via-transparent to-transparent"></div>
                 </div>
@@ -2774,7 +2804,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             data-spotlight="${recipe.enableSpotlight ? 'true' : 'false'}"
             class="catalog-card group bg-white overflow-hidden flex ${idx === 0 ? 'lg:col-span-2 lg:flex-row flex-col' : 'flex-col'} justify-between h-full"
           >
-            <div class="${idx === 0 ? 'lg:w-1/2' : ''} overflow-hidden bg-slate-100 relative cursor-pointer ${idx === 0 ? 'aspect-[16/10] lg:aspect-[4/3] lg:self-center lg:m-4 lg:rounded-2xl' : 'aspect-[4/3]'}" onclick="openItemModal(${idx})">
+            <div class="${idx === 0 ? 'lg:w-1/2' : ''} overflow-hidden bg-slate-100 relative cursor-pointer ${idx === 0 ? 'aspect-[16/10] lg:aspect-[4/3] lg:self-center lg:m-4 lg:rounded-2xl' : (card.isPortraitProduct ? 'aspect-square' : 'aspect-[4/3]')}" onclick="openItemModal(${idx})">
               ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" onerror="this.parentElement.style.display='none'" />` : ''}
             </div>
             <div class="${idx === 0 ? 'lg:w-1/2 p-7' : 'p-6'} flex flex-col justify-between flex-1">

@@ -162,17 +162,18 @@ const VERTICAL_FRONTEND_RECIPES = {
     navServiceWord: 'Silk Collections', schemaType: 'ClothingStore',
     marqueeItems: ['100% Pure Mulberry Handloom Silk', 'Authentic Kanchipuram Korvai & Zari Weaves', 'Silk Mark Certified Purity', 'Bridal Muhurtham Trousseau Lounge', 'Live WhatsApp Video Saree Selection'],
     heroFallbackUrls: [
-      'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=1200&q=82',
-      'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?auto=format&fit=crop&w=1200&q=82'
+      'https://live.staticflickr.com/65535/53645639356_f2c996a30c_b.jpg',
+      'https://live.staticflickr.com/8015/7642285396_53a7a795f5_b.jpg',
+      'https://live.staticflickr.com/65535/53648873607_bbf4209aaf_b.jpg'
     ],
     selectedSkills: ['Tailwind CSS (v3/v4)', 'Cormorant Garamond Heritage Silk Typography', 'UI-45 Temple Maroon & Zari Gold Ivory Palette', 'Aceternity UI Zari-Spotlight Cards', 'Magic UI Handloom Heritage Marquee', 'Mantine Weave Search', 'GSAP ScrollTrigger', 'GLightbox Zari Macro Zoom'],
     itemSpecs: [
-      { title: 'Bridal Kanchipuram Pure Zari Muhurtham Pattu', tag: 'Signature', query: 'kanchipuram silk saree indian bridal red gold', fallbackUrl: 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Traditional Korvai & Temple-Border Handloom Silks', tag: 'Signature', query: 'indian silk saree gold zari border traditional', fallbackUrl: 'https://images.unsplash.com/photo-1617627143750-d86bc21e42bb?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Lightweight Pastel Soft Silk & Festive Pattu', tag: 'Popular', query: 'pastel indian silk saree festive drape', fallbackUrl: 'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Grand Tissue Silk, Brocade & Reception Weaves', tag: 'Signature', query: 'indian bridal saree gold brocade luxury', fallbackUrl: 'https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Pure Handloom Silk-Cotton, Pavadai & Veshti Sets', tag: 'Popular', query: 'handloom textile weaving silk loom india', fallbackUrl: 'https://images.unsplash.com/photo-1606722590583-6951b5ea92ad?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Wedding Family Bulk Selection & Video Shopping', tag: 'Custom', query: 'indian ethnic silk showroom festival', fallbackUrl: 'https://images.unsplash.com/photo-1567401893414-76b7b1e5a7a5?auto=format&fit=crop&w=960&q=80' }
+      { title: 'Bridal Kanchipuram Pure Zari Muhurtham Pattu', tag: 'Signature', query: 'kanchipuram silk saree', fallbackUrl: 'https://live.staticflickr.com/8015/7642285396_53a7a795f5_b.jpg' },
+      { title: 'Traditional Korvai & Temple-Border Handloom Silks', tag: 'Signature', query: 'indian silk saree gold zari border traditional', fallbackUrl: 'https://images.unsplash.com/photo-1617627143750-d86bc21e42bb?auto=format&fit=crop&w=1200&q=82' },
+      { title: 'Lightweight Pastel Soft Silk & Festive Pattu', tag: 'Popular', query: 'kanchipuram silk saree display', fallbackUrl: 'https://live.staticflickr.com/8156/7642282200_7421d96366_b.jpg' },
+      { title: 'Grand Tissue Silk, Brocade & Reception Weaves', tag: 'Signature', query: 'gold zari tissue silk saree weave', fallbackUrl: 'https://live.staticflickr.com/65535/53648873607_bbf4209aaf_b.jpg' },
+      { title: 'Pure Handloom Silk-Cotton, Pavadai & Veshti Sets', tag: 'Popular', query: 'kanchipuram silk weaving loom', fallbackUrl: 'https://upload.wikimedia.org/wikipedia/commons/8/83/Silk_saree_on_the_making_at_Kanchipuram_%287642281054%29.jpg' },
+      { title: 'Wedding Family Bulk Selection & Video Shopping', tag: 'Custom', query: 'banarasi silk handloom weaving', fallbackUrl: 'https://upload.wikimedia.org/wikipedia/commons/9/91/20160629_044228800_iOS.jpg' }
     ]
   },
 
@@ -188,15 +189,20 @@ const VERTICAL_FRONTEND_RECIPES = {
     fontBody: "'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
     bg: '#fdf8f6', surface: '#ffffff', dark: '#220912', primary: '#881337', accent: '#b45309', text: '#1c1215', muted: '#634b52',
     navServiceWord: 'Collections', schemaType: 'ClothingStore',
+    heroFallbackUrls: [
+      'https://live.staticflickr.com/65535/53645639356_f2c996a30c_b.jpg',
+      'https://live.staticflickr.com/8015/7642285396_53a7a795f5_b.jpg',
+      'https://images.unsplash.com/photo-1617627143750-d86bc21e42bb?auto=format&fit=crop&w=1200&q=82'
+    ],
     marqueeItems: ['Pure Silk & Designer Sarees', 'Churidars & Salwar Suits', 'Festive Kurtis', 'Tailored Cotton & Linen Shirts', 'Custom Bridal Tailoring'],
     selectedSkills: ['Tailwind CSS (v3/v4)', 'Bento Grid Fashion Lookbook', 'Cormorant Garamond Silk Typography', 'Aceternity UI Mouse-Spotlight Cards', 'Magic UI Collection Marquee', 'Mantine Live Search', 'Lenis Smooth Scroll', 'GSAP ScrollTrigger', 'GLightbox Fabric Zoom'],
     itemSpecs: [
-      { title: 'Pure Silk & Designer Sarees', tag: 'Signature', query: 'silk saree fashion textile', fallbackUrl: 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Designer Salwar Kameez & Churidars', tag: 'Popular', query: 'salwar kameez churidar ethnic dress', fallbackUrl: 'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Festive & Everyday Kurtis', tag: 'Popular', query: 'embroidered kurti ethnic wear', fallbackUrl: 'https://images.unsplash.com/photo-1617627143750-d86bc21e42bb?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Men’s Tailored Cotton & Linen Shirts', tag: 'Signature', query: 'mens folded cotton linen dress shirts', fallbackUrl: 'https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Bridal Lehengas & Evening Gowns', tag: 'Custom', query: 'bridal gown dress boutique', fallbackUrl: 'https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Custom Boutique Tailoring & Styling', tag: 'Custom', query: 'fashion boutique clothing rack', fallbackUrl: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=960&q=80' }
+      { title: 'Pure Silk & Designer Sarees', tag: 'Signature', query: 'kanchipuram silk saree', fallbackUrl: 'https://live.staticflickr.com/8015/7642285396_53a7a795f5_b.jpg' },
+      { title: 'Designer Salwar Kameez & Churidars', tag: 'Popular', query: 'indian ethnic boutique saree drape', fallbackUrl: 'https://live.staticflickr.com/65535/53645639356_f2c996a30c_b.jpg' },
+      { title: 'Festive & Everyday Kurtis', tag: 'Popular', query: 'indian silk saree gold border', fallbackUrl: 'https://images.unsplash.com/photo-1617627143750-d86bc21e42bb?auto=format&fit=crop&w=1200&q=82' },
+      { title: 'Men’s Tailored Cotton & Linen Shirts', tag: 'Signature', query: 'mens folded cotton linen dress shirts', fallbackUrl: 'https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?auto=format&fit=crop&w=1200&q=82' },
+      { title: 'Bridal Lehengas & Evening Gowns', tag: 'Custom', query: 'kanchipuram bridal pattu saree', fallbackUrl: 'https://live.staticflickr.com/8156/7642282200_7421d96366_b.jpg' },
+      { title: 'Custom Boutique Tailoring & Styling', tag: 'Custom', query: 'gold zari tissue silk weave', fallbackUrl: 'https://live.staticflickr.com/65535/53648873607_bbf4209aaf_b.jpg' }
     ]
   },
 
@@ -1959,11 +1965,22 @@ async function persistLocalSiteAssets(lead, repoDir) {
       return false;
     }
   };
+  const isOfficialSiteShowcaseBuffer = (buf) => {
+    if (!isQualityProductOrShowcaseBuffer(buf)) return false;
+    try {
+      const d = getImageDimensions(buf);
+      if (!d || !d.width || !d.height) return false;
+      const r = d.width / d.height;
+      return d.width >= 360 && d.height >= 300 && r >= 0.72 && r <= 2.75;
+    } catch (e) {
+      return false;
+    }
+  };
   // Clean stale /assets/photo-* and /assets/item-* / hero-* when vertical or asset version changes so portrait/polluted images NEVER survive on disk!
   const markerFile = path.join(assetsDir, '.vertical_lock');
   const manifestFile = path.join(assetsDir, '.asset_manifest.json');
   const prevVertical = fs.existsSync(markerFile) ? fs.readFileSync(markerFile, 'utf8').trim() : '';
-  const verticalOrVersionChanged = prevVertical !== `${recipe.vertical}:v12_clean_zero_mismatch`;
+  const verticalOrVersionChanged = prevVertical !== `${recipe.vertical}:v13_real_site_photos_first`;
   let prevManifest = {};
   try {
     if (!verticalOrVersionChanged && fs.existsSync(manifestFile)) {
@@ -1980,21 +1997,36 @@ async function persistLocalSiteAssets(lead, repoDir) {
     if (verticalOrVersionChanged && fs.existsSync(manifestFile)) {
       fs.unlinkSync(manifestFile);
     }
-    fs.writeFileSync(markerFile, `${recipe.vertical}:v12_clean_zero_mismatch`, 'utf8');
+    fs.writeFileSync(markerFile, `${recipe.vertical}:v13_real_site_photos_first`, 'utf8');
   } catch (e) {}
 
-  for (let i = 0; i < realPhotos.length; i++) {
-    const ph = realPhotos[i];
+  // Prioritize wide official banners / showroom shots FIRST (not tileable site_bg textures), then real 4:5 / 1:1 product photos!
+  const sortedRealPhotos = [...realPhotos]
+    .filter((ph) => !/site[-_]?bg|pattern|texture|watermark|placeholder/i.test(`${ph?.rawUrl || ''} ${ph?.alt || ''}`))
+    .sort((a, b) => {
+      const aw = Number(a?.width || 0), ah = Number(a?.height || 1);
+      const bw = Number(b?.width || 0), bh = Number(b?.height || 1);
+      const aHero = (aw >= 900 && aw / ah >= 1.25 && aw / ah <= 2.3) ? 2 : (aw >= 900 ? 1 : 0);
+      const bHero = (bw >= 900 && bw / bh >= 1.25 && bw / bh <= 2.3) ? 2 : (bw >= 900 ? 1 : 0);
+      if (bHero !== aHero) return bHero - aHero;
+      return bw * bh - aw * ah;
+    });
+
+  for (let i = 0; i < sortedRealPhotos.length && localPhotos.length < 10; i++) {
+    const ph = sortedRealPhotos[i];
     if (!ph || !ph.rawUrl) continue;
     const asset = await proxyBusinessAsset(ph.rawUrl, audit.finalUrl || lead.oldWebsiteUrl || '');
-    if (asset && asset.buffer && isLandscapeHdBuffer(asset.buffer)) {
+    if (asset && asset.buffer && isOfficialSiteShowcaseBuffer(asset.buffer)) {
       const ext = extFromMime(asset.contentType, ph.rawUrl);
       if (ext === '.svg' || /^\s*<svg/i.test(asset.buffer.slice(0, 120).toString('utf8'))) continue;
+      const dims = getImageDimensions(asset.buffer) || {};
       const fileName = `photo-${localPhotos.length + 1}${ext}`;
       fs.writeFileSync(path.join(assetsDir, fileName), asset.buffer);
       localPhotos.push({
         url: `/hosted/${lead.slug}/assets/${fileName}?v=${assetVer}`,
         alt: ph.alt || lead.businessName,
+        width: dims.width || Number(ph.width || 0),
+        height: dims.height || Number(ph.height || 0),
         source: 'official-site'
       });
     }
@@ -2002,13 +2034,20 @@ async function persistLocalSiteAssets(lead, repoDir) {
 
   const itemSlotPhotos = [];
   const heroSlotPhotos = [];
+  const wideRealPhotos = localPhotos.filter((ph) => !ph.width || !ph.height || (ph.width >= 700 && ph.width / ph.height >= 0.94));
   // UI-46 Zero Stock-Pollution & Zero Wikimedia Junk Lock:
-  // Always ensure dedicated 1600x900 UHD Hero Background Slider assets + landscape item photography when client photos < 4!
-  if (localPhotos.length < 6) {
+  // Always ensure dedicated landscape Hero Slider assets + item photography whenever wide official photos < 3 or total official photos < 6!
+  if (wideRealPhotos.length < 3 || localPhotos.length < 6) {
+    const seenHeroBase = new Set();
     const heroUrlsRaw = [
       ...(Array.isArray(recipe.heroFallbackUrls) ? recipe.heroFallbackUrls : []),
       ...((recipe.itemSpecs || []).map((s) => s && s.fallbackUrl).filter(Boolean))
-    ].filter((u, idx, arr) => u && arr.indexOf(u) === idx);
+    ].filter((u) => {
+      const base = String(u || '').split('?')[0].trim();
+      if (!base || seenHeroBase.has(base)) return false;
+      seenHeroBase.add(base);
+      return true;
+    });
     await Promise.all(
       heroUrlsRaw.slice(0, 3).map(async (hUrl, hIdx) => {
         const fname = `hero-${hIdx + 1}.jpg`;
@@ -2024,7 +2063,9 @@ async function persistLocalSiteAssets(lead, repoDir) {
             }
           } catch (e) {}
         }
-        const dl = await proxyBusinessAsset(cleanUrl, 'https://unsplash.com/').catch(() => null);
+        let refOrig = 'https://unsplash.com/';
+        try { refOrig = new URL(cleanUrl).origin + '/'; } catch (e) {}
+        const dl = await proxyBusinessAsset(cleanUrl, refOrig).catch(() => null);
         if (dl && dl.buffer && isQualityProductOrShowcaseBuffer(dl.buffer)) {
           fs.writeFileSync(heroFile, dl.buffer);
           nextManifest[fname] = cleanUrl;
@@ -2040,7 +2081,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
       const existingJpg = path.join(assetsDir, fname);
       const cleanSpecUrl = spec.fallbackUrl ? enforceLandscapeCropUrl(spec.fallbackUrl) : '';
       const baseSpecKey = cleanSpecUrl ? cleanSpecUrl.split('?')[0] : '';
-      const hasBannedDishUrl = /1589119908995|1517433670267|1601050690597|hebbarskitchen|vegrecipesofindia|tarladalal|archanaskitchen|seema\.com/i.test(cleanSpecUrl);
+      const hasBannedDishUrl = /1589119908995|1517433670267|1601050690597|1610030469983|1583391733956|1595777457583|1606722590583|1567401893414|hebbarskitchen|vegrecipesofindia|tarladalal|archanaskitchen|seema\.com/i.test(cleanSpecUrl);
       if (fs.existsSync(existingJpg) && cleanSpecUrl && !hasBannedDishUrl && prevManifest[fname] === cleanSpecUrl && !usedItemUrls.has(baseSpecKey)) {
         try {
           const eBuf = fs.readFileSync(existingJpg);
@@ -2058,7 +2099,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
       }
 
       const candidateUrls = [];
-      const isVerifiedCuratedUrl = Boolean(cleanSpecUrl && !hasBannedDishUrl && !usedItemUrls.has(baseSpecKey) && /images\.(unsplash|pexels)\.com|theindianeye\.com|recipes\.net/i.test(cleanSpecUrl));
+      const isVerifiedCuratedUrl = Boolean(cleanSpecUrl && !hasBannedDishUrl && !usedItemUrls.has(baseSpecKey) && /images\.(unsplash|pexels)\.com|live\.staticflickr\.com|upload\.wikimedia\.org|theindianeye\.com|recipes\.net/i.test(cleanSpecUrl));
       // Put visually verified curated HD photos FIRST so random watermarked food-blog images NEVER replace them!
       if (isVerifiedCuratedUrl) {
         candidateUrls.push(cleanSpecUrl);
