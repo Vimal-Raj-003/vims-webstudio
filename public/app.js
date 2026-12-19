@@ -3933,20 +3933,16 @@ function renderInspectorContent() {
       ${polishNoticeHtml}
       <div class="preview-topbar">
         <span id="preview-step-status-label" class="mini-label" style="color:${(sr && !sr.approvedBySeniorAgent) ? '#f59e0b' : 'var(--green)'};">${escapeHtml(activeStepTitle)}</span>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-          <button type="button" class="btn-ghost sm" style="padding:5px 10px;font-size:0.72rem;border-color:${(sr && (!sr.approvedBySeniorAgent || sr.qualityScore < 100)) ? 'rgba(217,119,6,0.5)' : 'rgba(16,185,129,0.5)'};color:${(sr && (!sr.approvedBySeniorAgent || sr.qualityScore < 100)) ? '#d97706' : '#10b981'};font-weight:800;" onclick="openSeniorAgentAuditModal()">
-            ${(sr && (!sr.approvedBySeniorAgent || sr.qualityScore < 100)) ? '● Polishing' : '● Green Signal'} (${sr ? sr.qualityScore : 100}/100${(sr && sr.issuesFoundCount > 0) ? ` · ${sr.issuesFoundCount} Fixed` : ''})
-          </button>
-          <button type="button" class="btn-ghost sm" style="padding:5px 10px;font-size:0.72rem;border-color:rgba(56,189,248,0.55);font-weight:700;" onclick="editAndRedesignActiveWebsite()" title="Switch to a different design pattern">
-            🔄 Switch Pattern
-          </button>
-          <div class="util-seg-group">
+        <div style="display:flex;gap:5px;align-items:center;flex-wrap:nowrap;white-space:nowrap;">
+          <button type="button" class="btn-ghost sm" style="padding:5px 8px;font-size:0.8rem;line-height:1;border-color:${(sr && (!sr.approvedBySeniorAgent || sr.qualityScore < 100)) ? 'rgba(217,119,6,0.5)' : 'rgba(16,185,129,0.5)'};color:${(sr && (!sr.approvedBySeniorAgent || sr.qualityScore < 100)) ? '#d97706' : '#10b981'};font-weight:800;flex-shrink:0;" onclick="openSeniorAgentAuditModal()" title="${(sr && (!sr.approvedBySeniorAgent || sr.qualityScore < 100)) ? 'Polishing' : 'Green Signal'} (${sr ? sr.qualityScore : 100}/100)" aria-label="Audit Status">●</button>
+          <button type="button" class="btn-ghost sm" style="padding:5px 8px;font-size:0.78rem;line-height:1;border-color:rgba(56,189,248,0.55);font-weight:700;flex-shrink:0;" onclick="editAndRedesignActiveWebsite()" title="Switch to a different design pattern" aria-label="Switch Pattern">🔄</button>
+          <div class="util-seg-group" style="flex-shrink:0;">
             <button type="button" id="vp-desktop-btn" class="util-seg-btn ${previewViewport === 'desktop' ? 'active' : ''}" onclick="setPreviewViewport('desktop')">Desktop</button>
             <button type="button" id="vp-mobile-btn" class="util-seg-btn ${previewViewport === 'mobile' ? 'active' : ''}" onclick="setPreviewViewport('mobile')">Mobile</button>
           </div>
-          <a href="${escapeHtml(publicLiveShareUrl)}?studioPreview=1" target="_blank" rel="noopener" class="btn-green" style="padding:5px 12px;font-size:0.73rem;text-decoration:none;">Open Live ↗</a>
-          <button type="button" id="btn-shortcut-send-email" class="btn-green" style="padding:5px 11px;font-size:0.72rem;background:#059669;border-color:#059669;" onclick="shortcutSendWebsiteEmail(this)" title="Send full email copy + website link directly without scrolling down">${lead.emailStatus && lead.emailStatus !== 'not_sent' ? '✉️ Send ✓' : '✉️ Send'}</button>
-          <button type="button" class="btn-ghost sm" style="padding:5px 9px;font-size:0.72rem;color:#ef4444;border-color:rgba(239,68,68,0.35);" onclick="deleteLibraryWebsite('${escapeHtml(lead.id)}', event)" title="Delete this website from Library">🗑 Delete</button>
+          <a href="${escapeHtml(publicLiveShareUrl)}?studioPreview=1" target="_blank" rel="noopener" class="btn-green" style="padding:5px 10px;font-size:0.72rem;text-decoration:none;white-space:nowrap;flex-shrink:0;">Open Live ↗</a>
+          <button type="button" id="btn-shortcut-send-email" class="btn-green" style="padding:5px 10px;font-size:0.72rem;background:#059669;border-color:#059669;white-space:nowrap;flex-shrink:0;" onclick="shortcutSendWebsiteEmail(this)" title="Send full email copy + website link directly without scrolling down">${lead.emailStatus && lead.emailStatus !== 'not_sent' ? '✉️ Send ✓' : '✉️ Send'}</button>
+          <button type="button" class="btn-ghost sm" style="padding:5px 8px;font-size:0.78rem;line-height:1;color:#ef4444;border-color:rgba(239,68,68,0.35);flex-shrink:0;" onclick="deleteLibraryWebsite('${escapeHtml(lead.id)}', event)" title="Delete this website from Library" aria-label="Delete">🗑</button>
         </div>
       </div>
       <div class="preview-browser-bar" style="display:flex;align-items:center;gap:8px;">
