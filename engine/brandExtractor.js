@@ -358,8 +358,17 @@ function extractMediaVideosFromHtml(html = '', baseUrl = '') {
   const videos = [];
   const seen = new Set();
   const pushVid = (v) => {
-    if (!v || !v.embedUrl || seen.has(v.embedUrl)) return;
-    seen.add(v.embedUrl);
+    if (!v || !v.embedUrl) return;
+    const dedupKey = v.id ? `${v.kind}:${v.id}` : v.embedUrl;
+    if (seen.has(dedupKey)) {
+      // Upgrade title if later occurrence has a descriptive title instead of generic
+      const existing = videos.find((x) => (x.id ? `${x.kind}:${x.id}` : x.embedUrl) === dedupKey);
+      if (existing && /Brand Commercial/i.test(existing.title) && v.title && !/Brand Commercial/i.test(v.title)) {
+        existing.title = v.title;
+      }
+      return;
+    }
+    seen.add(dedupKey);
     videos.push(v);
   };
 
@@ -374,7 +383,7 @@ function extractMediaVideosFromHtml(html = '', baseUrl = '') {
   // 2. YouTube iframe embeds & watch links
   const ytRe = /(?:youtube\.com\/embed\/|youtube-nocookie\.com\/embed\/|youtube\.com\/watch\?v=|youtu\.be\/)([A-Za-z0-9_-]{6,16})/gi;
   let ym;
-  while ((ym = ytRe.exec(html)) !== null && videos.length < 6) {
+  while ((ym = ytRe.exec(html)) !== null && videos.length < 8) {
     const ytId = ym[1];
     if (!ytId) continue;
     // Extract title attribute strictly from this enclosing tag (<iframe ...> / <a ...>)
@@ -384,7 +393,9 @@ function extractMediaVideosFromHtml(html = '', baseUrl = '') {
       ? html.slice(tagStart, tagEnd + 1)
       : '';
     const tM = tagSlice.match(/\btitle\s*=\s*["']([^"']{3,80})["']/i);
-    const titleClean = tM ? cleanText(tM[1]) : 'Official Brand Commercial';
+    const rawTitle = tM ? cleanText(tM[1]) : '';
+    const isGeneric = !rawTitle || /^(youtube|youtube video player|vimeo|vimeo video|video|embed|play)$/i.test(rawTitle);
+    const titleClean = isGeneric ? 'Brand Commercial Film' : rawTitle;
     pushVid({
       kind: 'youtube',
       id: ytId,
@@ -395,7 +406,7 @@ function extractMediaVideosFromHtml(html = '', baseUrl = '') {
     });
   }
 
-  return videos;
+  return videos.slice(0, 6);
 }
 
 function extractInternalSubpages(html, baseUrl) {

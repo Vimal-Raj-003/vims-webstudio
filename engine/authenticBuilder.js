@@ -1781,7 +1781,17 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const sp2 = heroDistinctUrls[1] || sp1;
   const sp3 = heroDistinctUrls[2] || sp2;
   const heroBentoSlides = heroDistinctUrls.filter(Boolean).slice(0, 5);
-  const mediaVideos = Array.isArray(audit.mediaVideos) ? audit.mediaVideos.filter((v) => v && v.embedUrl).slice(0, 4) : [];
+  const mediaVideos = Array.isArray(audit.mediaVideos)
+    ? audit.mediaVideos
+        .filter((v) => v && v.embedUrl)
+        .slice(0, 4)
+        .map((v, i) => ({
+          ...v,
+          title: (!v.title || /^(youtube|youtube video player|vimeo|vimeo video|video|embed|play)$/i.test(String(v.title).trim()))
+            ? `${lead.businessName} Showcase Film${i > 0 ? ` ${i + 1}` : ''}`
+            : String(v.title).trim()
+        }))
+    : [];
   const directMp4Video = (mediaVideos.find((v) => v.kind === 'mp4')?.embedUrl) || '';
 
   // Multi-Archetype Layout Router: Enforces the 8 Real Layout Archetypes from INDUSTRY_PRESET_MAP!
@@ -1960,7 +1970,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
               <button type="button" onclick="openVideoModal(0)" class="${isFloristMode || isSalonMode ? 'rounded-[24px]' : 'rounded-2xl'} overflow-hidden h-[170px] shadow-lg bg-slate-900 block relative group text-left w-full">
                 ${sp3 ? `<img src="${esc(sp3)}" alt="${esc(mediaVideos[0]?.title || lead.businessName)}" class="w-full h-full object-cover ${imgObjCls} opacity-85 group-hover:scale-105 transition duration-700" />` : ''}
                 <span class="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-transparent flex items-center justify-center">
-                  <span class="px-3.5 py-1.5 rounded-full bg-white/95 text-slate-950 text-xs font-extrabold shadow-xl inline-flex items-center gap-1.5 group-hover:scale-105 transition">▶ ${esc(mediaVideos[0]?.title || 'Play Commercial')}</span>
+                  <span class="px-3.5 py-1.5 rounded-full bg-white/95 text-slate-950 text-xs font-extrabold shadow-xl inline-flex items-center gap-1.5 group-hover:scale-105 transition max-w-[90%] truncate">▶ ${esc(!mediaVideos[0]?.title || /Showcase Film|Brand Commercial/i.test(mediaVideos[0].title) ? 'Watch Commercial' : mediaVideos[0].title)}</span>
                 </span>
               </button>
             ` : `
