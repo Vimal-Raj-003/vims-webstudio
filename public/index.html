@@ -1175,9 +1175,8 @@
             <input type="date" id="cr-date-search" class="mini-select" onchange="onCountryDateSearchChange(this.value)" title="Search exact date" style="height:34px;padding:0 10px;" />
             <button type="button" id="cr-date-clear-btn" class="btn-ghost sm hidden" onclick="clearCountryDateSearch()" style="height:34px;padding:0 9px;font-size:0.72rem;" title="Clear searched date">✕ Clear</button>
             <select id="cr-date-filter" class="mini-select" onchange="onCountryPresetDateChange(this.value)" style="height:34px;padding:0 10px;">
-              <option value="LAST_2_DAYS">Last 2 Days (Auto)</option>
+              <option value="ALL" selected>All Dates</option>
               <option value="TODAY">Today Only</option>
-              <option value="ALL">All Dates</option>
             </select>
             <button type="button" class="btn-ghost sm" onclick="loadCountrySendReport()" title="Refresh" aria-label="Refresh" style="width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
@@ -1579,6 +1578,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261219_hover_sidebar_v20"></script>
+  <script src="app.js?v=20261219_country_all_clean_v21"></script>
 </body>
 </html>
