@@ -1840,6 +1840,37 @@ async function approveAndSendActiveEmail(explicitEmail = '', isAutoSend = false)
   }
 }
 
+async function shortcutSendWebsiteEmail(btnEl) {
+  const lead = getActiveLead();
+  if (!lead) return;
+  const shareEm = (document.getElementById('direct-share-email-1')?.value || '').trim();
+  const ownerEm = (lead.ownerEmail || lead.email || '').trim();
+  const targetEm = shareEm || ownerEm;
+  if (!targetEm || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEm)) {
+    const inp = document.getElementById('direct-share-email-1');
+    if (inp) {
+      inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => inp.focus(), 250);
+    }
+    showToast('Please enter a valid Email ID below and click Send.');
+    return;
+  }
+  const orig = btnEl ? btnEl.innerHTML : '✉️ Send';
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = 'Sending...';
+  }
+  try {
+    await approveAndSendActiveEmail(targetEm, false);
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.innerHTML = orig;
+    }
+  }
+}
+window.shortcutSendWebsiteEmail = shortcutSendWebsiteEmail;
+
 window.sendWebsiteToOwnerEmail = async function sendWebsiteToOwnerEmail() {
   const lead = getActiveLead();
   if (!lead) return;
@@ -3914,6 +3945,7 @@ function renderInspectorContent() {
             <button type="button" id="vp-mobile-btn" class="util-seg-btn ${previewViewport === 'mobile' ? 'active' : ''}" onclick="setPreviewViewport('mobile')">Mobile</button>
           </div>
           <a href="${escapeHtml(publicLiveShareUrl)}?studioPreview=1" target="_blank" rel="noopener" class="btn-green" style="padding:5px 12px;font-size:0.73rem;text-decoration:none;">Open Live ↗</a>
+          <button type="button" id="btn-shortcut-send-email" class="btn-green" style="padding:5px 11px;font-size:0.72rem;background:#059669;border-color:#059669;" onclick="shortcutSendWebsiteEmail(this)" title="Send full email copy + website link directly without scrolling down">${lead.emailStatus && lead.emailStatus !== 'not_sent' ? '✉️ Send ✓' : '✉️ Send'}</button>
           <button type="button" class="btn-ghost sm" style="padding:5px 9px;font-size:0.72rem;color:#ef4444;border-color:rgba(239,68,68,0.35);" onclick="deleteLibraryWebsite('${escapeHtml(lead.id)}', event)" title="Delete this website from Library">🗑 Delete</button>
         </div>
       </div>
