@@ -1780,6 +1780,9 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const sp1 = heroDistinctUrls[0] || firstHeroImg;
   const sp2 = heroDistinctUrls[1] || sp1;
   const sp3 = heroDistinctUrls[2] || sp2;
+  const heroBentoSlides = heroDistinctUrls.filter(Boolean).slice(0, 5);
+  const mediaVideos = Array.isArray(audit.mediaVideos) ? audit.mediaVideos.filter((v) => v && v.embedUrl).slice(0, 4) : [];
+  const directMp4Video = (mediaVideos.find((v) => v.kind === 'mp4')?.embedUrl) || '';
 
   // Multi-Archetype Layout Router: Enforces the 8 Real Layout Archetypes from INDUSTRY_PRESET_MAP!
   const tv = Number(lead.themeVariant || 0);
@@ -1920,20 +1923,51 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             <button type="button" onclick="switchSitePage('contact')" class="px-5 py-3.5 rounded-full font-bold text-sm bg-white border border-slate-200 text-slate-900 shadow-xs hover:bg-slate-50 transition inline-flex items-center gap-2">
               ${SVG.phone} <span>${esc(primaryPhoneClean)}</span>
             </button>
+            ${mediaVideos.length ? `
+              <button type="button" onclick="openVideoModal(0)" class="px-5 py-3.5 rounded-full font-bold text-sm bg-slate-950 text-white shadow-md hover:bg-slate-800 transition inline-flex items-center gap-2">
+                <span>▶ Watch Brand Film</span>
+              </button>
+            ` : ''}
           </div>
         </div>
         <div class="lg:col-span-7 grid grid-cols-12 gap-4">
-          <a href="${esc(sp1)}" class="glightbox col-span-12 sm:col-span-7 ${isFloristMode || isSalonMode ? 'rounded-[28px]' : 'rounded-2xl'} overflow-hidden aspect-[4/3] sm:aspect-auto sm:h-[360px] shadow-xl bg-slate-100 block relative group" data-gallery="brand-gallery">
-            ${sp1 ? `<img src="${esc(sp1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" />` : ''}
-            <span class="no-print absolute bottom-3 left-3 px-3 py-1 rounded-full bg-slate-950/75 text-white text-[11px] font-bold backdrop-blur-xs">${esc(offerings[0]?.tag || 'Signature')}</span>
-          </a>
+          <div class="col-span-12 sm:col-span-7 ${isFloristMode || isSalonMode ? 'rounded-[28px]' : 'rounded-2xl'} overflow-hidden aspect-[4/3] sm:aspect-auto sm:h-[360px] shadow-xl bg-slate-900 relative group">
+            ${directMp4Video ? `
+              <video autoplay muted loop playsinline poster="${esc(sp1)}" class="w-full h-full object-cover ${imgObjCls}">
+                <source src="${esc(directMp4Video)}" type="video/mp4" />
+              </video>
+            ` : `
+              <div class="swiper heroBentoSwiper w-full h-full">
+                <div class="swiper-wrapper">
+                  ${heroBentoSlides.map((slideUrl) => `
+                    <div class="swiper-slide relative w-full h-full overflow-hidden">
+                      <a href="${esc(slideUrl)}" class="glightbox block w-full h-full" data-gallery="brand-gallery">
+                        <img src="${esc(slideUrl)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" />
+                      </a>
+                    </div>
+                  `).join('')}
+                </div>
+                <div class="swiper-pagination !bottom-3"></div>
+              </div>
+            `}
+            <span class="no-print absolute bottom-3 left-3 z-10 px-3 py-1 rounded-full bg-slate-950/75 text-white text-[11px] font-bold backdrop-blur-xs pointer-events-none">${directMp4Video ? '▶ Live Brand Video' : `${esc(offerings[0]?.tag || 'Signature')} • Live Showcase`}</span>
+          </div>
           <div class="col-span-12 sm:col-span-5 grid grid-cols-2 sm:grid-cols-1 gap-4">
-            <a href="${esc(sp2)}" class="glightbox ${isFloristMode || isSalonMode ? 'rounded-[24px]' : 'rounded-2xl'} overflow-hidden h-[170px] shadow-lg bg-slate-100 block group" data-gallery="brand-gallery">
+            <a href="${esc(sp2)}" class="glightbox ${isFloristMode || isSalonMode ? 'rounded-[24px]' : 'rounded-2xl'} overflow-hidden h-[170px] shadow-lg bg-slate-100 block relative group" data-gallery="brand-gallery">
               ${sp2 ? `<img src="${esc(sp2)}" alt="${esc(offerings[1]?.title || lead.businessName)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" />` : ''}
             </a>
-            <a href="${esc(sp3)}" class="glightbox ${isFloristMode || isSalonMode ? 'rounded-[24px]' : 'rounded-2xl'} overflow-hidden h-[170px] shadow-lg bg-slate-100 block group" data-gallery="brand-gallery">
-              ${sp3 ? `<img src="${esc(sp3)}" alt="${esc(offerings[2]?.title || lead.businessName)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" />` : ''}
-            </a>
+            ${mediaVideos.length ? `
+              <button type="button" onclick="openVideoModal(0)" class="${isFloristMode || isSalonMode ? 'rounded-[24px]' : 'rounded-2xl'} overflow-hidden h-[170px] shadow-lg bg-slate-900 block relative group text-left w-full">
+                ${sp3 ? `<img src="${esc(sp3)}" alt="${esc(mediaVideos[0]?.title || lead.businessName)}" class="w-full h-full object-cover ${imgObjCls} opacity-85 group-hover:scale-105 transition duration-700" />` : ''}
+                <span class="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-transparent flex items-center justify-center">
+                  <span class="px-3.5 py-1.5 rounded-full bg-white/95 text-slate-950 text-xs font-extrabold shadow-xl inline-flex items-center gap-1.5 group-hover:scale-105 transition">▶ ${esc(mediaVideos[0]?.title || 'Play Commercial')}</span>
+                </span>
+              </button>
+            ` : `
+              <a href="${esc(sp3)}" class="glightbox ${isFloristMode || isSalonMode ? 'rounded-[24px]' : 'rounded-2xl'} overflow-hidden h-[170px] shadow-lg bg-slate-100 block group" data-gallery="brand-gallery">
+                ${sp3 ? `<img src="${esc(sp3)}" alt="${esc(offerings[2]?.title || lead.businessName)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" />` : ''}
+              </a>
+            `}
           </div>
         </div>
       </div>
@@ -1963,8 +1997,19 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           </div>
         </div>
         <div class="lg:col-span-5">
-          <div class="rounded-3xl overflow-hidden border border-emerald-200/70 shadow-lg bg-white aspect-[4/3]">
-            ${sp1 ? `<img src="${esc(sp1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" />` : ''}
+          <div class="rounded-3xl overflow-hidden border border-emerald-200/70 shadow-lg bg-white aspect-[4/3] relative">
+            ${heroBentoSlides.length > 1 ? `
+              <div class="swiper heroBentoSwiper w-full h-full">
+                <div class="swiper-wrapper">
+                  ${heroBentoSlides.map((slideUrl) => `
+                    <div class="swiper-slide w-full h-full overflow-hidden">
+                      <img src="${esc(slideUrl)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" />
+                    </div>
+                  `).join('')}
+                </div>
+                <div class="swiper-pagination !bottom-3"></div>
+              </div>
+            ` : (sp1 ? `<img src="${esc(sp1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" />` : '')}
           </div>
         </div>
       </div>
@@ -2017,10 +2062,27 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         </div>
         <div class="lg:col-span-6">
           <div class="p-2 rounded-[30px] border border-amber-400/40 bg-white/[0.03] shadow-[0_30px_70px_rgba(0,0,0,0.65)]">
-            <a href="${esc(sp1)}" class="glightbox block rounded-[22px] overflow-hidden aspect-[4/3] relative group" data-gallery="brand-gallery">
-              ${sp1 ? `<img src="${esc(sp1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" />` : ''}
-              <span class="no-print absolute bottom-3.5 right-3.5 px-3 py-1.5 rounded-full bg-black/80 border border-amber-400/45 text-amber-200 text-xs font-bold inline-flex items-center gap-1.5">${SVG.zoom} <span>Macro HD Zoom</span></span>
-            </a>
+            <div class="rounded-[22px] overflow-hidden aspect-[4/3] relative group bg-slate-950">
+              ${heroBentoSlides.length > 1 ? `
+                <div class="swiper heroBentoSwiper w-full h-full">
+                  <div class="swiper-wrapper">
+                    ${heroBentoSlides.map((slideUrl) => `
+                      <div class="swiper-slide w-full h-full overflow-hidden">
+                        <a href="${esc(slideUrl)}" class="glightbox block w-full h-full" data-gallery="brand-gallery">
+                          <img src="${esc(slideUrl)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" />
+                        </a>
+                      </div>
+                    `).join('')}
+                  </div>
+                  <div class="swiper-pagination !bottom-3"></div>
+                </div>
+              ` : `
+                <a href="${esc(sp1)}" class="glightbox block w-full h-full" data-gallery="brand-gallery">
+                  ${sp1 ? `<img src="${esc(sp1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" />` : ''}
+                </a>
+              `}
+              <span class="no-print absolute bottom-3.5 right-3.5 z-10 px-3 py-1.5 rounded-full bg-black/80 border border-amber-400/45 text-amber-200 text-xs font-bold inline-flex items-center gap-1.5 pointer-events-none">${SVG.zoom} <span>Macro HD Zoom</span></span>
+            </div>
           </div>
         </div>
       </div>
@@ -2637,6 +2699,15 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
     }
     .swiper-pagination-bullet-active { background: var(--primary) !important; }
+    @keyframes vimsKenBurns {
+      0% { transform: scale(1); }
+      100% { transform: scale(1.06); }
+    }
+    .heroBgSwiper .swiper-slide-active img,
+    .heroBentoSwiper .swiper-slide-active img,
+    .heroSwiper .swiper-slide-active img {
+      animation: vimsKenBurns 7.5s ease-in-out infinite alternate;
+    }
     details > summary { list-style: none; }
     details > summary::-webkit-details-marker { display: none; }
     ${effectiveDarkSurface ? `
@@ -3395,6 +3466,36 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           <div class="swiper-pagination"></div>
         </div>
         `}
+        ${mediaVideos.length ? `
+          <div class="mt-10 pt-8 border-t border-slate-200/80">
+            <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
+              <div>
+                <div class="vims-eyebrow text-[11px] font-extrabold uppercase tracking-[0.18em] mb-1" style="color:var(--primary);">Featured Commercials &amp; Films</div>
+                <h3 class="text-xl sm:text-2xl font-bold tracking-tight" style="font-family:var(--font-head); color:var(--text);">Official Brand Showcase Videos</h3>
+              </div>
+              <span class="text-xs font-semibold text-slate-500">Click any film to watch inside our HD Cinema Player</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-${Math.min(3, Math.max(2, mediaVideos.length))} gap-5">
+              ${mediaVideos.map((vid, vIdx) => {
+                const thumb = vid.thumbUrl || [sp1, sp2, sp3, firstHeroImg].filter(Boolean)[vIdx % Math.max(1, [sp1, sp2, sp3, firstHeroImg].filter(Boolean).length)] || firstHeroImg;
+                return `
+                  <button type="button" onclick="openVideoModal(${vIdx})" class="group text-left bg-white rounded-3xl overflow-hidden border border-slate-200/85 shadow-sm hover:shadow-xl transition">
+                    <div class="aspect-video relative overflow-hidden bg-slate-950">
+                      ${thumb ? `<img src="${esc(thumb)}" alt="${esc(vid.title || lead.businessName)}" class="w-full h-full object-cover ${imgObjCls} opacity-85 group-hover:scale-105 transition duration-500" onerror="this.style.display='none'" />` : ''}
+                      <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-transparent flex flex-col items-center justify-center p-4">
+                        <span class="w-14 h-14 rounded-full bg-white/95 text-slate-950 shadow-2xl flex items-center justify-center text-lg font-extrabold group-hover:scale-110 transition">▶</span>
+                        <span class="mt-2.5 px-3 py-1 rounded-full bg-slate-950/80 border border-white/20 text-white text-[11px] font-bold tracking-wide backdrop-blur-xs">Watch Commercial Film</span>
+                      </div>
+                    </div>
+                    <div class="p-4 flex items-center justify-between gap-3">
+                      <span class="text-xs sm:text-sm font-extrabold text-slate-900 truncate">${esc(vid.title || `${lead.businessName} Showcase`)}</span>
+                      <span class="text-[10.5px] font-extrabold uppercase tracking-wider shrink-0" style="color:var(--primary);">${vid.kind === 'mp4' ? 'HD Video' : 'Video →'}</span>
+                    </div>
+                  </button>`;
+              }).join('')}
+            </div>
+          </div>
+        ` : ''}
       </div>
     </section>
   ` : ''}
@@ -3777,6 +3878,18 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     </div>
   </div>
 
+  <!-- Cinema Brand Video Showcase Modal -->
+  <div id="video-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 overflow-y-auto overscroll-contain">
+    <div class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm" onclick="closeVideoModal()"></div>
+    <div class="vims-modal-scroll relative z-10 bg-slate-950 rounded-3xl max-w-4xl w-full overflow-hidden shadow-2xl border border-white/15 my-auto">
+      <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-white/10 text-white">
+        <span id="vm-title" class="text-sm font-extrabold truncate">${esc(lead.businessName)} • Brand Showcase Film</span>
+        <button type="button" onclick="closeVideoModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">${SVG.close}</button>
+      </div>
+      <div id="vm-player" class="w-full aspect-video bg-black flex items-center justify-center"></div>
+    </div>
+  </div>
+
   <!-- Unobstructed 2026 Design: Direct WhatsApp & Call Desk live in Header, Hero & Footer (zero floating corner overlays!) -->
 
   <!-- Official Razorpay Checkout SDK + Lightweight Slider/Lightbox (Zero Heavy Scroll Hijackers!) -->
@@ -3792,6 +3905,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     const BIZ_ADDR = "${esc(fullStreetAddress)}";
     const PRIVACY_STATUTE = "${esc(require('./vimsSecuritySkillEngine').analyzeSecurityRecipe(lead).privacyFooterBadge)}";
     const OFFERINGS_DATA = ${JSON.stringify(offerings)};
+    const MEDIA_VIDEOS_DATA = ${JSON.stringify(mediaVideos)};
     const BACKEND_FLAGS = ${JSON.stringify({
       hasCommerceCart: lead._activeBackend.hasCommerceCart,
       hasSlotBooking: lead._activeBackend.hasSlotBooking,
@@ -3834,7 +3948,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
 
     // BS-05: Commerce / Pharmacy Cart Functions
     function syncBackgroundScrollLock() {
-      const ids = ['item-modal', 'rzp-pay-modal', 'legal-policy-modal', 'cart-drawer'];
+      const ids = ['item-modal', 'video-modal', 'rzp-pay-modal', 'legal-policy-modal', 'cart-drawer'];
       const anyOpen = ids.some((id) => {
         const el = document.getElementById(id);
         return el && !el.classList.contains('hidden');
@@ -4339,9 +4453,51 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       syncBackgroundScrollLock();
     }
 
+    function openVideoModal(idx) {
+      const v = MEDIA_VIDEOS_DATA[idx || 0];
+      const modal = document.getElementById('video-modal');
+      const player = document.getElementById('vm-player');
+      const titleEl = document.getElementById('vm-title');
+      if (!v || !modal || !player) return;
+      if (titleEl) titleEl.textContent = v.title || (BIZ_NAME + ' • Brand Showcase Film');
+      player.innerHTML = '';
+      if (v.kind === 'mp4') {
+        const video = document.createElement('video');
+        video.src = v.embedUrl;
+        video.controls = true;
+        video.autoplay = true;
+        video.playsInline = true;
+        video.className = 'w-full h-full object-contain bg-black';
+        player.appendChild(video);
+      } else {
+        const sep = String(v.embedUrl || '').includes('?') ? '&' : '?';
+        const frame = document.createElement('iframe');
+        frame.src = v.embedUrl + sep + 'autoplay=1&rel=0';
+        frame.title = v.title || BIZ_NAME;
+        frame.className = 'w-full h-full border-0';
+        frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen';
+        frame.allowFullscreen = true;
+        player.appendChild(frame);
+      }
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      syncBackgroundScrollLock();
+    }
+
+    function closeVideoModal() {
+      const modal = document.getElementById('video-modal');
+      const player = document.getElementById('vm-player');
+      if (player) player.innerHTML = '';
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      syncBackgroundScrollLock();
+    }
+
     document.addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape') {
         closeItemModal();
+        closeVideoModal();
         closeRazorpayPayModal();
         closeLegalPolicyModal();
         toggleCartDrawer(false);
@@ -4518,6 +4674,17 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     /* Architectural dot/canvas loop removed for clean executive tech surface */
 
     if (typeof Swiper !== 'undefined') {
+      if (document.querySelector('.heroBentoSwiper')) {
+        new Swiper('.heroBentoSwiper', {
+          effect: 'fade',
+          fadeEffect: { crossFade: true },
+          loop: ${heroBentoSlides.length > 1 ? 'true' : 'false'},
+          speed: 900,
+          passiveListeners: true,
+          autoplay: { delay: 3200, disableOnInteraction: false },
+          pagination: { el: '.heroBentoSwiper .swiper-pagination', clickable: true }
+        });
+      }
       if (document.querySelector('.heroBgSwiper')) {
         new Swiper('.heroBgSwiper', {
           effect: 'fade',

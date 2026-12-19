@@ -15,7 +15,7 @@ const { discoverLivePlaces } = require('./engine/discover');
 const { crawlAndAuditBusinessWebsite: deepAuditWebsite } = require('./engine/auditor');
 const { generateWebsiteWithLiveAI } = require('./engine/aiBuilder');
 const { createVercelSubdomainRecord, syncSiteFolderToInstaBox } = require('./engine/deployer');
-const { proxyBusinessAsset, collectFullBrandData } = require('./engine/brandExtractor');
+const { proxyBusinessAsset, fetchBufferSafe, extractMediaVideosFromHtml, collectFullBrandData } = require('./engine/brandExtractor');
 const { searchDistrictFamousMokkaBusinesses, FAMOUS_VERIFIED_DIRECTORY, buildProofEnrichedCandidate } = require('./engine/districtSearch');
 const { buildAuthenticWebsiteHTML, pickBrandPalette } = require('./engine/authenticBuilder');
 const { ALL_TN_DISTRICTS, ALL_US_CITIES, scanMokkaBatch } = require('./engine/mokkaScanner');
@@ -4673,6 +4673,23 @@ const server = http.createServer(async (req, res) => {
     const isFastEditRedesign = !!body.regenerateTheme && !!lead.websiteDeveloped;
     if (!isFastEditRedesign && (!lead.auditedDone || !lead.liveAuditData || !Array.isArray(lead.liveAuditData.realPhotos))) {
       await collectFullBrandData(lead, { hostingerIp: HOSTINGER_VPS_IP, baseDomain: VERCEL_BASE_DOMAIN });
+    } else if (
+      !isFastEditRedesign &&
+      lead.liveAuditData &&
+      !Array.isArray(lead.liveAuditData.mediaVideos) &&
+      lead.hasWebsite &&
+      /^https?:\/\//i.test(lead.oldWebsiteUrl || lead.website || '')
+    ) {
+      try {
+        const siteU = (lead.oldWebsiteUrl || lead.website || '').trim();
+        const rQuick = await fetchBufferSafe(siteU, '', 0, 5000);
+        const hQuick = (rQuick && rQuick.ok) ? rQuick.buffer.toString('utf8') : '';
+        const vids = hQuick ? extractMediaVideosFromHtml(hQuick, rQuick.finalUrl || siteU) : [];
+        lead.liveAuditData.mediaVideos = vids;
+        lead.liveAuditData.heroVideoUrl = (vids.find((v) => v.kind === 'mp4')?.embedUrl) || (vids[0]?.embedUrl) || '';
+      } catch (e) {
+        lead.liveAuditData.mediaVideos = [];
+      }
     }
     if (body.regenerateTheme) {
       lead.themeVariant = (lead.themeVariant || 0) + 1;

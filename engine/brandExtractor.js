@@ -353,6 +353,51 @@ function extractPhotoCandidatesFromHtml(html, baseUrl, logoUrls = []) {
   return found;
 }
 
+function extractMediaVideosFromHtml(html = '', baseUrl = '') {
+  if (!html) return [];
+  const videos = [];
+  const seen = new Set();
+  const pushVid = (v) => {
+    if (!v || !v.embedUrl || seen.has(v.embedUrl)) return;
+    seen.add(v.embedUrl);
+    videos.push(v);
+  };
+
+  // 1. Direct HTML5 MP4 / WebM hero or showcase videos
+  const mp4Re = /(?:src|data-src|data-videourl)\s*=\s*["']([^"']+\.(?:mp4|webm|mov)(?:\?[^"']*)?)["']/gi;
+  let m;
+  while ((m = mp4Re.exec(html)) !== null && videos.length < 6) {
+    const abs = resolveAbsUrl(m[1], baseUrl);
+    if (abs) pushVid({ kind: 'mp4', embedUrl: abs, rawUrl: abs, title: 'Brand Showcase Film' });
+  }
+
+  // 2. YouTube iframe embeds & watch links
+  const ytRe = /(?:youtube\.com\/embed\/|youtube-nocookie\.com\/embed\/|youtube\.com\/watch\?v=|youtu\.be\/)([A-Za-z0-9_-]{6,16})/gi;
+  let ym;
+  while ((ym = ytRe.exec(html)) !== null && videos.length < 6) {
+    const ytId = ym[1];
+    if (!ytId) continue;
+    // Extract title attribute strictly from this enclosing tag (<iframe ...> / <a ...>)
+    const tagStart = html.lastIndexOf('<', ym.index);
+    const tagEnd = html.indexOf('>', ym.index);
+    const tagSlice = (tagStart !== -1 && tagEnd !== -1 && (ym.index - tagStart) < 350 && (tagEnd - ym.index) < 350)
+      ? html.slice(tagStart, tagEnd + 1)
+      : '';
+    const tM = tagSlice.match(/\btitle\s*=\s*["']([^"']{3,80})["']/i);
+    const titleClean = tM ? cleanText(tM[1]) : 'Official Brand Commercial';
+    pushVid({
+      kind: 'youtube',
+      id: ytId,
+      embedUrl: `https://www.youtube.com/embed/${ytId}`,
+      watchUrl: `https://www.youtube.com/watch?v=${ytId}`,
+      thumbUrl: `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`,
+      title: titleClean
+    });
+  }
+
+  return videos;
+}
+
 function extractInternalSubpages(html, baseUrl) {
   let baseHost = '';
   try { baseHost = new URL(baseUrl).hostname.replace(/^www\./i, '').toLowerCase(); } catch (e) { return []; }
@@ -530,7 +575,17 @@ async function collectFullBrandData(lead, { hostingerIp, baseDomain, useHeadless
   // Sort largest / highest-quality real photos first for Hero Banner!
   verifiedPhotos.sort((a, b) => b.bytes - a.bytes);
 
-  // 3. Extract Real Text, Headings, Structured Cards, Nav Items, Emails, Phones & Social Proof
+  // 3. Extract Real Text, Headings, Videos, Structured Cards, Nav Items, Emails, Phones & Social Proof
+  const mediaVideos = [];
+  for (const pg of allPages) {
+    for (const v of extractMediaVideosFromHtml(pg.html, pg.url || baseUrl)) {
+      if (!mediaVideos.some(x => x.embedUrl === v.embedUrl) && mediaVideos.length < 4) {
+        mediaVideos.push(v);
+      }
+    }
+  }
+  const heroVideoUrl = (mediaVideos.find(v => v.kind === 'mp4')?.embedUrl) || (mediaVideos[0]?.embedUrl) || '';
+
   const allParagraphs = [...(headlessData?.paragraphs || [])];
   const allHeadings = [...(headlessData?.headings || [])];
   for (const pg of allPages) {
@@ -694,6 +749,8 @@ async function collectFullBrandData(lead, { hostingerIp, baseDomain, useHeadless
     hasViewportMeta,
     logoRawUrl: verifiedLogoRawUrl,
     logoProxyUrl,
+    heroVideoUrl,
+    mediaVideos,
     realPhotos: verifiedPhotos,
     extractedImages: verifiedPhotos.map(p => p.proxyUrl),
     aboutParagraphs: allParagraphs.slice(0, 5),
@@ -718,7 +775,9 @@ async function collectFullBrandData(lead, { hostingerIp, baseDomain, useHeadless
 }
 
 module.exports = {
+  fetchBufferSafe,
   proxyBusinessAsset,
+  extractMediaVideosFromHtml,
   collectFullBrandData,
   getImageDimensions,
   isQualityProductOrShowcaseBuffer,
