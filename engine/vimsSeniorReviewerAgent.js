@@ -904,7 +904,7 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
     const manifestPath = path.join(assetsDir, '.asset_manifest.json');
     const lockVal = fs.existsSync(lockP) ? fs.readFileSync(lockP, 'utf8').trim() : '';
     const manifestTxt = fs.existsSync(manifestPath) ? fs.readFileSync(manifestPath, 'utf8') : '';
-    if (!lockVal.endsWith(':v11_hd_face_safe') || /1589119908995|1517433670267/i.test(manifestTxt)) {
+    if (!lockVal.endsWith(':v13_real_site_photos_first') || /1589119908995|1517433670267|1601050690597|1610030469983|1583391733956|1595777457583|1606722590583|1567401893414/i.test(manifestTxt)) {
       issuesDetected.push('Older or unverified local image cache detected — refreshing crisp HD landscape & face-safe assets.');
       needFreshAssetPersist = true;
       needsRebuild = true;
@@ -918,7 +918,8 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
         const buf = fs.readFileSync(fullP);
         const dims = getImageDimensions(buf);
         const ratio = (dims.width && dims.height) ? (dims.width / dims.height) : 1.33;
-        const causesSevereCrop = !dims.width || !dims.height || ratio < 0.98 || ratio > 2.25;
+        const isOfficialPhotoFile = /^photo-\d+\./i.test(f);
+        const causesSevereCrop = !dims.width || !dims.height || (isOfficialPhotoFile ? (ratio < 0.72 || ratio > 2.75) : (ratio < 0.94 || ratio > 2.4));
         if (!isQualityProductOrShowcaseBuffer(buf) || causesSevereCrop) {
           fs.unlinkSync(fullP);
           purgedBadImgs++;
