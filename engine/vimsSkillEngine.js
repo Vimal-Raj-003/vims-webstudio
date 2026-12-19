@@ -1009,7 +1009,7 @@ function matchVerticalFromText(txt = '') {
   if (!txt) return '';
   // Strict \b word boundaries prevent substring collisions (e.g. "thunderclOUD" != "oud", "creSCENT" != "scent"!)
   if (/\b(sweets|sweet\s*stall|sweet\s*shop|mithai|mysurpa|mysore\s*pak|halwa|laddu|ladoo|kaju\s*katli|jangiri|badusha|peda|soan\s*papdi|savories|savouries|namkeen|mixture|murukku|karas|seer\s*bhakshanam|baklava|kunafa)\b|ஸ்வீட்|ஸ்வீட்ஸ்|இனிப்பு|அல்வா|மைசூர்பா/i.test(txt)) return 'indian_sweets_mithai';
-  if (/\b(pattu|kanchipuram|kanjeevaram|handloom|korvai|silk\s*saree|silk\s*sarees|silks|wedding\s*silk|sarees?\s*emporium|pattu\s*center|pattu\s*centre|thari|zari\s*saree)\b|பட்டு|கைத்தறி|சில்க்ஸ்|சேலை/i.test(txt)) return 'silk_sarees_handloom';
+  if (/\b(pattu|kanchipuram|kanjeevaram|handloom|korvai|silk\s*saree|silk\s*sarees|silk\s*weav(?:ing|er|ers)|silk\s*palace|silks|wedding\s*silk|sarees?\s*emporium|pattu\s*center|pattu\s*centre|thari|zari\s*saree)\b|பட்டு|கைத்தறி|சில்க்ஸ்|சேலை/i.test(txt)) return 'silk_sarees_handloom';
   if (/\b(sub\s*shop|sub\s*sandwich|sandwiches|sandwich|subs|deli|hoagie|panini|bagel\s*shop|burger|burgers|pizzeria|pizza|taco|tacos)\b/i.test(txt)) return 'deli_sub_cafe';
   if (/\b(flower|flowers|floral|florals|florist|floristry|bloom|blooms|petal|petals|bouquet|garland|pooja\s*flower|pookadai)\b|பூக்கடை|மலர்/i.test(txt)) return 'florist';
   if (/\b(perfume|perfumes|oud|attar|attars|fragrance|fragrances|bakhoor|cosmetic|cosmetics)\b/i.test(txt)) return 'perfume_cosmetics';
