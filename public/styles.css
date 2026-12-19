@@ -154,46 +154,78 @@ body {
 }
 
 .studio-sidebar {
-  width: 224px;
+  width: 64px;
   background: var(--sidebar);
   border-right: 1px solid var(--border);
-  padding: 16px 12px;
+  padding: 16px 8px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  align-items: center;
   position: sticky;
   top: 0;
   height: 100vh;
   flex-shrink: 0;
-  transition: width 0.18s ease, padding 0.18s ease;
+  overflow: hidden;
+  z-index: 40;
+  transition: width 0.18s ease, padding 0.18s ease, box-shadow 0.18s ease;
 }
 
-.studio-sidebar.collapsed {
-  width: 64px;
-  padding: 16px 8px;
-  align-items: center;
+.studio-sidebar .sidebar-top {
+  width: 100%;
 }
 
-.studio-sidebar.collapsed .brand-row {
+.studio-sidebar .brand-row {
   justify-content: center;
   padding: 2px 0 14px 0;
   width: 100%;
 }
 
-.studio-sidebar.collapsed .brand-title,
-.studio-sidebar.collapsed .nav-lbl,
-.studio-sidebar.collapsed .collapse-lbl {
-  display: none !important;
+.studio-sidebar .brand-title,
+.studio-sidebar .nav-lbl {
+  display: none;
 }
 
-.studio-sidebar.collapsed .side-nav {
+.studio-sidebar .side-nav {
   width: 100%;
   align-items: center;
 }
 
-.studio-sidebar.collapsed .side-nav-btn {
+.studio-sidebar .side-nav-btn {
   justify-content: center;
   padding: 9px 0;
+}
+
+.studio-sidebar:hover,
+.studio-sidebar:focus-within {
+  width: 224px;
+  padding: 16px 12px;
+  align-items: stretch;
+  box-shadow: 6px 0 24px rgba(15, 23, 42, 0.08);
+}
+
+.studio-sidebar:hover .brand-row,
+.studio-sidebar:focus-within .brand-row {
+  justify-content: flex-start;
+  padding: 2px 6px 16px 6px;
+}
+
+.studio-sidebar:hover .brand-title,
+.studio-sidebar:focus-within .brand-title,
+.studio-sidebar:hover .nav-lbl,
+.studio-sidebar:focus-within .nav-lbl {
+  display: block;
+}
+
+.studio-sidebar:hover .side-nav,
+.studio-sidebar:focus-within .side-nav {
+  align-items: stretch;
+}
+
+.studio-sidebar:hover .side-nav-btn,
+.studio-sidebar:focus-within .side-nav-btn {
+  justify-content: flex-start;
+  padding: 8px 10px;
 }
 
 .side-nav-btn {
@@ -215,30 +247,6 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.sidebar-collapse-btn {
-  width: 100%;
-  background: transparent;
-  border: 1px solid var(--border);
-  color: var(--ink-muted);
-  padding: 8px 10px;
-  border-radius: 8px;
-  font-family: inherit;
-  font-size: 0.76rem;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  cursor: pointer;
-  transition: all 0.14s;
-}
-
-.sidebar-collapse-btn:hover {
-  color: var(--ink);
-  border-color: var(--border-strong);
-  background: var(--card-inner);
 }
 
 .brand-row {
