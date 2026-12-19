@@ -1011,7 +1011,7 @@ function matchVerticalFromText(txt = '') {
   if (/\b(sweets|sweet\s*stall|sweet\s*shop|mithai|mysurpa|mysore\s*pak|halwa|laddu|ladoo|kaju\s*katli|jangiri|badusha|peda|soan\s*papdi|savories|savouries|namkeen|mixture|murukku|karas|seer\s*bhakshanam|baklava|kunafa)\b|ஸ்வீட்|ஸ்வீட்ஸ்|இனிப்பு|அல்வா|மைசூர்பா/i.test(txt)) return 'indian_sweets_mithai';
   if (/\b(pattu|kanchipuram|kanjeevaram|handloom|korvai|silk\s*saree|silk\s*sarees|silks|wedding\s*silk|sarees?\s*emporium|pattu\s*center|pattu\s*centre|thari|zari\s*saree)\b|பட்டு|கைத்தறி|சில்க்ஸ்|சேலை/i.test(txt)) return 'silk_sarees_handloom';
   if (/\b(sub\s*shop|sub\s*sandwich|sandwiches|sandwich|subs|deli|hoagie|panini|bagel\s*shop|burger|burgers|pizzeria|pizza|taco|tacos)\b/i.test(txt)) return 'deli_sub_cafe';
-  if (/\b(flower|flowers|florist|bouquet|garland|pooja\s*flower|pookadai)\b|பூக்கடை|மலர்/i.test(txt)) return 'florist';
+  if (/\b(flower|flowers|floral|florals|florist|floristry|bloom|blooms|petal|petals|bouquet|garland|pooja\s*flower|pookadai)\b|பூக்கடை|மலர்/i.test(txt)) return 'florist';
   if (/\b(perfume|perfumes|oud|attar|attars|fragrance|fragrances|bakhoor|cosmetic|cosmetics)\b/i.test(txt)) return 'perfume_cosmetics';
   if (/\b(jewel|jewels|jeweller|jewellers|jewellery|jewelry|thanga|thangam|diamond|diamonds|silver\s*palace|bullion|916|hallmark|gems)\b|நகை|தங்க/i.test(txt)) return 'jewellery';
   if (/\b(grocery|groceries|supermarket|hypermarket|provision|departmental|maligai|kirana|pulses|payaru|payiru|dal|rice\s*mart|organic\s*mart|organic\s*store|organic\s*market|fresh\s*market|whole\s*foods|wholefoods|food\s*mart|minimart|baqala|shopping\s*store|shopping\s*mart|mega\s*mart|megamart|super\s*store|general\s*store|retail\s*store|emporium)\b|மளிகை/i.test(txt)) return 'grocery';
