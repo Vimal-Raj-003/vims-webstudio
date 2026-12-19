@@ -3198,6 +3198,25 @@ window.setOutcomeFilter = function setOutcomeFilter(filterKey, openProofModal = 
   }
 };
 
+const SENT_LOCATION_LABELS = {
+  TN: '🇮🇳 TN (Tamil Nadu)',
+  DUBAI: '🇦🇪 Dubai',
+  AU: '🇦🇺 AU (Australia)',
+  US: '🇺🇸 US (USA)'
+};
+
+function formatDispatchLocationBadge(reg, city = '') {
+  const norm = normalizeClientRegion(reg || 'TN');
+  const label = SENT_LOCATION_LABELS[norm] || norm;
+  const cleanCity = String(city || '').trim();
+  const isGenericCity = !cleanCity || /^(tamil\s*nadu,\s*india|united\s*states|australia|dubai,\s*uae|dubai|usa)$/i.test(cleanCity);
+  return {
+    norm,
+    label,
+    cityNote: isGenericCity ? '' : cleanCity
+  };
+}
+
 function collectAllSentDispatches() {
   const allTracked = (appState && appState.allLeads) || [];
   const rows = [];
@@ -3209,10 +3228,12 @@ function collectAllSentDispatches() {
       : (Array.isArray(l.sentRecipients) && l.sentRecipients.length
           ? l.sentRecipients.map(em => ({ to: em, sentAt: l.emailSentAt || 'Sent', smtpOk: l.realSmtpDelivered !== false, liveUrl: livePublicUrl }))
           : (l.lastSentEmail || l.email ? [{ to: l.lastSentEmail || l.email, sentAt: l.emailSentAt || 'Sent', smtpOk: l.realSmtpDelivered !== false, liveUrl: livePublicUrl }] : []));
+    const normRegion = normalizeClientRegion(l.region || (String(l.id || '').startsWith('au') ? 'AU' : String(l.id || '').startsWith('us') ? 'US' : (String(l.id || '').startsWith('dubai') || String(l.id || '').startsWith('db')) ? 'DUBAI' : 'TN'));
     for (const h of hist) {
       rows.push({
         leadId: l.id,
         businessName: l.businessName,
+        region: normRegion,
         city: l.city || '',
         liveUrl: sanitizePublicClientUrl(h.liveUrl || livePublicUrl),
         to: h.to || l.lastSentEmail || l.email || '',
@@ -3257,7 +3278,7 @@ window.openSentEmailsProofModal = async function openSentEmailsProofModal() {
     const gmailBlockedByDns = dns && !dns.gmailDeliveryReady;
 
     modal.innerHTML = `
-      <div class="studio-modal-card" style="max-width:900px;width:96%;max-height:88vh;overflow-y:auto;">
+      <div class="studio-modal-card" style="max-width:960px;width:96%;max-height:88vh;overflow-y:auto;">
         <div class="studio-modal-head">
           <div>
             <div style="font-size:0.7rem;font-weight:800;letter-spacing:0.06em;color:#6d28d9;text-transform:uppercase;">Sent Emails Report</div>
@@ -3299,6 +3320,7 @@ window.openSentEmailsProofModal = async function openSentEmailsProofModal() {
               <tr>
                 <th>#</th>
                 <th>Business &amp; Website</th>
+                <th>Location</th>
                 <th>Client Email</th>
                 <th>Sent Time</th>
                 <th>Delivery Status</th>
@@ -3307,9 +3329,10 @@ window.openSentEmailsProofModal = async function openSentEmailsProofModal() {
             </thead>
             <tbody>
               ${dispatches.length === 0
-                ? `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--ink-muted);">No emails sent yet.</td></tr>`
+                ? `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--ink-muted);">No emails sent yet.</td></tr>`
                 : dispatches.map((d, idx) => {
                     const safeUrl = sanitizePublicClientUrl(d.liveUrl);
+                    const loc = formatDispatchLocationBadge(d.region, d.city);
                     const matchedImap = imapMsgs.find(m => String(m.to || '').toLowerCase().includes(String(d.to || '').toLowerCase()));
                     const matchedLog = logs.find(lg => String(lg.to || '').toLowerCase() === String(d.to || '').toLowerCase() && lg.leadId === d.leadId);
                     const statusBadge = matchedImap || (d.smtpOk && matchedLog && matchedLog.billionMailSentSynced)
@@ -3327,6 +3350,10 @@ window.openSentEmailsProofModal = async function openSentEmailsProofModal() {
                           <div style="margin-top:4px;">
                             <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener" title="${escapeHtml(safeUrl)}" style="display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;background:rgba(16,185,129,0.12);color:#047857;font-size:0.71rem;font-weight:700;text-decoration:none;">🌐 Open Website ↗</a>
                           </div>
+                        </td>
+                        <td>
+                          <span style="display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;background:rgba(109,40,217,0.09);color:#5b21b6;font-size:0.72rem;font-weight:700;white-space:nowrap;">${escapeHtml(loc.label)}</span>
+                          ${loc.cityNote ? `<div style="font-size:0.69rem;color:var(--ink-muted);margin-top:2px;">${escapeHtml(loc.cityNote)}</div>` : ''}
                         </td>
                         <td><span style="font-weight:700;color:var(--ink);">${escapeHtml(d.to)}</span></td>
                         <td style="white-space:nowrap;font-size:0.76rem;">${escapeHtml(d.sentAt || '—')}</td>
@@ -3374,7 +3401,8 @@ function buildBillionMailProofSummaryText() {
     ''
   ];
   dispatches.forEach((d, idx) => {
-    lines.push(`${idx + 1}. *${d.businessName}*`);
+    const loc = formatDispatchLocationBadge(d.region, d.city);
+    lines.push(`${idx + 1}. *${d.businessName}* (${loc.label})`);
     lines.push(`   • Client Email: ${d.to}`);
     lines.push(`   • Sent Time: ${d.sentAt || 'Sent'}`);
     lines.push(`   • Client Opened: ${d.emailStatus === 'viewed' ? 'Yes' : 'Not Yet'}`);
@@ -5131,7 +5159,8 @@ function renderNotificationsList(list = [], scheduledReminders = []) {
                 <td style="text-align:center;font-weight:800;color:#6d28d9;">${idx + 1}</td>
                 <td>
                   <strong style="font-size:0.82rem;color:var(--ink);">${escapeHtml(r.businessName)}</strong>
-                  ${r.email ? `<div style="font-size:0.7rem;color:var(--ink-muted);">${escapeHtml(r.email)}</div>` : ''}
+                  <div style="margin-top:2px;"><span style="display:inline-block;padding:1px 7px;border-radius:999px;background:rgba(109,40,217,0.09);color:#5b21b6;font-size:0.66rem;font-weight:700;">${escapeHtml(formatDispatchLocationBadge(r.region).label)}</span></div>
+                  ${r.email ? `<div style="font-size:0.7rem;color:var(--ink-muted);margin-top:2px;">${escapeHtml(r.email)}</div>` : ''}
                 </td>
                 <td>${viewedCell}</td>
                 <td style="font-size:0.74rem;font-weight:600;color:var(--ink);white-space:nowrap;">${escapeHtml(r.viewedTime)}</td>
