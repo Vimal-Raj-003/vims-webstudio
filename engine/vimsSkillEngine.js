@@ -2335,6 +2335,14 @@ async function persistLocalSiteAssets(lead, repoDir) {
       }
     }
   }
+  if (!localLogoUrl) {
+    try {
+      const cachedLogo = fs.readdirSync(assetsDir).find((f) => /^logo\.(png|jpg|jpeg|webp|svg)$/i.test(f));
+      if (cachedLogo && fs.statSync(path.join(assetsDir, cachedLogo)).size >= 200) {
+        localLogoUrl = `/hosted/${lead.slug}/assets/${cachedLogo}?v=${assetVer}`;
+      }
+    } catch (e) {}
+  }
 
   const localPhotos = [];
   const rawRealPhotos = Array.isArray(audit.realPhotos) ? audit.realPhotos : [];
@@ -2413,11 +2421,18 @@ async function persistLocalSiteAssets(lead, repoDir) {
       return bw * bh - aw * ah;
     });
 
+  let consecutiveOfficialFails = 0;
   for (let i = 0; i < sortedRealPhotos.length && localPhotos.length < 10; i++) {
     const ph = sortedRealPhotos[i];
     if (!ph || !ph.rawUrl) continue;
     const asset = await proxyBusinessAsset(ph.rawUrl, audit.finalUrl || lead.oldWebsiteUrl || '');
-    if (asset && asset.buffer && isOfficialSiteShowcaseBuffer(asset.buffer)) {
+    if (!asset || !asset.buffer || !asset.buffer.length) {
+      consecutiveOfficialFails++;
+      if (consecutiveOfficialFails >= 3) break;
+      continue;
+    }
+    consecutiveOfficialFails = 0;
+    if (isOfficialSiteShowcaseBuffer(asset.buffer)) {
       const ext = extFromMime(asset.contentType, ph.rawUrl);
       if (ext === '.svg' || /^\s*<svg/i.test(asset.buffer.slice(0, 120).toString('utf8'))) continue;
       const dims = getImageDimensions(asset.buffer) || {};
@@ -2550,7 +2565,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
   }
 
   lead.localAssets = {
-    logoUrl: localLogoUrl || audit.logoProxyUrl || '',
+    logoUrl: localLogoUrl || '',
     photos: localPhotos,
     heroSlotPhotos: heroSlotPhotos.filter(Boolean),
     itemSlotPhotos

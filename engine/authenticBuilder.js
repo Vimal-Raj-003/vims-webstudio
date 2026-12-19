@@ -1344,7 +1344,7 @@ function trimCrispCopy(txt, maxLen = 195) {
   const spIdx = cut.lastIndexOf(' ');
   let trimmed = (spIdx > 80 ? cut.slice(0, spIdx) : cut).replace(/[,;:\-–]+$/, '').trim();
   for (let k = 0; k < 2; k++) {
-    trimmed = trimmed.replace(/\s+(?:in|of|at|for|to|by|on|with|from|into|well-appointed|and|or|&|the|a|an|that|which|showcasing|featuring|including|offering|delivering|deliver|serving|hallmarked)$/i, '').replace(/[,;:\-–]+$/, '').trim();
+    trimmed = trimmed.replace(/\s+(?:in|of|at|for|to|by|on|with|from|into|well-appointed|and|or|&|the|a|an|that|which|who|where|is|are|was|were|well|also|showcasing|featuring|including|offering|delivering|deliver|serving|hallmarked)$/i, '').replace(/[,;:\-–]+$/, '').trim();
   }
   return trimmed + '.';
 }
@@ -1520,8 +1520,10 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const extractedParas = Array.isArray(audit.aboutParagraphs)
     ? audit.aboutParagraphs.filter((x) => x && x.length >= 55 && x.length <= 380 && !junkCopyRe.test(x))
     : [];
-  const cleanMetaDesc = (audit.metaDescription && audit.metaDescription.length >= 45 && audit.metaDescription.length <= 320 && !/wordpress|just another|lorem ipsum/i.test(audit.metaDescription) && !junkCopyRe.test(audit.metaDescription))
-    ? String(audit.metaDescription).trim()
+  const rawMeta = String(audit.metaDescription || '').trim();
+  const isHospitalityMetaRelevant = recipe.vertical !== 'hospitality' || /\b(hotel|stay|rooms?|suites?|resort|residency|lodge|hospitality|banquet|dining|tariff)\b/i.test(rawMeta);
+  const cleanMetaDesc = (rawMeta.length >= 45 && rawMeta.length <= 320 && !/wordpress|just another|lorem ipsum/i.test(rawMeta) && !junkCopyRe.test(rawMeta) && isHospitalityMetaRelevant)
+    ? rawMeta
     : '';
   const heroLeadRaw = customEdits.intro || trimCrispCopy(cleanMetaDesc || content.intro, customEdits.compactCopy ? 140 : 240);
   const heroLeadCopy = applyWordSwaps(heroLeadRaw);
