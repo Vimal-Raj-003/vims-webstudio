@@ -175,6 +175,8 @@ function isQualityProductOrShowcaseBuffer(buf) {
     if (width < 240 || height < 180) return false;
     const ratio = width / height;
     if (ratio > 2.65 || ratio < 0.42) return false;
+    const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47;
+    if (isPng && width * height >= 350000 && (buf.length / (width * height)) < 0.075) return false;
   }
   return true;
 }

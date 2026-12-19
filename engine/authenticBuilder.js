@@ -1245,14 +1245,21 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     : [];
 
   const tagsCycle = ['Signature', 'Popular', 'Custom', 'Signature', 'Popular', 'Custom'];
+  const usedCardPhotoUrls = new Set();
   const offerings = [];
   for (let i = 0; i < 6; i++) {
     const tpl = content.offerings[i % content.offerings.length];
-    const scrapedPhotoForCard = (i === 0)
-      ? (wideOfficialPhotos.find((ph) => Number(ph.width || 0) / Math.max(1, Number(ph.height || 1)) <= 2.1) || itemSlotPhotos[0] || cardOfficialPool[0] || cleanScrapedPhotos[0])
-      : (cardOfficialPool.length
-        ? cardOfficialPool[(i - 1) % cardOfficialPool.length]
-        : cleanScrapedPhotos[i]);
+    let scrapedPhotoForCard = null;
+    if (i === 0) {
+      scrapedPhotoForCard = wideOfficialPhotos.find((ph) => Number(ph.width || 0) / Math.max(1, Number(ph.height || 1)) <= 2.1) || itemSlotPhotos[0] || cardOfficialPool[0] || cleanScrapedPhotos[0];
+    } else {
+      const nextOfficial = cardOfficialPool.find((ph) => ph?.url && !usedCardPhotoUrls.has(String(ph.url).split('?')[0]));
+      if (nextOfficial) {
+        scrapedPhotoForCard = nextOfficial;
+      } else if (!itemSlotPhotos[i]?.url) {
+        scrapedPhotoForCard = cleanScrapedPhotos.find((ph) => ph?.url && !usedCardPhotoUrls.has(String(ph.url).split('?')[0])) || null;
+      }
+    }
     const photoLabel = cleanScrapedProductLabel(scrapedPhotoForCard?.alt, lead.businessName);
     const cardFromSite = scrapedCards[i];
     const candidateTitle = cardFromSite?.title || photoLabel || tpl.title;
@@ -1271,6 +1278,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     } else if (photoList.length > 0) {
       matchedPhoto = photoList[i % photoList.length]?.url || '';
     }
+    if (matchedPhoto) usedCardPhotoUrls.add(String(matchedPhoto).split('?')[0]);
     const matchedRatio = (scrapedPhotoForCard?.width && scrapedPhotoForCard?.height)
       ? (Number(scrapedPhotoForCard.width) / Number(scrapedPhotoForCard.height))
       : 1.5;

@@ -2269,7 +2269,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
   const markerFile = path.join(assetsDir, '.vertical_lock');
   const manifestFile = path.join(assetsDir, '.asset_manifest.json');
   const prevVertical = fs.existsSync(markerFile) ? fs.readFileSync(markerFile, 'utf8').trim() : '';
-  const verticalOrVersionChanged = prevVertical !== `${recipe.vertical}:v14_regional_overlays`;
+  const verticalOrVersionChanged = prevVertical !== `${recipe.vertical}:v15_clean_png_and_dedup`;
   let prevManifest = {};
   try {
     if (!verticalOrVersionChanged && fs.existsSync(manifestFile)) {
@@ -2286,7 +2286,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
     if (verticalOrVersionChanged && fs.existsSync(manifestFile)) {
       fs.unlinkSync(manifestFile);
     }
-    fs.writeFileSync(markerFile, `${recipe.vertical}:v14_regional_overlays`, 'utf8');
+    fs.writeFileSync(markerFile, `${recipe.vertical}:v15_clean_png_and_dedup`, 'utf8');
   } catch (e) {}
 
   // Prioritize wide official banners / showroom shots FIRST (not tileable site_bg textures), then real 4:5 / 1:1 product photos!
