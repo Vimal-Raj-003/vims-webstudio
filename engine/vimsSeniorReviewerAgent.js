@@ -870,10 +870,14 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
     try {
       const mPath = path.join(repoDir, 'assets', '.asset_manifest.json');
       const curManifest = JSON.parse(fs.readFileSync(mPath, 'utf8') || '{}');
-      const badDishRe = /1601050690597|1589119908995|1517433670267|1610030469983|1583391733956|1595777457583|1606722590583|1567401893414|hebbarskitchen|vegrecipesofindia|indianhealthyrecipes|tarladalal|archanaskitchen/i;
+      const regUp = String(lead.region || 'TN').toUpperCase().trim();
+      const bizLow = `${lead.businessName || ''} ${lead.category || ''}`.toLowerCase();
+      const badDishRe = /1601050690597|1589119908995|1517433670267|1610030469983|1583391733956|1595777457583|1606722590583|1567401893414|ezeebits|common-popup|hebbarskitchen|vegrecipesofindia|indianhealthyrecipes|tarladalal|archanaskitchen/i;
       let purgedMismatch = 0;
       for (const [assetFile, srcUrl] of Object.entries(curManifest)) {
-        if (badDishRe.test(String(srcUrl || ''))) {
+        const isYachtOnTnTravel = recipe.vertical === 'travel_tourism' && regUp === 'TN' && /1567899378494|1512453979798|1507525428034|yacht|cruise|desert/i.test(String(srcUrl || ''));
+        const isWrongWesternSweet = (recipe.vertical === 'indian_sweets_mithai' || recipe.vertical === 'bakery') && regUp !== 'TN' && !/\b(indian|mithai|mysore|halwa|laddu|krishna|murugan)\b/i.test(bizLow) && /Mysore-Pak|kaju-katli|19151506|5992272|8887052|5878321/i.test(String(srcUrl || ''));
+        if (badDishRe.test(String(srcUrl || '')) || isYachtOnTnTravel || isWrongWesternSweet) {
           const fullAsset = path.join(repoDir, 'assets', assetFile);
           if (fs.existsSync(fullAsset)) fs.unlinkSync(fullAsset);
           delete curManifest[assetFile];

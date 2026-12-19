@@ -261,7 +261,7 @@ function getGlobalTaxAndCurrencyConfig(regionCode = 'TN') {
 // • Hospital + Pharmacy -> BOTH Slot Booking + Medicine Cart + Prescription Upload + Admin!
 // • Simple Info / Notary / Brochure Desk -> Lightweight Enquiry + Alerts ONLY (Admin OFF, Cart OFF)!
 // ============================================================================
-function analyzeBackendRecipe(lead = {}) {
+function analyzeBackendRecipe(lead = {}, recipeArg = null) {
   const audit = lead.liveAuditData || {};
   const scrapedText = [
     ...(audit.extractedHeadings || []),
@@ -272,7 +272,7 @@ function analyzeBackendRecipe(lead = {}) {
   const typedBackendNote = (ov && typeof ov.customBackendText === 'string') ? ov.customBackendText.trim() : '';
 
   const fullText = `${lead.businessName || ''} ${lead.category || ''} ${lead.customInstruction || ''} ${typedBackendNote} ${lead.oldWebsiteUrl || ''} ${scrapedText}`.toLowerCase();
-  const vertical = lead.frontendRecipe?.vertical || '';
+  const vertical = recipeArg?.vertical || lead.frontendRecipe?.vertical || '';
 
   // 1. Detect Simple Info / Visiting-Card / Brochure-Only Businesses (Should NOT get bloated Admin/Cart!)
   const isSimpleInfoOffice =
@@ -283,38 +283,42 @@ function analyzeBackendRecipe(lead = {}) {
   // Includes retail verticals PLUS hybrid cases like "Hospital + Online Pharmacy/Medicines" or "Restaurant + Online Takeaway"!
   const retailVerticals = new Set([
     'grocery', 'silk_sarees_handloom', 'boutique', 'indian_sweets_mithai', 'bakery', 'jewellery', 'florist', 'deli_sub_cafe', 'restaurant',
-    'perfume_cosmetics', 'electronics_appliances', 'furniture_decor', 'seafood_agro_food', 'musical_instruments', 'handicrafts_gifts'
+    'perfume_cosmetics', 'electronics_appliances', 'furniture_decor', 'seafood_agro_food', 'musical_instruments', 'handicrafts_gifts',
+    'catering_events_food', 'pharmacy_diagnostic_lab'
   ]);
   const mentionsEcommerceOrPharmacy =
-    /pharmacy|medicine|medicines|medical\s*store|chemist|drug\s*store|order\s*online|e-?commerce|buy\s*online|cart\b|shopping|supermarket|grocery|maligai|payaru|saree|pattu|kanchipuram|handloom|silks|churidar|boutique|bakery|cake|sweet|mithai|mysurpa|halwa|laddu|savories|perfume|oud\b|appliance|seafood|furniture|optical\s*store|pet\s*supplies|musical|veena|violin|guitar|crochet|handicraft/.test(fullText);
+    /pharmacy|medicine|medicines|medical\s*store|chemist|drug\s*store|order\s*online|e-?commerce|buy\s*online|cart\b|shopping|supermarket|grocery|maligai|payaru|saree|pattu|kanchipuram|handloom|silks|churidar|boutique|bakery|cake|sweet|mithai|mysurpa|halwa|laddu|savories|perfume|oud\b|appliance|seafood|furniture|optical\s*store|pet\s*supplies|musical|veena|violin|guitar|crochet|handicraft|catering/.test(fullText);
 
   let hasCommerceCart = !isSimpleInfoOffice && (retailVerticals.has(vertical) || mentionsEcommerceOrPharmacy);
 
   // 3. Detect Time-Slot / Room / Table Booking Capability (BS-06)
   const bookingVerticals = new Set([
     'healthcare', 'dental_optical', 'pet_veterinary', 'hospitality',
-    'salon', 'fitness_sports', 'restaurant', 'travel_tourism', 'wellness_advisory'
+    'salon', 'fitness_sports', 'restaurant', 'travel_tourism', 'wellness_advisory',
+    'wedding_photography_events', 'pharmacy_diagnostic_lab', 'catering_events_food'
   ]);
   const mentionsBooking =
-    /hospital|clinic|doctor|dental|scan|diagnostic|hotel|resort|residency|lodge|salon|spa\b|makeup|restaurant|dining|tour|safari|appointment|booking|slot\b|check-?in|wellness|advisory\s*desk|consultation/.test(fullText);
+    /hospital|clinic|doctor|dental|scan|diagnostic|hotel|resort|residency|lodge|salon|spa\b|makeup|restaurant|dining|tour|safari|appointment|booking|slot\b|check-?in|wellness|advisory\s*desk|consultation|photography|sleeper\s*bus/.test(fullText);
 
   let hasSlotBooking = !isSimpleInfoOffice && (bookingVerticals.has(vertical) || mentionsBooking);
 
   // 4. Detect B2B / Project Quotation CRM Capability (BS-07)
   const quoteVerticals = new Set([
     'home_trades', 'real_estate_interior', 'automotive',
-    'events_signage_media', 'tech', 'industrial', 'legal_finance'
+    'events_signage_media', 'tech', 'industrial', 'legal_finance',
+    'parcel_courier_logistics', 'building_materials_hardware', 'solar_cctv_power'
   ]);
   let hasQuoteCrm = !isSimpleInfoOffice && !hasCommerceCart && !hasSlotBooking && (quoteVerticals.has(vertical) || /quote|rfq|crm|lead\s*pipeline/.test(fullText));
 
   // 5. Detect Attachment / Prescription / Spec Upload Capability (BS-09)
   // NEVER show "Upload Doctor Prescription" on tech, wellness advisory, salon, hotel, or non-medical sites!
   const isClinicalOrPharmacy =
-    ['healthcare', 'dental_optical'].includes(vertical) ||
+    ['healthcare', 'dental_optical', 'pharmacy_diagnostic_lab'].includes(vertical) ||
     (['grocery', 'general_commercial'].includes(vertical) && /\b(pharmacy|chemist|medical\s*store|medicine\s*shop)\b/.test(fullText));
   const isEngineeringSpec =
-    ['events_signage_media', 'real_estate_interior', 'industrial', 'home_trades'].includes(vertical) &&
-    /\b(print|signage|cnc|architect|interior|roofing|builder|fabrication)\b/.test(fullText);
+    ['building_materials_hardware', 'solar_cctv_power'].includes(vertical) ||
+    (['events_signage_media', 'real_estate_interior', 'industrial', 'home_trades'].includes(vertical) &&
+    /\b(print|signage|cnc|architect|interior|roofing|builder|fabrication|boq|hardware|solar|cement|plywood)\b/.test(fullText));
   let hasFileUpload = isClinicalOrPharmacy || isEngineeringSpec;
   const uploadLabel = isClinicalOrPharmacy
     ? 'Upload Doctor Prescription / Clinical Report (Optional)'

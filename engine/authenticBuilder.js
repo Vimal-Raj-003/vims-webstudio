@@ -701,6 +701,178 @@ function buildHumanBrandContent(lead, recipe, cityShort, loc, cleanPhoneOverride
         ['Individually labelled sub box lunches packed with chips, pickle spear, and fresh-baked cookie for teams & meetings.', ['Labelled Per Guest', '10 to 200+ Boxes', 'On-Time Office Delivery']],
         ['Crowd-pleasing giant sub platters, side salads, dessert trays, and chilled drinks for game days & events.', ['Serves 8–25 Per Platter', 'Veg & Classic Assortment', 'Easy Same-Day Preorder']]
       ]
+    },
+
+    travel_tourism: {
+      headline: String(lead.region || 'TN').toUpperCase() === 'TN'
+        ? `Dependable Coaches, Express Parcel & Guided Tours from ${cityShort}`
+        : `Curated Journeys, Executive Fleet & Holiday Desk in ${cityShort}`,
+      intro: String(lead.region || 'TN').toUpperCase() === 'TN'
+        ? `${biz} connects commuters, families, and commercial parcel senders across ${cityShort} with punctual AC coaches, tracked daily parcel hubs, and curated regional tours.`
+        : `${biz} designs tailored holiday packages, airport transfers, private coach charters, and seamless 24×7 travel assistance for guests from ${cityShort}.`,
+      pillars: [
+        { icon: SVG.shield, title: 'Direct Zero-Fee Booking', desc: `Transparent published fares with zero middleman surcharge when booked directly via ${biz}.` },
+        { icon: SVG.clock, title: 'Punctual Departures', desc: `Live schedule tracking, clear boarding points, and responsive dispatch desk in ${cityShort}.` },
+        { icon: SVG.award, title: legacy, desc: 'Well-maintained fleet, verified drivers, and trusted multi-city passenger & cargo service.' },
+        { icon: SVG.users, title: '24×7 Travel Support', desc: 'Instant boarding assistance, itinerary updates, and group coordination on call & WhatsApp.' }
+      ],
+      process: [
+        { step: '01', title: 'Select Route, Fleet or Package', desc: 'Pick your travel date, boarding city, parcel destination, or family tour package.' },
+        { step: '02', title: 'Instant Fare Confirmation', desc: 'Our desk shares confirmed seats, luggage/parcel rates, or vehicle tariffs immediately.' },
+        { step: '03', title: 'Smooth Boarding & Dispatch', desc: `Priority support from pickup to arrival across all connected hubs from ${cityShort}.` }
+      ],
+      offeringsDesc: [
+        [`Reliable fleet routes and curated packages operating daily from ${cityShort} with transparent pricing.`, ['Direct Official Fares', 'Verified Crew & Fleet', '24×7 Desk Support']],
+        [`Punctual dispatch and comfortable transit services tailored for passengers and businesses in ${cityShort}.`, ['Scheduled Departures', 'GPS Live Tracking', 'Easy Confirmation']],
+        ['Clean, well-maintained vehicles with courteous, experienced drivers for local and outstation journeys.', ['Outstation & Airport Drops', 'Upfront Per-Km Tariff', 'AC Cabin Comfort']],
+        [`Thoughtfully planned regional tour itineraries covering heritage sites, hills, and family getaways.`, ['Custom Group Dates', 'Hotel & Transfer Options', 'Guided Support']],
+        [`Dedicated ticketing, document guidance, and seamless holiday assistance with transparent charges.`, ['Fast Processing', 'Clear Checklist', 'Dedicated Coordinator']],
+        [`Tailored corporate group transfers, bulk bookings, and scheduled multi-stop transport from ${cityShort}.`, ['Corporate Billing Available', 'Dedicated Manager', 'Timely Pickup']]
+      ]
+    },
+
+    parcel_courier_logistics: {
+      headline: `Fast Tracked Parcels, Express Cargo & Freight Across ${cityShort}`,
+      intro: `${biz} provides overnight commercial parcel hubs, tracked courier dispatch, safe packing, and scheduled multi-city freight out of ${cityShort}.`,
+      pillars: [
+        { icon: SVG.clock, title: 'Overnight Express Hubs', desc: 'Morning delivery across major southern & interstate trade hubs.' },
+        { icon: SVG.shield, title: 'Barcode Tracked Cargo', desc: 'Signed waybills, tamper-safe handling, and live dispatch updates.' },
+        { icon: SVG.award, title: legacy, desc: `Trusted by traders, shops, and families across ${cityShort}.` },
+        { icon: SVG.users, title: 'Monthly Corporate Accounts', desc: 'Consolidated GST billing and doorstep pickup for bulk shippers.' }
+      ],
+      process: [
+        { step: '01', title: 'Book Parcel or Pickup', desc: 'Share weight, carton count, pickup address, and destination hub.' },
+        { step: '02', title: 'Waybill & Safe Loading', desc: 'Barcoded slip issued immediately with weatherproof compartment loading.' },
+        { step: '03', title: 'Morning Hub Delivery', desc: 'Delivered promptly to destination branch or receiver doorstep with POD.' }
+      ],
+      offeringsDesc: [
+        [`Daily scheduled overnight parcel trucks connecting ${cityShort} to major trade markets and hubs.`, ['Overnight Transit', 'Tamper-Safe Sealed Load', 'Barcode Receipt']],
+        [`Organized hub-to-hub sorting warehouses keeping fragile cartons, textiles, and machinery safe.`, ['Palletized Safe Handling', 'Hub Pickup & Door Delivery', 'Damage-Free Care']],
+        [`Same-day urgent document envelopes and compact parcel couriers within city & neighbouring districts.`, ['Priority Dispatch', 'OTP / Signed POD', 'Live Status Updates']],
+        [`Combined passenger-coach luggage and express priority parcel holds on daily routes.`, ['Fastest Overnight Windows', 'Convenient Boarding Hubs', 'Zero Delay']],
+        [`Trained crew for full home shifting, office relocation, and shock-proof bubble & corrugated wrapping.`, ['Multi-Layer Packing', 'Trained Loading Crew', 'Transit Insurance Option']],
+        [`Flexible corporate rate cards, dedicated account desk, and monthly GST invoicing for B2B shippers.`, ['Volume Weight Discounts', 'Monthly Consolidated Bill', 'Priority Pickup Slot']]
+      ]
+    },
+
+    catering_events_food: {
+      headline: `Grand Wedding Catering, Fresh Feasts & Live Counters in ${cityShort}`,
+      intro: `${biz} delivers hygienic marriage banquets, traditional meals, corporate lunch boxes, and live culinary counters for events of every size in ${cityShort}.`,
+      pillars: [
+        { icon: SVG.award, title: 'Master Kitchen Craft', desc: 'Authentic spices, farm-fresh ingredients, and consistent taste at every event scale.' },
+        { icon: SVG.shield, title: '100% Hygienic Prep', desc: 'FSSAI-compliant modern kitchens, spotless vessels, and gloved uniformed serving staff.' },
+        { icon: SVG.clock, title: 'Punctual Venue Setup', desc: 'On-time thermal food containers and counter setup before guests arrive.' },
+        { icon: SVG.users, title: '50 to 2,000+ Guests', desc: `Custom menus for weddings, housewarmings, and corporate gatherings across ${cityShort}.` }
+      ],
+      process: [
+        { step: '01', title: 'Choose Menu & Guest Count', desc: 'Select traditional leaf meals, buffet spreads, biryani buckets, or meal boxes.' },
+        { step: '02', title: 'Complimentary Menu Tasting', desc: 'Finalize spice levels, sweets, live counters, and serving crew count.' },
+        { step: '03', title: 'Full-Service Venue Delivery', desc: 'On-time steaming setup, attentive hospitality, and spotless post-event clearance.' }
+      ],
+      offeringsDesc: [
+        [`Lavish wedding & reception buffets featuring multi-course starters, mains, desserts, and uniformed service.`, ['100 to 2,000+ Guests', 'Live Serving Team', 'Custom Floral Chafing Setup']],
+        [`Authentic banana-leaf feasts and regional thali spreads prepared fresh for auspicious morning & lunch functions.`, ['Pure Ghee & Fresh Produce', 'Veg & Non-Veg Counters', 'Punctual Muhurtham Timing']],
+        [`Aromatic celebration biryani buckets, slow-cooked in brass vessels for family parties and corporate lunches.`, ['Available 5kg to 100+ Plates', 'Raita & Gravy Included', 'Hot Thermal Containers']],
+        [`Hygienic compartment meal trays and snack boxes tailored for office conferences and school events.`, ['Individually Sealed Trays', 'Custom Budget Tiers', 'On-Time Morning Drop']],
+        [`Interactive live dosa, chaat, grill, mocktail, and hot jalebi counters prepared right in front of guests.`, ['Trained Live Chefs', 'Fresh Batch Counter', 'Zero Mess Setup']],
+        [`Curated engagement, baby-shower, and housewarming menus with private tasting sessions beforehand.`, ['Menu Customization', 'Pure Veg Kitchen Option', 'Direct Coordinator']]
+      ]
+    },
+
+    wedding_photography_events: {
+      headline: `Timeless Candid Photography, Cinema Films & Event Styling in ${cityShort}`,
+      intro: `${biz} captures heartfelt candid weddings, 4K cinema highlights, luxury floral mandap decor, and heirloom albums across ${cityShort}.`,
+      pillars: [
+        { icon: SVG.award, title: 'Award-Worthy Storytelling', desc: 'Natural candid expressions captured with full-frame cinema cameras and prime lenses.' },
+        { icon: SVG.clock, title: 'Fast Gallery & Same-Day Edit', desc: 'Sneak-peek reels within 48 hours and lifetime cloud gallery backups.' },
+        { icon: SVG.sparkles, title: 'Bespoke Stage & Decor', desc: 'Custom floral mandaps, ambient lighting, and photography-ready colour palettes.' },
+        { icon: SVG.users, title: 'All-In-One Creative Crew', desc: `Candid, traditional, drone, and cinema teams coordinated seamlessly in ${cityShort}.` }
+      ],
+      process: [
+        { step: '01', title: 'Check Date & Portfolio', desc: 'Share your wedding/event dates, venue city, and preferred film & album style.' },
+        { step: '02', title: 'Custom Crew Proposal', desc: 'Choose 2-day candid + traditional packages or full venue decor bundles.' },
+        { step: '03', title: 'Coverage & Heirloom Delivery', desc: 'Relax while our crew shoots effortlessly and delivers handcrafted flush-mount albums.' }
+      ],
+      offeringsDesc: [
+        [`Emotion-rich candid wedding stills and full muhurtham ritual coverage with 2–4 specialist photographers.`, ['Candid + Traditional Team', '4K Drone Aerial Shots', 'Same-Day Highlight Reel']],
+        [`Custom fresh-flower mandapams, pastel reception stages, and warm tungsten lighting setups.`, ['On-Site Florist & Rigging', 'Custom Theme Palette', 'Camera-Friendly Lighting']],
+        [`Complete sangeet, reception stage, LED wall, concert sound, and ambience production.`, ['Turnkey Production Crew', 'Seamless Timeline', 'Zero Vendor Stress']],
+        [`Scenic pre-wedding, maternity, and destination couple portraits shot at golden hour.`, ['Wardrobe & Pose Guidance', 'Location Scouting', 'Fine Art Retouching']],
+        [`Macro storytelling reels of bridal jewellery, silk drapes, mehndi, and family portraits.`, ['Vertical Instagram Reels', 'Editorial Grade Colour', 'Family Group Organization']],
+        [`End-to-end event coordination managing artists, catering timelines, and guest hospitality.`, ['Dedicated Event Director', 'Vendor Coordination', 'Transparent Package Sheet']]
+      ]
+    },
+
+    building_materials_hardware: {
+      headline: `Genuine Cement, TMT Steel, Plywood & Hardware Supply in ${cityShort}`,
+      intro: `${biz} supplies top-brand cement, structural steel, waterproof plywood, exterior paints, and contractor hardware delivered straight to sites in ${cityShort}.`,
+      pillars: [
+        { icon: SVG.shield, title: '100% Genuine Branded Stock', desc: 'Factory-sealed bags, ISI-certified steel, and verified dealer batch invoices.' },
+        { icon: SVG.clock, title: 'Same-Day Site Dispatch', desc: `Dedicated pickup trucks & tippers delivering right to your construction plot in ${cityShort}.` },
+        { icon: SVG.award, title: legacy, desc: 'Trusted by civil contractors, architects, and homeowners for honest weighment.' },
+        { icon: SVG.users, title: 'Upload BOQ for Bulk Quote', desc: 'Send your material list or engineer BOQ on WhatsApp/upload for instant wholesale pricing.' }
+      ],
+      process: [
+        { step: '01', title: 'Share Material List / BOQ', desc: 'Upload architect specification sheet or list cement, steel, plywood, or paints.' },
+        { step: '02', title: 'Instant Wholesale Quote', desc: `Our ${cityShort} trade desk replies with brand options, GST total & truck slot.` },
+        { step: '03', title: 'Direct Plot Delivery', desc: 'Weighed & verified goods unloaded neatly at your building site on time.' }
+      ],
+      offeringsDesc: [
+        [`Heavy-duty branded drills, grinders, fasteners, locks, and contractor hand tools ready in stock.`, ['Original Brand Warranty', 'Spare Bits & Blades', 'Bulk Contractor Packs']],
+        [`Marine BWP plywood, teak veneers, decorative laminates, and termite-resistant door frames.`, ['ISI 710 Marine Grade', 'Shade Card Guidance', 'Exact Sheet Cutting']],
+        [`Fresh-date PPC/OPC cement bags and earthquake-resistant TMT steel bars straight from mill stock.`, ['Fresh Mill Dates', 'Exact Bundle Weighment', 'Credit Terms for Builders']],
+        [`Dedicated estimation desk helping homeowners & engineers pick right flooring, waterproofing & adhesives.`, ['Brand Comparison Advice', 'Zero Hidden Wastage', 'GST Tax Invoice']],
+        [`Modern concealed faucets, ceramic basins, PVC/CPVC plumbing pipes, and waterproofing chemicals.`, ['10-Year Leak Warranty', 'Complete Bathroom Sets', 'Plumber Coordination']],
+        [`Dedicated fleet of mini-trucks and tippers ensuring zero project downtime across ${cityShort}.`, ['GPS Dispatch Tracking', 'Scheduled Unloading', 'Dedicated Trade Counter']]
+      ]
+    },
+
+    solar_cctv_power: {
+      headline: `Rooftop Solar, Inverter Backup & Smart CCTV Security in ${cityShort}`,
+      intro: `${biz} engineers high-yield rooftop solar plants, sine-wave inverter battery backups, and 24×7 night-vision CCTV systems with mobile app viewing across ${cityShort}.`,
+      pillars: [
+        { icon: SVG.shield, title: '25-Year Solar Panel Warranty', desc: 'Tier-1 monocrystalline PERC / TOPCon modules installed by certified technicians.' },
+        { icon: SVG.award, title: 'HD Night-Vision CCTV', desc: 'Crystal-clear IP cameras with instant smartphone alerts and cloud/NVR backup.' },
+        { icon: SVG.clock, title: 'Fast Neat Installation', desc: 'Zero messy cabling, proper earthing, lightning arrestor, and net-metering paperwork.' },
+        { icon: SVG.users, title: 'Free Site Power Audit', desc: `Roof shadow check, load sizing, and subsidy guidance anywhere in ${cityShort}.` }
+      ],
+      process: [
+        { step: '01', title: 'Book Free Site Inspection', desc: 'Our engineer checks monthly electricity bill, roof space, or camera blind spots.' },
+        { step: '02', title: 'Custom kW / Camera Proposal', desc: 'Receive exact ROI payback chart, warranty sheets, and clean pricing.' },
+        { step: '03', title: '1-Day Installation & App Setup', desc: 'Installed cleanly with surge safety, mobile app login, and ongoing AMC support.' }
+      ],
+      offeringsDesc: [
+        [`On-grid and hybrid solar rooftop kits cutting monthly EB bills by up to 85% with net-metering.`, ['Tier-1 Monocrystalline', 'PM Surya Ghar / Subsidy Help', '25-Year Output Warranty']],
+        [`Outdoor colour night-vision CCTV dome & bullet cameras connected directly to your phone.`, ['Mobile Live Viewing', 'Motion Alerts & Audio', 'Clean Concealed Conduit']],
+        [`Pure sine-wave home UPS inverters, tall tubular batteries, and fast-charging lithium packs.`, ['Zero Power-Cut Flicker', '36–60 Month Warranty', 'Old Battery Exchange']],
+        [`Solar street lights, BLDC fans, and agricultural DC solar water pumps for farms & campuses.`, ['Heavy Duty Galvanized Mount', 'Zero Electricity Running Cost', 'Weatherproof IP67']],
+        [`Biometric attendance terminals, video door phones, and smart gate access for offices & apartments.`, ['Face + Fingerprint Logs', 'Mobile App Gate Unlock', 'Multi-Branch Sync']],
+        [`Preventive quarterly panel cleaning, battery water check, and NVR health servicing across ${cityShort}.`, ['Same-Day Breakdown Visit', 'Annual AMC Packages', 'Genuine Spares']]
+      ]
+    },
+
+    pharmacy_diagnostic_lab: {
+      headline: `100% Genuine Medicines, Express Dispatch & Accurate Lab Reports in ${cityShort}`,
+      intro: `${biz} ensures batch-verified prescription medicines, cold-chain insulin storage, automated blood testing, and early-morning home sample collection across ${cityShort}.`,
+      pillars: [
+        { icon: SVG.shield, title: 'Licensed Cold-Chain Pharmacy', desc: 'Strict temperature storage, verified expiry dates, and registered pharmacist guidance.' },
+        { icon: SVG.award, title: 'Automated Barcoded Lab', desc: 'Fully automated analyzers calibrated daily for reliable, doctor-trusted values.' },
+        { icon: SVG.clock, title: '2-Hour Express / Same-Day Reports', desc: `Prompt medicine delivery and WhatsApp PDF lab reports across ${cityShort}.` },
+        { icon: SVG.users, title: 'Upload Prescription Instantly', desc: 'Attach your prescription or test slip right here for immediate preparation & quote.' }
+      ],
+      process: [
+        { step: '01', title: 'Upload Prescription or Pick Tests', desc: 'Snap your doctor slip or choose full-body, diabetic, thyroid, or cardiac profiles.' },
+        { step: '02', title: 'Pharmacist Verification & Slot', desc: 'Qualified staff verify dosage availability and confirm delivery or home sample hour.' },
+        { step: '03', title: 'Doorstep Delivery & WhatsApp PDF', desc: 'Tamper-sealed medicine pack delivered fast, with clear digital lab reports.' }
+      ],
+      offeringsDesc: [
+        [`Genuine prescription tablets, chronic diabetes/cardiac refills, and refrigerated insulin stocks.`, ['Batch & Expiry Verified', 'Monthly Auto-Refill Desk', 'Registered Pharmacist Check']],
+        [`Preventive whole-body health panels covering CBC, lipid, liver, kidney, HbA1c, and vitamin profiles.`, ['Fasting Home Collection', 'Discounted Combo Packages', 'Doctor Review Ready']],
+        [`Calibrated automated hematology, thyroid (T3/T4/TSH), allergy, and culture pathology testing.`, ['Barcoded Sample Tracking', 'Same-Day WhatsApp PDF', 'Zero Crowding']],
+        [`High-clarity ultrasound, ECG, echo, and digital X-ray scheduling with zero waiting stress.`, ['Clean Comfortable Bays', 'Fast Specialist Film Report', 'Senior Citizen Priority']],
+        [`Authentic baby formula, orthopedic braces, BP/sugar monitors, and surgical dressings.`, ['Hospital Grade Brands', 'Walk-In & Online Cart', 'Clear MRP Savings']],
+        [`Trained sterile phlebotomists arriving at your doorstep from 6:30 AM across ${cityShort}.`, ['6:30 AM – 11:00 AM Slots', 'Sterile Single-Use Needles', 'Senior & Elder Care']]
+      ]
     }
   };
 
@@ -722,8 +894,8 @@ function buildHumanBrandContent(lead, recipe, cityShort, loc, cleanPhoneOverride
     return {
       title: spec.title,
       tag: spec.tag || 'Signature',
-      desc: pair[0],
-      specs: pair[1],
+      desc: spec.desc || pair[0],
+      specs: (Array.isArray(spec.specs) && spec.specs.length) ? spec.specs : pair[1],
       packSizes: spec.packSizes || null
     };
   });
@@ -921,12 +1093,15 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   if (lead.category) {
     lead.category = String(lead.category).replace(/(\bSpecialist\b\s*)+/gi, 'Specialist').replace(/^Auto-Match Industry Style\s*/i, '').trim();
   }
+  const regNorm = String(lead.region || 'TN').toUpperCase().trim();
   if (
     !lead.category ||
     /^specialist$/i.test(lead.category) ||
     /auto-match|established commercial|advisory services|sweets,\s*bakery\s*&\s*dining/i.test(lead.category) ||
+    (recipe.vertical === 'travel_tourism' && regNorm === 'TN' && /desert\s*safari|yacht/i.test(lead.category)) ||
+    (recipe.vertical === 'travel_tourism' && !/coach|desert|scenic/i.test(lead.category)) ||
     (recipe.vertical === 'indian_sweets_mithai' && /bakery|cake|patisserie/i.test(lead.category)) ||
-    (recipe.vertical !== 'healthcare' && recipe.vertical !== 'dental_optical' && /hospital|specialist\s*clinic|diagnostic\s*centre/i.test(lead.category))
+    (recipe.vertical !== 'healthcare' && recipe.vertical !== 'dental_optical' && recipe.vertical !== 'pharmacy_diagnostic_lab' && /hospital|specialist\s*clinic|diagnostic\s*centre/i.test(lead.category))
   ) {
     if (recipe.verticalLabel) {
       lead.category = recipe.verticalLabel;
@@ -2588,7 +2763,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           >
             <div class="lg:col-span-5 ${idx % 2 === 1 ? 'lg:order-2' : ''} aspect-[16/10] lg:aspect-[4/3] lg:self-center lg:m-4 lg:rounded-2xl overflow-hidden bg-slate-100 relative cursor-pointer" onclick="openItemModal(${idx})">
               ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" onerror="this.style.display='none'" />` : ''}
-              <span class="absolute top-4 left-4 px-3 py-1 rounded-full bg-slate-950/80 text-white text-[10.5px] font-extrabold uppercase tracking-wider">SUITE 0${idx + 1} • ${esc(card.tag)}</span>
+              <span class="absolute top-4 left-4 px-3 py-1 rounded-full bg-slate-950/80 text-white text-[10.5px] font-extrabold uppercase tracking-wider">${recipe.vertical === 'hospitality' ? `SUITE 0${idx + 1}` : (recipe.vertical === 'travel_tourism' ? `PACKAGE 0${idx + 1}` : `0${idx + 1}`)} • ${esc(card.tag)}</span>
             </div>
             <div class="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between">
               <div>
@@ -2602,7 +2777,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
                 </div>
               </div>
               <div class="no-print flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-200/70">
-                <button type="button" onclick="openItemModal(${idx})" class="text-xs font-extrabold text-slate-700 hover:underline">Inspect Suite &amp; Tariff →</button>
+                <button type="button" onclick="openItemModal(${idx})" class="text-xs font-extrabold text-slate-700 hover:underline">${recipe.vertical === 'hospitality' ? 'Inspect Suite &amp; Tariff →' : (recipe.vertical === 'travel_tourism' ? 'Inspect Route &amp; Fare →' : 'Inspect Details →')}</button>
                 <button type="button" onclick="enquireItem(${idx})" class="px-5 py-2.5 rounded-full text-white text-xs font-extrabold shadow-sm inline-flex items-center gap-1.5" style="background:var(--primary);"><span>Check Availability</span> ${SVG.arrow}</button>
               </div>
             </div>

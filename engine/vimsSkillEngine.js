@@ -472,25 +472,25 @@ const VERTICAL_FRONTEND_RECIPES = {
 
   travel_tourism: {
     vertical: 'travel_tourism',
-    contentFamily: 'hospitality',
-    verticalLabel: 'Tours, Holidays, Desert Safari, Yacht & Fleet Travel Desk',
-    layoutStyle: 'banner',
+    contentFamily: 'travel_tourism',
+    verticalLabel: 'Tours, Holidays, Fleet Coaches & Travel Desk',
+    layoutStyle: 'bento',
     cardVariant: 'artisan-sensory',
     motionProfile: 'cinematic-lenis-gsap',
     enableLenis: true, enableGsapReveal: true, enableSpotlight: false, enableMarquee: true, enablePackPills: false, enableLiveSearch: true, enable3dCanvas: false,
     fontHead: "'Playfair Display', Georgia, serif",
-    fontBody: "'Plus Jakarta Sans', sans-serif",
+    fontBody: "'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
     bg: '#f6fafd', surface: '#ffffff', dark: '#081c2c', primary: '#0284c7', accent: '#d97706', text: '#0f172a', muted: '#475569',
     navServiceWord: 'Tour Packages', schemaType: 'TravelAgency',
-    marqueeItems: ['Tailor-Made Family & Honeymoon Holidays', 'Airport Transfers & Chauffeur Fleet', 'Visa, Flight & Hotel Assistance', '24×7 On-Trip Support Desk'],
+    marqueeItems: ['Tailor-Made Family & Holiday Packages', 'Airport Transfers & Chauffeur Fleet', 'Visa, Flight & Hotel Assistance', '24×7 On-Trip Support Desk'],
     selectedSkills: ['Tailwind CSS (v3/v4)', 'Playfair + Plus Jakarta Travel Typography', 'Hover.dev Destination Cards', 'Magic UI Destination Marquee', 'Lenis Smooth Scroll', 'GSAP ScrollTrigger', 'Swiper + GLightbox'],
     itemSpecs: [
-      { title: 'Curated Family & Honeymoon Holiday Packages', tag: 'Signature', query: 'scenic resort beach travel destination holiday', fallbackUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=960&q=80' },
-      { title: 'City Sightseeing, Heritage & Adventure Tours', tag: 'Popular', query: 'desert safari dubai skyline travel tour', fallbackUrl: 'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Executive Chauffeur Cars, Vans & Coach Rentals', tag: 'Signature', query: 'luxury suv travel highway scenic', fallbackUrl: 'https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Corporate MICE, Cruises & Yacht Charters', tag: 'Custom', query: 'luxury yacht marina ocean cruise', fallbackUrl: 'https://images.unsplash.com/photo-1567899378494-47b22a2ae96a?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Flight Ticketing, Tourist Visa & Travel Insurance', tag: 'Popular', query: 'airplane wing clouds travel', fallbackUrl: 'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Pilgrimage, Hill-Station & Group Escorted Tours', tag: 'Custom', query: 'misty green mountains hill station resort', fallbackUrl: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=960&q=80' }
+      { title: 'Curated Family & Holiday Packages', tag: 'Signature', query: 'scenic travel destination highway', fallbackUrl: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'City Sightseeing & Heritage Tours', tag: 'Popular', query: 'city sightseeing heritage tour', fallbackUrl: 'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Executive Chauffeur Cars, Vans & Coaches', tag: 'Signature', query: 'luxury suv coach travel highway', fallbackUrl: 'https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Airport Transfers & Corporate Group Travel', tag: 'Custom', query: 'highway passenger coach bus', fallbackUrl: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Flight Ticketing, Visa & Travel Insurance', tag: 'Popular', query: 'airplane wing clouds travel', fallbackUrl: 'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Weekend Retreats & Group Escorted Tours', tag: 'Custom', query: 'green valley scenic getaway travel', fallbackUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&h=800&q=80' }
     ]
   },
 
@@ -858,13 +858,157 @@ const VERTICAL_FRONTEND_RECIPES = {
       { title: 'Office Box Lunches & Group Sub Packs', tag: 'Custom', packSizes: ['8-Pack', '12-Pack', 'Custom Box'], query: 'catering sandwich platter lunch box', fallbackUrl: 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?auto=format&fit=crop&w=960&q=80' },
       { title: 'Party Platters, Sides, Drinks & Catering', tag: 'Custom', packSizes: ['10 Guests', '25+ Guests'], query: 'deli party platter catering sandwiches', fallbackUrl: 'https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=960&q=80' }
     ]
+  },
+
+  parcel_courier_logistics: {
+    vertical: 'parcel_courier_logistics',
+    contentFamily: 'parcel_courier_logistics',
+    verticalLabel: 'Express Parcel, Doorstep Courier, Freight & Packers Logistics',
+    layoutStyle: 'industrial',
+    cardVariant: 'enterprise-spec',
+    motionProfile: 'ecommerce-fast-zero-jank',
+    enableLenis: false, enableGsapReveal: true, enableSpotlight: false, enableMarquee: true, enablePackPills: false, enableLiveSearch: true, enable3dCanvas: false,
+    fontHead: "'Sora', sans-serif",
+    fontBody: "'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
+    bg: '#f5f8fc', surface: '#ffffff', dark: '#0b192c', primary: '#1e3a8a', accent: '#ea580c', text: '#0f172a', muted: '#475569',
+    navServiceWord: 'Parcel & Freight', schemaType: 'DeliveryChargeSpecification',
+    marqueeItems: ['Same-Day City & Overnight Express', 'Tracked Parcel Booking & Hub Delivery', 'Full-Load & Part-Load Fleet', 'Doorstep Pickup & Safe Packaging'],
+    selectedSkills: ['Tailwind CSS (v3/v4)', 'Sora + Plus Jakarta Logistics Typography', 'Enterprise Parcel Spec Cards', 'Mantine Tracking & Dispatch Quote Form', 'baseline-ui Fast Booking UX'],
+    itemSpecs: [
+      { title: 'Daily Overnight Parcel & Commercial Cargo', tag: 'Signature', query: 'cargo truck highway delivery express', fallbackUrl: 'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Warehouse Sorting & Hub-to-Hub Freight', tag: 'Signature', query: 'logistics warehouse parcel boxes', fallbackUrl: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Express Document & Same-Day City Courier', tag: 'Popular', query: 'delivery fleet city courier', fallbackUrl: 'https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Interstate Fleet & Scheduled Coach Cargo', tag: 'Popular', query: 'highway passenger cargo coach', fallbackUrl: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Office Relocation & Safe Home Packing', tag: 'Custom', query: 'industrial packaging facility', fallbackUrl: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Corporate Monthly Rate Contract & GST Billing', tag: 'Custom', query: 'dispatch operations desk', fallbackUrl: 'https://images.unsplash.com/photo-1556761175-5973dc0f32e7?auto=format&fit=crop&w=1200&h=800&q=80' }
+    ]
+  },
+
+  catering_events_food: {
+    vertical: 'catering_events_food',
+    contentFamily: 'catering_events_food',
+    verticalLabel: 'Wedding Catering, Corporate Bulk Meals, Tiffin & Cloud Kitchen',
+    layoutStyle: 'editorial',
+    cardVariant: 'artisan-sensory',
+    motionProfile: 'warm-artisan-spring',
+    enableLenis: true, enableGsapReveal: true, enableSpotlight: false, enableMarquee: true, enablePackPills: true, enableLiveSearch: true, enable3dCanvas: false,
+    fontHead: "'Playfair Display', Georgia, serif",
+    fontBody: "'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
+    bg: '#fff9f2', surface: '#ffffff', dark: '#241008', primary: '#9a3412', accent: '#d97706', text: '#1c120d', muted: '#634f45',
+    navServiceWord: 'Catering Menus', schemaType: 'FoodEstablishment',
+    marqueeItems: ['Pure Hygienic Kitchen Standards', 'Wedding & Muhurtham Sadhya', 'Live Dosa, Chaat & Grill Counters', 'Corporate Meal Boxes & Bulk Delivery'],
+    selectedSkills: ['Tailwind CSS (v3/v4)', 'Playfair + Plus Jakarta Culinary Typography', 'Artisan Buffet Menu Cards', 'Magic UI Event Marquee', 'Lenis Smooth Scroll'],
+    itemSpecs: [
+      { title: 'Grand Wedding & Reception Event Buffets', tag: 'Signature', packSizes: ['100 Guests', '300 Guests', '1000+'], query: 'wedding banquet catering buffet setup', fallbackUrl: 'https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Traditional Royal Thali & Festive Curries', tag: 'Signature', packSizes: ['Per Plate', '50 Plates'], query: 'indian traditional curry rice feast', fallbackUrl: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Signature Dum Biryani & Celebration Mains', tag: 'Popular', packSizes: ['5kg Bucket', '25 Plates', '100 Plates'], query: 'indian dum biryani feast', fallbackUrl: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Corporate Office Lunches & Packed Meal Boxes', tag: 'Popular', packSizes: ['20 Boxes', '50 Boxes'], query: 'artisan food platter presentation', fallbackUrl: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Live Grill, Chaat & Starter Counters', tag: 'Custom', packSizes: ['100 Guests', '250 Guests'], query: 'charcoal grill appetizer platter', fallbackUrl: 'https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Housewarming, Engagement & Custom Tasting', tag: 'Custom', packSizes: ['Tasting For 4', 'Full Event'], query: 'event dining hospitality hall', fallbackUrl: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=1200&h=800&q=80' }
+    ]
+  },
+
+  wedding_photography_events: {
+    vertical: 'wedding_photography_events',
+    contentFamily: 'wedding_photography_events',
+    verticalLabel: 'Candid Wedding Photography, Cinema Films & Event Planners',
+    layoutStyle: 'bento',
+    cardVariant: 'spotlight-lookbook',
+    motionProfile: 'cinematic-lenis-gsap',
+    enableLenis: true, enableGsapReveal: true, enableSpotlight: true, enableMarquee: true, enablePackPills: false, enableLiveSearch: false, enable3dCanvas: false,
+    fontHead: "'Cormorant Garamond', Georgia, serif",
+    fontBody: "'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
+    bg: '#fdfaf7', surface: '#ffffff', dark: '#1a1114', primary: '#881337', accent: '#b45309', text: '#1c1215', muted: '#5f494f',
+    navServiceWord: 'Packages & Films', schemaType: 'ProfessionalService',
+    marqueeItems: ['Candid Wedding Photography', '4K Cinematic Highlight Films', 'Floral Mandap & Stage Decor', 'Same-Day Edit & Luxury Albums'],
+    selectedSkills: ['Tailwind CSS (v3/v4)', 'Cormorant Editorial Lookbook', 'Spotlight Gallery Cards', 'Lenis Smooth Scroll', 'GLightbox Portfolio Zoom'],
+    itemSpecs: [
+      { title: 'Candid Wedding Photography & Muhurtham Coverage', tag: 'Signature', query: 'wedding bride groom photography', fallbackUrl: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Floral Mandap, Stage & Reception Styling', tag: 'Signature', query: 'wedding stage floral decoration', fallbackUrl: 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Grand Banquet, Lighting & Event Production', tag: 'Popular', query: 'luxury wedding banquet decor', fallbackUrl: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Pre-Wedding Outdoor & Destination Shoots', tag: 'Popular', query: 'mountain scenic couple travel shoot', fallbackUrl: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Bridal Jewellery, Silk & Macro Detail Reels', tag: 'Custom', query: 'bridal necklace detail photography', fallbackUrl: 'https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Turnkey Wedding Planning & Artist Management', tag: 'Custom', query: 'corporate conference stage lighting', fallbackUrl: 'https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=1200&h=800&q=80' }
+    ]
+  },
+
+  building_materials_hardware: {
+    vertical: 'building_materials_hardware',
+    contentFamily: 'building_materials_hardware',
+    verticalLabel: 'Hardware, Cement, Steel, Plywood, Paints & Building Materials',
+    layoutStyle: 'industrial',
+    cardVariant: 'enterprise-spec',
+    motionProfile: 'ecommerce-fast-zero-jank',
+    enableLenis: false, enableGsapReveal: true, enableSpotlight: false, enableMarquee: false, enablePackPills: false, enableLiveSearch: true, enable3dCanvas: false,
+    fontHead: "'Sora', sans-serif",
+    fontBody: "'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
+    bg: '#f5f7fa', surface: '#ffffff', dark: '#0f172a', primary: '#b45309', accent: '#1e3a8a', text: '#0f172a', muted: '#475569',
+    navServiceWord: 'Materials & BOQ', schemaType: 'HardwareStore',
+    marqueeItems: ['Genuine Branded Cement & TMT Steel', 'Waterproof Plywood & Door Fittings', 'Exterior & Interior Paints', 'Site-Direct Bulk Delivery'],
+    selectedSkills: ['Tailwind CSS (v3/v4)', 'Sora Industrial Typography', 'BOQ & Quote Spec Cards', 'Mantine Product Filter'],
+    itemSpecs: [
+      { title: 'Power Tools, Fasteners & Contractor Hardware', tag: 'Signature', query: 'power drill hardware tools construction', fallbackUrl: 'https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Timber, Plywood, Carpentry & Structural Materials', tag: 'Signature', query: 'timber carpentry builder workshop', fallbackUrl: 'https://images.unsplash.com/photo-1589939705384-5185137a7f0f?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Civil Construction, Site Steel & Cement Supply', tag: 'Popular', query: 'commercial construction site structure', fallbackUrl: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Architectural Planning, Flooring & Tiles Desk', tag: 'Popular', query: 'architectural blueprint materials plan', fallbackUrl: 'https://images.unsplash.com/photo-1503387762-592deb58ef4e?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Modern Bathroom Sanitaryware & CP Fittings', tag: 'Custom', query: 'modern bathroom plumbing fixtures', fallbackUrl: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Bulk Warehouse Stock & Scheduled Site Truck', tag: 'Custom', query: 'building materials warehouse stock', fallbackUrl: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1200&h=800&q=80' }
+    ]
+  },
+
+  solar_cctv_power: {
+    vertical: 'solar_cctv_power',
+    contentFamily: 'solar_cctv_power',
+    verticalLabel: 'Solar Rooftop, Inverter Backup, Batteries & CCTV Surveillance',
+    layoutStyle: 'industrial',
+    cardVariant: 'enterprise-spec',
+    motionProfile: 'ecommerce-fast-zero-jank',
+    enableLenis: false, enableGsapReveal: true, enableSpotlight: false, enableMarquee: false, enablePackPills: false, enableLiveSearch: true, enable3dCanvas: false,
+    fontHead: "'Space Grotesk', sans-serif",
+    fontBody: "'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
+    bg: '#f4f8fb', surface: '#ffffff', dark: '#071b2e', primary: '#0369a1', accent: '#16a34a', text: '#0f172a', muted: '#475569',
+    navServiceWord: 'Systems & Quotes', schemaType: 'HomeAndConstructionBusiness',
+    marqueeItems: ['On-Grid & Hybrid Rooftop Solar', 'HD Night-Vision CCTV & Mobile App', 'Inverter & Tubular Battery Backup', '25-Year Panel Performance Warranty'],
+    selectedSkills: ['Tailwind CSS (v3/v4)', 'Space Grotesk Tech Typography', 'System Spec Comparison Cards', 'Site Survey Quote Form'],
+    itemSpecs: [
+      { title: 'Residential & Commercial Rooftop Solar Panels', tag: 'Signature', query: 'solar panel rooftop installation energy', fallbackUrl: 'https://images.unsplash.com/photo-1509391366360-2e959784a276?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'IP / HD CCTV Cameras & Smart Mobile Monitoring', tag: 'Signature', query: 'cctv surveillance security cameras wall', fallbackUrl: 'https://images.unsplash.com/photo-1557597774-9d273605dfa9?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Sine-Wave Inverters, Lithium & Battery Panels', tag: 'Popular', query: 'electrical power distribution panel inspection', fallbackUrl: 'https://images.unsplash.com/photo-1621905252507-b35492cc74b4?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Industrial Solar Water Heaters & Pumps', tag: 'Popular', query: 'technical engineering system installation', fallbackUrl: 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Factory Biometric Access & Intercom Security', tag: 'Custom', query: 'modern smart corporate office installation', fallbackUrl: 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Annual AMC Servicing & Net-Metering Support', tag: 'Custom', query: 'technician safety maintenance service', fallbackUrl: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=1200&h=800&q=80' }
+    ]
+  },
+
+  pharmacy_diagnostic_lab: {
+    vertical: 'pharmacy_diagnostic_lab',
+    contentFamily: 'pharmacy_diagnostic_lab',
+    verticalLabel: '24×7 Pharmacy, Medical Store, Pathology Lab & Scan Centre',
+    layoutStyle: 'clinical',
+    cardVariant: 'clinical-structured',
+    motionProfile: 'calm-clinical-fade',
+    enableLenis: false, enableGsapReveal: true, enableSpotlight: false, enableMarquee: false, enablePackPills: false, enableLiveSearch: true, enable3dCanvas: false,
+    fontHead: "'Plus Jakarta Sans', sans-serif",
+    fontBody: "'Inter', 'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
+    bg: '#f3faf8', surface: '#ffffff', dark: '#052e2b', primary: '#0f766e', accent: '#0284c7', text: '#0f172a', muted: '#475569',
+    navServiceWord: 'Medicines & Tests', schemaType: 'Pharmacy',
+    marqueeItems: ['100% Genuine Batch-Verified Medicines', 'Express Home Delivery', 'Full Body Blood Profile', 'Same-Day WhatsApp Lab Reports'],
+    selectedSkills: ['Tailwind CSS (v3/v4)', 'Clinical Radix Cards', 'Mantine Medicine Search', 'Prescription Upload Slot'],
+    itemSpecs: [
+      { title: 'Prescription Medicines & Chronic Care Refills', tag: 'Signature', query: 'pharmacy medicine capsules clinical care', fallbackUrl: 'https://images.unsplash.com/photo-1587854692152-cbe660dbde88?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Master Health Checkup & Full Blood Panel', tag: 'Signature', query: 'diagnostic clinical laboratory testing', fallbackUrl: 'https://images.unsplash.com/photo-1579154204601-01588f351e67?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Automated Biochemistry, Thyroid & Lipid Lab', tag: 'Popular', query: 'clinical laboratory microscope assay', fallbackUrl: 'https://images.unsplash.com/photo-1581594693702-fbdc51b2763b?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Digital Ultrasound, ECG & Diagnostic Scans', tag: 'Popular', query: 'medical diagnostic scan center', fallbackUrl: 'https://images.unsplash.com/photo-1516549655169-df83a0774514?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Baby Care, Surgical Supplies & Wellness Pantry', tag: 'Custom', query: 'modern clean clinic pharmacy', fallbackUrl: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=1200&h=800&q=80' },
+      { title: 'Morning Home Sample Collection & Express Dispatch', tag: 'Custom', query: 'nurse home care sample collection', fallbackUrl: 'https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=1200&h=800&q=80' }
+    ]
   }
 };
 
 function matchVerticalFromText(txt = '') {
   if (!txt) return '';
   // Strict \b word boundaries prevent substring collisions (e.g. "thunderclOUD" != "oud", "creSCENT" != "scent"!)
-  if (/\b(sweets|sweet\s*stall|sweet\s*shop|mithai|mysurpa|mysore\s*pak|halwa|laddu|ladoo|kaju\s*katli|jangiri|badusha|peda|soan\s*papdi|savories|savouries|namkeen|mixture|murukku|karas|seer\s*bhakshanam)\b|ஸ்வீட்|ஸ்வீட்ஸ்|இனிப்பு|அல்வா|மைசூர்பா/i.test(txt)) return 'indian_sweets_mithai';
+  if (/\b(sweets|sweet\s*stall|sweet\s*shop|mithai|mysurpa|mysore\s*pak|halwa|laddu|ladoo|kaju\s*katli|jangiri|badusha|peda|soan\s*papdi|savories|savouries|namkeen|mixture|murukku|karas|seer\s*bhakshanam|baklava|kunafa)\b|ஸ்வீட்|ஸ்வீட்ஸ்|இனிப்பு|அல்வா|மைசூர்பா/i.test(txt)) return 'indian_sweets_mithai';
   if (/\b(pattu|kanchipuram|kanjeevaram|handloom|korvai|silk\s*saree|silk\s*sarees|silks|wedding\s*silk|sarees?\s*emporium|pattu\s*center|pattu\s*centre|thari|zari\s*saree)\b|பட்டு|கைத்தறி|சில்க்ஸ்|சேலை/i.test(txt)) return 'silk_sarees_handloom';
   if (/\b(sub\s*shop|sub\s*sandwich|sandwiches|sandwich|subs|deli|hoagie|panini|bagel\s*shop|burger|burgers|pizzeria|pizza|taco|tacos)\b/i.test(txt)) return 'deli_sub_cafe';
   if (/\b(flower|flowers|florist|bouquet|garland|pooja\s*flower|pookadai)\b|பூக்கடை|மலர்/i.test(txt)) return 'florist';
@@ -874,13 +1018,15 @@ function matchVerticalFromText(txt = '') {
   if (/\b(seafood|sea\s*food|fish\s*market|meat\s*shop|butcher|poultry|cashew\s*export|cashew\s*factory|kailis|ditters|al\s*adil|flour\s*mill|rice\s*mill|agro|cold\s*storage)\b/i.test(txt)) return 'seafood_agro_food';
   if (/\b(boutique|churidar|salwar|kurti|saree|sarees|silk|readymade|readymades|apparel|fashion|menswear|lehenga|tailor|abaya|kaftan|garment|textile|textiles)\b|சுடிதார்|பொட்டிக்/i.test(txt)) return 'boutique';
   if (/\b(jewel|jewels|jeweller|jewellers|jewellery|jewelry|gold|diamond|diamonds|silver\s*palace|bullion|thangam|916|hallmark|gems)\b|நகை/i.test(txt)) return 'jewellery';
+  if (/\b(pharmacy|medical\s*store|medicals|chemist|drug\s*store|diagnostic\s*lab|blood\s*lab|pathology|scan\s*cent(?:re|er)|mri|ct\s*scan|x-?ray\s*lab)\b|மருந்தகம்/i.test(txt)) return 'pharmacy_diagnostic_lab';
   if (/\b(dental|dentist|orthodont|orthodontics|optical|opticals|eyewear|spectacle|optometr|vision\s*center|eye\s*clinic|eye\s*care|hearing)\b/i.test(txt)) return 'dental_optical';
   if (/\b(ux|ui\/ux|product\s*design|design\s*studio|web\s*design|digital\s*agency|creative\s*studio|branding\s*studio|software|saas|web\s*studio|it\s*services|cloud\s*solutions|cybersecurity)\b/i.test(txt)) return 'tech';
   if (/\b(vet|veterinary|veterinarian|pet\s*shop|pet\s*care|pet\s*grooming|kennel|dog\s*grooming|animal\s*clinic)\b/i.test(txt)) return 'pet_veterinary';
-  if (/\b(hospital|hospitals|clinic|clinics|medical|doctor|scan|lab|diagnostics|diagnostic|ortho|orthopaedic|pharma|pharmacy|ivf|fertility|ayurveda|ayurvedic|siddha|physio)\b|ஹாஸ்பிடல்|கிளினிக்/i.test(txt)) return 'healthcare';
+  if (/\b(hospital|hospitals|clinic|clinics|medical|doctor|scan|lab|diagnostics|diagnostic|ortho|orthopaedic|pharma|ivf|fertility|ayurveda|ayurvedic|siddha|physio)\b|ஹாஸ்பிடல்|கிளினிக்/i.test(txt)) return 'healthcare';
   if (/\b(hotel|hotels|residency|resort|resorts|inn|lodge|mahal|banquet|banquets|woodlands|motel|palace\s*stay)\b|ஹோட்டல்/i.test(txt)) return 'hospitality';
   if (/\b(bakery|bakeries|cake|cakes|pastry|pastries|patisserie|pasticceria|puffs|croissant|sourdough|biscuit|cookie|cookies|confectionery|pies)\b|பேக்கரி/i.test(txt)) return 'bakery';
-  if (/\b(restaurant|restaurants|biryani|chettinad|mess|bhavan|catering|cafe|coffee|bistro|steakhouse|grill|grills|dine|dining|kitchen|shawarma|mandi)\b|உணவகம்|பிரியாணி/i.test(txt)) return 'restaurant';
+  if (/\b(caterer|caterers|catering|tiffin\s*cent(?:re|er)|cloud\s*kitchen|marriage\s*catering|outdoor\s*catering)\b/i.test(txt)) return 'catering_events_food';
+  if (/\b(restaurant|restaurants|biryani|chettinad|mess|bhavan|cafe|coffee|bistro|steakhouse|grill|grills|dine|dining|kitchen|shawarma|mandi)\b|உணவகம்|பிரியாணி/i.test(txt)) return 'restaurant';
   if (/\b(salon|spa|parlour|parlor|makeup|bridal\s*studio|beauty\s*salon|barber|hair\s*studio|nail\s*studio)\b/i.test(txt)) return 'salon';
   if (/(wellness|holistic|mindfulness|naturopathy|nutritionist|dietitian|dietician)/i.test(txt) || /\b(lifestyle\s*advisory|rehab|counselling|counseling|psycholog|therapy\s*desk|advisory\s*desk)\b/i.test(txt)) return 'wellness_advisory';
   if (/\b(musical|music\s*store|veena|violin|guitar|piano|harmonium|mridangam|tabla|drums|instruments?\s*palace|luthier)\b/i.test(txt)) return 'musical_instruments';
@@ -888,14 +1034,18 @@ function matchVerticalFromText(txt = '') {
   if (/\b(gym|fitness|crossfit|yoga|pilates|martial\s*arts|karate|turf|badminton|sports\s*academy|health\s*club)\b/i.test(txt)) return 'fitness_sports';
   if (/\b(school|schools|college|colleges|academy|university|matric|cbse|institute|polytechnic|coaching|tuition|montessori|kindergarten)\b|பள்ளி|கல்லூரி/i.test(txt)) return 'education';
   if (/\b(blossom|orchid|rose|lotus|lily|jasmine)\b/i.test(txt)) return 'florist';
+  if (/\b(solar|solar\s*panel|rooftop\s*solar|cctv|surveillance|security\s*camera|inverter|ups\s*battery|power\s*backup)\b/i.test(txt)) return 'solar_cctv_power';
+  if (/\b(hardware\s*store|building\s*material|cement|tmt\s*steel|tmt\b|steel\s*,?\s*tiles|tiles\s*&?\s*sanitaryware|sanitaryware\s*depot|plywood|laminates|paint\s*shop|paints|sanitary\s*store|tiles\s*&?\s*marbles|pipes\s*&?\s*fittings)\b/i.test(txt)) return 'building_materials_hardware';
   if (/\b(roofing|roofer|hvac|plumbing|plumber|plumbers|electrician|air\s*conditioning|pest\s*control|janitorial|landscaping|handyman|waterproofing|locksmith|garage\s*door|mep)\b/i.test(txt)) return 'home_trades';
   if (/\b(auto\s*repair|car\s*wash|car\s*care|car\s*dealer|automobile|tyre|tyres|tire|tires|mechanic|motor\s*service|detailing|wheel\s*alignment|spare\s*parts)\b/i.test(txt)) return 'automotive';
-  if (/\b(fan\s*house|rathna|appliance|appliances|electronics|mobile\s*shop|laptop|cctv|solar|inverter|battery\s*shop)\b/i.test(txt)) return 'electronics_appliances';
+  if (/\b(fan\s*house|rathna|appliance|appliances|electronics|mobile\s*shop|laptop|battery\s*shop)\b/i.test(txt)) return 'electronics_appliances';
   if (/\b(furniture|mattress|sofa|wood\s*works|timber|tiles|marble|granite|sanitaryware|curtain|wallpaper|carpet|lighting\s*store)\b/i.test(txt)) return 'furniture_decor';
   if (/\b(real\s*estate|property|properties|villa|villas|apartment|apartments|builder|builders|promoter|interiors|modular\s*kitchen|architect|construction)\b/i.test(txt)) return 'real_estate_interior';
   if (/\b(travel|travels|tour|tours|holiday|safari|yacht|cruise|cab|taxi|chauffeur|rent\s*a\s*car)\b/i.test(txt)) return 'travel_tourism';
+  if (/\b(courier|couriers|parcel|parcels|parcel\s*service|express\s*cargo|packers\s*&?\s*movers|packers\s*and\s*movers|freight\s*forwarder)\b/i.test(txt)) return 'parcel_courier_logistics';
   if (/\b(law\s*firm|lawyer|attorney|advocate|notary|cpa|accountant|accounting|chartered\s*accountant|insurance|wealth\s*management|financial|advisory|consultant|consulting)\b/i.test(txt)) return 'legal_finance';
-  if (/\b(neon|signage|sign\s*board|printing\s*press|offset|corrugated|photo\s*studio|photography|videography|wedding\s*planner|event\s*management|exhibition)\b/i.test(txt)) return 'events_signage_media';
+  if (/\b(photo\s*studio|photography|photographer|videography|candid|wedding\s*planner|event\s*management|event\s*planner)\b/i.test(txt)) return 'wedding_photography_events';
+  if (/\b(neon|signage|sign\s*board|printing\s*press|offset|corrugated|exhibition)\b/i.test(txt)) return 'events_signage_media';
   if (/\b(startup|branding\s*agency|app\s*development|digital\s*product)\b/i.test(txt)) return 'tech';
   if (/\b(pump|pumps|motor|motors|cnc|foundry|valve|spinning|knitwear|leather|chemical|plastic|steel|fabrication|machinery|factory|manufacturing|manufacturer|logistics|cargo|freight|warehouse|die\s*casting|sheetmetal)\b/i.test(txt)) return 'industrial';
   return '';
@@ -1314,25 +1464,31 @@ const INDUSTRY_PRESET_MAP = {
 
 const VERTICAL_TO_INDUSTRY_PRESET_KEY = {
   hospitality: 'hotel',
-  travel_tourism: 'hotel',
+  travel_tourism: 'boutique',
   florist: 'florist',
   boutique: 'boutique',
   silk_sarees_handloom: 'boutique',
+  wedding_photography_events: 'boutique',
   grocery: 'grocery',
   bakery: 'bakery',
   indian_sweets_mithai: 'bakery',
+  catering_events_food: 'restaurant',
   jewellery: 'jewellery',
   perfume_cosmetics: 'jewellery',
   handicrafts_gifts: 'jewellery',
   musical_instruments: 'jewellery',
   healthcare: 'healthcare',
   dental_optical: 'healthcare',
+  pharmacy_diagnostic_lab: 'healthcare',
   pet_veterinary: 'healthcare',
   restaurant: 'restaurant',
   deli_sub_cafe: 'restaurant',
   seafood_agro_food: 'restaurant',
   tech: 'tech',
   events_signage_media: 'tech',
+  solar_cctv_power: 'industrial',
+  building_materials_hardware: 'industrial',
+  parcel_courier_logistics: 'industrial',
   education: 'education',
   legal_finance: 'education',
   salon: 'salon',
@@ -1535,6 +1691,137 @@ function getFrontendPresetsSummary() {
   return out;
 }
 
+function applyRegionalIndustryOverlay(cloned, lead = {}) {
+  const reg = String(lead.region || 'TN').toUpperCase().trim();
+  const normReg = reg === 'UAE' || reg === 'DB' ? 'DUBAI' : (reg === 'USA' ? 'US' : (reg === 'AUS' ? 'AU' : reg));
+  const bizTxt = `${lead.businessName || ''} ${lead.category || ''} ${lead.customInstruction || ''}`.toLowerCase();
+  const v = cloned.vertical;
+
+  if (v === 'travel_tourism') {
+    if (normReg === 'TN') {
+      cloned.verticalLabel = 'AC Sleeper Coaches, Daily Parcel & Tamil Nadu Tours';
+      cloned.contentFamily = 'travel_tourism';
+      cloned.navServiceWord = 'Routes & Packages';
+      cloned.marqueeItems = ['Daily AC Sleeper & Volvo Coaches', 'Express Parcel & Cargo Hub', 'Tempo Traveller & Tourist Cabs', 'Temple & Hill-Station Packages', '24×7 Boarding Support Desk'];
+      cloned.heroFallbackUrls = [
+        'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=1200&h=800&q=80',
+        'https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=1200&h=800&q=80',
+        'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&h=800&q=80'
+      ];
+      cloned.itemSpecs = [
+        { title: 'AC Sleeper, Semi-Sleeper & Multi-Axle Coaches', tag: 'Signature', query: 'ac sleeper coach bus highway india', fallbackUrl: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Overnight air-conditioned sleeper & semi-sleeper coaches connecting Cuddalore, Chennai, Bengaluru, Coimbatore & Madurai.', specs: ['GPS Live Coach Tracking', 'Pushback & Sleeper Berths', 'Zero-Commission Direct Booking'] },
+        { title: 'Daily Express Parcel, Luggage & Cargo Service', tag: 'Signature', query: 'cargo parcel truck transport', fallbackUrl: 'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Safe overnight commercial parcel and luggage transport with barcode receipt and branch-to-branch morning delivery.', specs: ['Barcode Tracking Receipt', 'Morning Hub Delivery', 'Business Monthly Accounts'] },
+        { title: 'Outstation Innova, Sedan & Tempo Traveller Rentals', tag: 'Popular', query: 'highway cab suv rental india', fallbackUrl: 'https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Chauffeur-driven sedans, SUVs, and 12-to-20 seater Tempo Travellers for family trips and airport pickups.', specs: ['Experienced Verified Drivers', 'Per-Km Transparent Tariff', 'Chennai & Puducherry Drops'] },
+        { title: 'South Indian Temple & Pilgrimage Tour Packages', tag: 'Signature', query: 'south indian temple gopuram travel', fallbackUrl: 'https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Dedicated Navagraha, Rameswaram, Tirupati, and Madurai temple tour packages for families and senior citizens.', specs: ['Guide & Darshan Support', 'Family Group Packages', 'Comfortable AC Coaches'] },
+        { title: 'Ooty, Kodaikanal & Munnar Hill-Station Tours', tag: 'Popular', query: 'misty green hill station mountains tour', fallbackUrl: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'All-inclusive weekend and holiday hill-station itineraries with hotel stay and sightseeing transfers.', specs: ['Hotel + Sightseeing Combo', 'School & College Tours', 'Custom Family Dates'] },
+        { title: 'Warehouse Bulk Consignment & Corporate Charters', tag: 'Custom', query: 'logistics warehouse freight', fallbackUrl: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Bulk parcel hubs and dedicated private bus charters for weddings, factory staff, and corporate events.', specs: ['Dedicated Fleet Coordinator', 'GST Tax Invoice', 'Punctual Multi-City Routes'] }
+      ];
+    } else if (normReg === 'DUBAI') {
+      cloned.verticalLabel = 'Desert Safari, Dubai Marina Yachts, Visa & Luxury Fleet Tours';
+      cloned.itemSpecs = [
+        { title: 'Red Dunes Desert Safari & VIP BBQ Camp', tag: 'Signature', query: 'dubai desert safari skyline sunset', fallbackUrl: 'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&w=1200&h=800&q=80' },
+        { title: 'Dubai Marina Yachts & Dhow Dinner Cruises', tag: 'Signature', query: 'luxury yacht marina ocean cruise', fallbackUrl: 'https://images.unsplash.com/photo-1567899378494-47b22a2ae96a?auto=format&fit=crop&w=1200&h=800&q=80' },
+        { title: 'DXB Airport Chauffeur & Luxury SUV Fleet', tag: 'Popular', query: 'luxury suv travel highway', fallbackUrl: 'https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?auto=format&fit=crop&w=1200&h=800&q=80' },
+        { title: 'UAE Tourist Visas & Global Flight Ticketing', tag: 'Popular', query: 'airplane wing clouds travel', fallbackUrl: 'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1200&h=800&q=80' },
+        { title: 'Abu Dhabi Grand Mosque & City Guided Tours', tag: 'Custom', query: 'resort destination skyline', fallbackUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&h=800&q=80' },
+        { title: 'Corporate MICE, Hotel Blocks & Group Travel', tag: 'Custom', query: 'mountain scenic luxury escape', fallbackUrl: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&h=800&q=80' }
+      ];
+    } else {
+      // AU / US
+      cloned.verticalLabel = 'Luxury Coach Charters, Sightseeing & Bespoke Holiday Travel';
+      cloned.itemSpecs = [
+        { title: 'Scenic Coastal & National Park Tours', tag: 'Signature', query: 'scenic mountain lake travel destination', fallbackUrl: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&h=800&q=80' },
+        { title: 'Luxury Coach Charters & Group Transfers', tag: 'Signature', query: 'modern highway coach bus', fallbackUrl: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=1200&h=800&q=80' },
+        { title: 'Executive Airport Chauffeur & Corporate Vans', tag: 'Popular', query: 'executive suv sedan highway', fallbackUrl: 'https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?auto=format&fit=crop&w=1200&h=800&q=80' },
+        { title: 'Island Resorts, Wine Country & Holiday Stays', tag: 'Popular', query: 'coastal beach resort destination', fallbackUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&h=800&q=80' },
+        { title: 'Flight Ticketing, Cruise Holidays & Visas', tag: 'Custom', query: 'airplane wing clouds travel', fallbackUrl: 'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1200&h=800&q=80' },
+        { title: 'Yacht Charters & Private Harbour Cruises', tag: 'Custom', query: 'harbour yacht cruise ocean', fallbackUrl: 'https://images.unsplash.com/photo-1567899378494-47b22a2ae96a?auto=format&fit=crop&w=1200&h=800&q=80' }
+      ];
+    }
+  } else if ((v === 'indian_sweets_mithai' || v === 'bakery') && normReg === 'DUBAI' && !/\b(indian|mysore|tirunelveli|laddu|krishna|murugan)\b/i.test(bizTxt)) {
+    cloned.verticalLabel = 'Luxury Arabic Sweets, Baklava, Kunafa & Artisan Patisserie';
+    cloned.marqueeItems = ['Handcrafted Pistachio Baklava', 'Warm Cheese Kunafa & Basbousa', 'Medjool Stuffed Dates Hampers', 'Celebration Cakes & Petit Fours', 'Ramadan, Eid & VIP Corporate Boxes'];
+    cloned.heroFallbackUrls = [
+      'https://images.unsplash.com/photo-1598110750624-207050c4f28c?auto=format&fit=crop&w=1200&h=800&q=80',
+      'https://images.unsplash.com/photo-1569864358642-9d1684040f43?auto=format&fit=crop&w=1200&h=800&q=80',
+      'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=1200&h=800&q=80'
+    ];
+    cloned.itemSpecs = [
+      { title: 'Signature Pistachio & Walnut Baklava Assortment', tag: 'Signature', packSizes: ['500g Box', '1kg Tin', '2kg Tray'], fallbackUrl: 'https://images.unsplash.com/photo-1598110750624-207050c4f28c?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Crisp layered phyllo pastries filled with roasted Antep pistachios, cashews, and fragrant blossom syrup.', specs: ['Pure Clarified Butter', 'Roasted Pistachios', 'Luxury Gold Gift Tin'] },
+      { title: 'Medjool Stuffed Dates, Almonds & Saffron Confections', tag: 'Signature', packSizes: ['500g', '1kg VIP Box'], fallbackUrl: 'https://images.unsplash.com/photo-1508061253366-f7da158b6d46?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Hand-selected Emirati Medjool dates stuffed with caramelized almonds, pistachios, and citrus peel.', specs: ['Zero Added Sugar Options', 'VIP Corporate Gifting', 'Custom Ribbon Seal'] },
+      { title: 'Artisan French Macarons & Petit Fours', tag: 'Popular', packSizes: ['12 Pieces', '24 Pieces'], fallbackUrl: 'https://images.unsplash.com/photo-1569864358642-9d1684040f43?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Rosewater, pistachio, saffron, and Belgian ganache macarons baked fresh every morning.', specs: ['Halal Certified Kitchen', 'Same-Day Dubai Chilled Van', 'Custom Event Branding'] },
+      { title: 'Saffron Milk Cakes, Belgian Chocolate & Celebration Cakes', tag: 'Signature', packSizes: ['1kg', '2kg', 'Multi-Tier'], fallbackUrl: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Velvety triple-chocolate truffle cakes, Arabic coffee tiramisu, and signature saffron milk trays.', specs: ['Custom Cake Inscription', 'Same-Day Dispatch', 'Fresh Cream & Ganache'] },
+      { title: 'Handcrafted Pralines & Chocolate Truffle Boxes', tag: 'Popular', packSizes: ['250g', '500g Gift'], fallbackUrl: 'https://images.unsplash.com/photo-1549007994-cb92caebd54b?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Assorted hazelnut praline, salted caramel, and cardamom chocolate truffles in velvet coffrets.', specs: ['Belgian Cocoa', 'Ideal Majlis Hosting', 'Bulk Corporate Rates'] },
+      { title: 'Fresh Morning Croissants, Cupcakes & Tea Hampers', tag: 'Custom', packSizes: ['Box of 6', 'Office Platter'], fallbackUrl: 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Flaky French butter croissants, frosted cupcakes, and breakfast platters for hotels and offices.', specs: ['Baked Every Morning', 'Punctual Dubai Delivery', 'Tasting Boxes Available'] }
+    ];
+  } else if ((v === 'indian_sweets_mithai' || v === 'bakery') && (normReg === 'AU' || normReg === 'US') && !/\b(indian|mithai|mysore|halwa|laddu|krishna|murugan)\b/i.test(bizTxt)) {
+    cloned.verticalLabel = 'Artisan Patisserie, Celebration Cakes, Macarons & Confections';
+    cloned.marqueeItems = ['Handcrafted Daily in Small Batches', 'Custom Celebration & Wedding Cakes', 'French Macarons & Gourmet Cupcakes', 'Belgian Chocolates & Cookie Boxes'];
+    cloned.heroFallbackUrls = [
+      'https://images.unsplash.com/photo-1569864358642-9d1684040f43?auto=format&fit=crop&w=1200&h=800&q=80',
+      'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=1200&h=800&q=80',
+      'https://images.unsplash.com/photo-1486427944299-d1955d23e34d?auto=format&fit=crop&w=1200&h=800&q=80'
+    ];
+    cloned.itemSpecs = [
+      { title: 'Signature Custom Celebration & Wedding Cakes', tag: 'Signature', packSizes: ['6-Inch', '8-Inch', 'Tiered'], fallbackUrl: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Hand-iced Belgian chocolate ganache, Madagascar vanilla bean, red velvet, and seasonal fruit cakes.', specs: ['Made From Scratch Daily', 'Gluten-Free & Vegan Options', 'Custom Plaque Inscription'] },
+      { title: 'Hand-Piped French Macarons & Gift Assortments', tag: 'Signature', packSizes: ['6-Pack', '12-Pack', '24-Box'], fallbackUrl: 'https://images.unsplash.com/photo-1569864358642-9d1684040f43?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Delicate almond-meringue macarons filled with salted caramel, raspberry buttercream, and pistachio ganache.', specs: ['Ribbon-Wrapped Gift Box', 'Zero Artificial Flavours', 'Same-Day Counter Pickup'] },
+      { title: 'Artisanal Belgian Chocolates, Fudge & Pralines', tag: 'Popular', packSizes: ['250g', '500g Gift Box'], fallbackUrl: 'https://images.unsplash.com/photo-1549007994-cb92caebd54b?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Small-batch tempered chocolates, espresso truffles, sea-salt caramels, and roasted nut brittle.', specs: ['Single-Origin Cocoa', 'Corporate & Holiday Hampers', 'Local Courier Delivery'] },
+      { title: 'Gourmet Cupcakes, Tartlets & Dessert Boxes', tag: 'Popular', packSizes: ['Box of 6', 'Dozen Box'], fallbackUrl: 'https://images.unsplash.com/photo-1486427944299-d1955d23e34d?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Swirled buttercream cupcakes, lemon meringue tarts, and party boxes styled for birthdays and showers.', specs: ['Fresh Real Buttercream', 'Office Morning Teas', 'Matching Party Ribbons'] },
+      { title: 'Sourdough Loaves, Flaky Croissants & Danishes', tag: 'Signature', packSizes: ['Single', 'Breakfast Box'], fallbackUrl: 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Slow-fermented country sourdough, almond croissants, and warm cardamom buns out of the oven.', specs: ['Real Cultured Butter', '24-Hour Cold Ferment', 'Morning Cafe Wholesale'] },
+      { title: 'Handmade Butter Cookies & Savory Event Platters', tag: 'Custom', packSizes: ['Cookie Tin', '20-Guest Platter'], fallbackUrl: 'https://images.unsplash.com/photo-1499636136210-6f4ee915583e?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Crisp shortbreads, choc-chip cookies, savoury sausage rolls, and grazing boxes for corporate catering.', specs: ['Sealed Travel Tins', 'Next-Day Event Order', 'Invoice Billing Available'] }
+    ];
+  } else if ((v === 'boutique' || v === 'silk_sarees_handloom') && normReg !== 'TN' && !/\b(saree|sarees|pattu|kanchipuram|indian|lehenga|churidar)\b/i.test(bizTxt)) {
+    const isDubai = normReg === 'DUBAI';
+    cloned.verticalLabel = isDubai
+      ? 'Luxury Modest Fashion, Abayas, Kaftans & Bespoke Tailoring'
+      : 'Contemporary Boutique Apparel, Tailored Menswear & Styling';
+    cloned.marqueeItems = isDubai
+      ? ['Bespoke Kaftans & Evening Couture', 'Hand-Embroidered Modest Silhouettes', 'Tailored Italian Wool Suiting', 'VIP Private Fitting Lounge']
+      : ['Curated Seasonal Womenswear', 'Tailored Menswear & Linen', 'Private Styling Appointments', 'Express Custom Alterations'];
+    cloned.heroFallbackUrls = [
+      'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1200&h=800&q=80',
+      'https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=1200&h=800&q=80',
+      'https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?auto=format&fit=crop&w=1200&h=800&q=80'
+    ];
+    cloned.itemSpecs = [
+      { title: isDubai ? 'Signature Silk Kaftans & Embroidered Abayas' : 'Curated Designer Dresses & Seasonal Capsules', tag: 'Signature', fallbackUrl: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1200&h=800&q=80', desc: isDubai ? 'Fluid crepe, Japanese silk, and delicate hand-beaded abayas & kaftans tailored to your measurements.' : 'Limited-run contemporary dresses, natural fibres, and effortless day-to-evening silhouettes.', specs: ['Custom Length Fitting', 'Breathable Luxury Fabrics', 'Lookbook Concierge'] },
+      { title: isDubai ? 'Bespoke Executive Suiting & Kandura Tailoring' : 'Bespoke Men’s Suiting & Executive Tailoring', tag: 'Signature', fallbackUrl: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Crisp tailored two-piece and three-piece suits cut with structured shoulders and breathable linings.', specs: ['Custom Measurement Session', 'Italian & Fine Wool Blends', '48-Hour Rush Alterations'] },
+      { title: 'Tailored Cotton, Poplin & Linen Shirts', tag: 'Popular', fallbackUrl: 'https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Long-staple Egyptian cotton and Belgian linen dress shirts crafted for hot climates and crisp drape.', specs: ['Breathable Pure Natural Weave', 'Custom Collar & Cuffs', 'Monogram Option'] },
+      { title: isDubai ? 'Gold Brocade & Evening Reception Couture' : 'Cocktail, Bridal Party & Evening Capsule', tag: 'Custom', fallbackUrl: 'https://live.staticflickr.com/65535/53648873607_bbf4209aaf_b.jpg', desc: 'Luminous gold tissue and textured metallic weaves crafted for gala receptions and festive evenings.', specs: ['Made-to-Measure Silhouette', 'Private Bridal Lounge', 'Matching Clutch & Shawl'] },
+      { title: 'Smart-Casual Resortwear & Weekend Separates', tag: 'Popular', fallbackUrl: 'https://images.unsplash.com/photo-1567401893414-76b7b1e5a7a5?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Relaxed linen separates, tailored knitwear, and curated travel wardrobes styled by our in-store team.', specs: ['Versatile Mix & Match', 'Wrinkle-Resistant Travel Picks', 'Personal Stylist Support'] },
+      { title: 'Private Showroom Styling & Express Alterations', tag: 'Custom', fallbackUrl: 'https://images.unsplash.com/photo-1556761175-5973dc0f32e7?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Book a private fitting appointment for complete wardrobe curation and precision in-house tailoring.', specs: ['One-on-One Stylist', 'Precision In-House Tailor', 'Same-Week Ready'] }
+    ];
+  } else if (v === 'restaurant' && normReg !== 'TN' && !/\b(chettinad|dosa|idli|biryani|indian|bhavan|mess|udupi)\b/i.test(bizTxt)) {
+    const isDubai = normReg === 'DUBAI';
+    cloned.verticalLabel = isDubai
+      ? 'Arabic Charcoal Grill, Shawarma, Mandi & Hospitality Dining'
+      : 'Modern Bistro, Steaks, Brunch & Artisan Dining';
+    cloned.marqueeItems = isDubai
+      ? ['Live Charcoal Grill & Mezze', 'Authentic Levant Shawarma & Wraps', 'Family Majlis Seating', 'Corporate & Iftar Event Catering']
+      : ['Seasonal Farm-to-Table Kitchen', 'Prime Wood-Fired Steaks & Mains', 'Specialty Espresso & Brunch', 'Private Dining & Event Catering'];
+    cloned.itemSpecs = [
+      { title: isDubai ? 'Mixed Charcoal Grill & Chef Skewers' : 'Wood-Fired Steaks, Chops & Chef Mains', tag: 'Signature', fallbackUrl: 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=1200&h=800&q=80', desc: isDubai ? 'Tender marinated lamb chops, shish tawook, and adana skewers grilled live over glowing charcoal.' : 'Dry-aged cuts, herb-crusted poultry, and seasonal wild-caught mains finished over open flame.', specs: ['Fresh Daily Butcher Cut', 'Prepared Live on Order', 'Signature House Sauces'] },
+      { title: isDubai ? 'Authentic Levant Shawarma & Hot Platters' : 'Seasonal Grazing Boards & Shared Plates', tag: 'Popular', fallbackUrl: 'https://images.unsplash.com/photo-1529006557810-274b9b2fc783?auto=format&fit=crop&w=1200&h=800&q=80', desc: isDubai ? 'Slow-roasted chicken & beef shawarma carved fresh with garlic toum, pickles, and warm saj bread.' : 'Fresh chef plates combining roasted seasonal vegetables, artisan flatbreads, and house dressings.', specs: ['Prepared Fresh Hourly', 'Dine-In & Express Takeaway', 'Group Sharing Trays'] },
+      { title: 'Signature Brunch, Roasts & Specialty Coffee', tag: 'Popular', fallbackUrl: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Single-origin espresso drinks, morning pastries, and chef-plated breakfast favorites served all morning.', specs: ['House-Roasted Beans', 'Vegetarian & GF Choices', 'Sunny Patio Tables'] },
+      { title: 'Chef Tasting Plates & Artisanal Salads', tag: 'Signature', fallbackUrl: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Vibrant seasonal bowls, seared salmon, pasta, and craft salads prepared with local market produce.', specs: ['Fresh Daily Produce', 'Balanced Healthy Options', 'Lunch Express Combos'] },
+      { title: 'Family Dining Hall & Private Table Bookings', tag: 'Custom', fallbackUrl: 'https://images.unsplash.com/photo-1552566626-52f8b828add9?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Comfortable booth seating and private dining spaces for birthdays, anniversaries, and team dinners.', specs: ['Instant Table Reservation', 'Set Group Menus', 'Attentive Floor Service'] },
+      { title: 'Corporate Lunches & Event Catering Platters', tag: 'Custom', fallbackUrl: 'https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Turnkey hot buffet setup and boxed platters for corporate seminars, launches, and private celebrations.', specs: ['20 to 500+ Guests', 'On-Time Heated Delivery', 'Dedicated Event Manager'] }
+    ];
+  } else if (v === 'jewellery' && (normReg === 'AU' || normReg === 'US')) {
+    cloned.verticalLabel = 'Fine Diamonds, Engagement Solitaires & Custom 18K Jewellery';
+    cloned.marqueeItems = ['GIA / IGI Certified Diamonds', 'Bespoke Engagement Ring Design', 'Ethically Sourced 18K Gold', 'Lifetime Cleaning & Valuation'];
+    cloned.itemSpecs = cloned.itemSpecs.map((sp, i) => ({
+      ...sp,
+      desc: i === 0 ? 'Handcrafted 18K yellow, white, and rose gold necklaces and statement pieces designed for lifelong wear.' :
+            i === 2 ? 'Conflict-free natural and lab-grown GIA/IGI certified engagement solitaires custom-set in-house.' :
+            'Heirloom fine jewellery crafted with certified hallmark purity, transparent pricing, and private studio consultations.',
+      specs: ['GIA / IGI Certified', 'Custom CAD & Fitting', 'Insured Express Delivery']
+    }));
+  }
+
+  return cloned;
+}
+
 function selectFrontendMicroserviceRecipe(lead = {}) {
   const vertical = classifyBusinessVertical(lead);
   const rawBase = vertical === 'universal_custom'
@@ -1545,8 +1832,10 @@ function selectFrontendMicroserviceRecipe(lead = {}) {
     ...rawBase,
     selectedSkills: [...rawBase.selectedSkills],
     marqueeItems: rawBase.marqueeItems ? [...rawBase.marqueeItems] : undefined,
+    heroFallbackUrls: rawBase.heroFallbackUrls ? [...rawBase.heroFallbackUrls] : undefined,
     itemSpecs: rawBase.itemSpecs.map((s) => ({ ...s, packSizes: s.packSizes ? [...s.packSizes] : undefined }))
   };
+  applyRegionalIndustryOverlay(cloned, lead);
   cloned.defaultFrontendCodes = getDefaultFrontendCodesForRecipe(cloned, lead);
 
   const ov = lead.skillOverrides;
@@ -1946,7 +2235,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
     const alt = String(ph?.alt || '');
     const combined = `${u} ${alt}`;
     if (!u) return false;
-    if (/\.svg(\?|$)|svg\+xml|wikimedia|wikipedia|nasa\.gov|hubble|galaxy|nebula|anniversary|favicon|sprite|badge|nabh|iso[-_ ]?\d*|certif|accredit|award|emblem|stamp|seal|ribbon|partner|client[-_]?logo|footer[-_]?logo|trusted[-_]?by|sponsor|sedoparking|hugedomains|godaddy|qrcode|qr-code|barcode|captcha|cartoon|clipart|illustration|vector|mascot|doodle|3d[-_]?render/i.test(combined)) {
+    if (/\.svg(\?|$)|svg\+xml|wikimedia|wikipedia|nasa\.gov|hubble|galaxy|nebula|anniversary|favicon|sprite|badge|nabh|iso[-_ ]?\d*|certif|accredit|award|emblem|stamp|seal|ribbon|partner|client[-_]?logo|footer[-_]?logo|trusted[-_]?by|sponsor|sedoparking|hugedomains|godaddy|qrcode|qr-code|barcode|captcha|cartoon|clipart|illustration|vector|mascot|doodle|3d[-_]?render|ezeebits|common-popup|promo-popup/i.test(combined)) {
       return false;
     }
     if (!isGiftToys && /\b(toy|toys|doll|dolls|teddy|plushie|action\s*figure)\b/i.test(combined)) {
@@ -1971,7 +2260,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
       const d = getImageDimensions(buf);
       if (!d || !d.width || !d.height) return false;
       const r = d.width / d.height;
-      return d.width >= 360 && d.height >= 300 && r >= 0.72 && r <= 2.75;
+      return d.width >= 360 && d.height >= 270 && r >= 0.72 && r <= 2.75;
     } catch (e) {
       return false;
     }
@@ -1980,7 +2269,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
   const markerFile = path.join(assetsDir, '.vertical_lock');
   const manifestFile = path.join(assetsDir, '.asset_manifest.json');
   const prevVertical = fs.existsSync(markerFile) ? fs.readFileSync(markerFile, 'utf8').trim() : '';
-  const verticalOrVersionChanged = prevVertical !== `${recipe.vertical}:v13_real_site_photos_first`;
+  const verticalOrVersionChanged = prevVertical !== `${recipe.vertical}:v14_regional_overlays`;
   let prevManifest = {};
   try {
     if (!verticalOrVersionChanged && fs.existsSync(manifestFile)) {
@@ -1997,7 +2286,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
     if (verticalOrVersionChanged && fs.existsSync(manifestFile)) {
       fs.unlinkSync(manifestFile);
     }
-    fs.writeFileSync(markerFile, `${recipe.vertical}:v13_real_site_photos_first`, 'utf8');
+    fs.writeFileSync(markerFile, `${recipe.vertical}:v14_regional_overlays`, 'utf8');
   } catch (e) {}
 
   // Prioritize wide official banners / showroom shots FIRST (not tileable site_bg textures), then real 4:5 / 1:1 product photos!
