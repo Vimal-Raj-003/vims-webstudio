@@ -2347,6 +2347,9 @@ async function persistLocalSiteAssets(lead, repoDir) {
     if (/\.svg(\?|$)|svg\+xml|wikimedia|wikipedia|nasa\.gov|hubble|galaxy|nebula|anniversary|favicon|sprite|badge|nabh|iso[-_ ]?\d*|certif|accredit|award|emblem|stamp|seal|ribbon|partner|client[-_]?logo|footer[-_]?logo|trusted[-_]?by|sponsor|sedoparking|hugedomains|godaddy|qrcode|qr-code|barcode|captcha|cartoon|clipart|illustration|vector|mascot|doodle|3d[-_]?render|ezeebits|common-popup|promo-popup/i.test(combined)) {
       return false;
     }
+    if (/(?:^|\/|[-_])(?:bg\d*|background\d*|map\d*|location[-_]?map|route[-_]?map|popup|pop[-_]?up|covid|corona|lockdown|staying[-_]?safe|flyer|newsletter|notice|circular|announcement|offer[-_]?banner|promo|discount|coupon)(?:[-_.\/?]|$)/i.test(combined)) {
+      return false;
+    }
     if (!isGiftToys && /\b(toy|toys|doll|dolls|teddy|plushie|action\s*figure)\b/i.test(combined)) {
       return false;
     }
@@ -2378,7 +2381,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
   const markerFile = path.join(assetsDir, '.vertical_lock');
   const manifestFile = path.join(assetsDir, '.asset_manifest.json');
   const prevVertical = fs.existsSync(markerFile) ? fs.readFileSync(markerFile, 'utf8').trim() : '';
-  const verticalOrVersionChanged = prevVertical !== `${recipe.vertical}:v16_all_37_verticals_verified`;
+  const verticalOrVersionChanged = prevVertical !== `${recipe.vertical}:v17_zero_junk_scraped_cards`;
   let prevManifest = {};
   try {
     if (!verticalOrVersionChanged && fs.existsSync(manifestFile)) {
@@ -2395,7 +2398,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
     if (verticalOrVersionChanged && fs.existsSync(manifestFile)) {
       fs.unlinkSync(manifestFile);
     }
-    fs.writeFileSync(markerFile, `${recipe.vertical}:v16_all_37_verticals_verified`, 'utf8');
+    fs.writeFileSync(markerFile, `${recipe.vertical}:v17_zero_junk_scraped_cards`, 'utf8');
   } catch (e) {}
 
   // Prioritize wide official banners / showroom shots FIRST (not tileable site_bg textures), then real 4:5 / 1:1 product photos!
@@ -2433,9 +2436,14 @@ async function persistLocalSiteAssets(lead, repoDir) {
   const itemSlotPhotos = [];
   const heroSlotPhotos = [];
   const wideRealPhotos = localPhotos.filter((ph) => !ph.width || !ph.height || (ph.width >= 700 && ph.width / ph.height >= 0.94));
+  const hasLabeledProductAlts = localPhotos.some((ph) => {
+    const a = String(ph?.alt || '').trim();
+    return a.length >= 5 && !/^(?:live rendered|slider|banner|home|logo|icon|image|photo|img|pic|dsc|untitled)$/i.test(a) && a.toLowerCase() !== String(lead.businessName || '').trim().toLowerCase();
+  });
+  const isProductCardShowcaseVertical = ['silk_sarees_handloom', 'boutique', 'indian_sweets_mithai', 'bakery', 'jewellery', 'florist', 'travel_tourism', 'handicrafts_gifts'].includes(recipe.vertical);
   // UI-46 Zero Stock-Pollution & Zero Wikimedia Junk Lock:
-  // Always ensure dedicated landscape Hero Slider assets + item photography whenever wide official photos < 3 or total official photos < 6!
-  if (wideRealPhotos.length < 3 || localPhotos.length < 6) {
+  // Always ensure dedicated landscape Hero Slider assets + curated vertical item photos whenever wide official photos < 3, total < 6, OR a facility/hotel/clinical site only has unlabeled slider banners!
+  if (wideRealPhotos.length < 3 || localPhotos.length < 6 || (!hasLabeledProductAlts && !isProductCardShowcaseVertical)) {
     const seenHeroBase = new Set();
     const heroUrlsRaw = [
       ...(Array.isArray(recipe.heroFallbackUrls) ? recipe.heroFallbackUrls : []),

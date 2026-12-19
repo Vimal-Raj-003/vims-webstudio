@@ -1269,7 +1269,7 @@ function isUsableShowcasePhoto(ph) {
   const u = String(ph?.url || '').toLowerCase();
   const a = String(ph?.alt || '').toLowerCase();
   if (!u) return false;
-  if (/(\.svg(\?|$)|svg\+xml|logo|favicon|icon|sprite|whatsapp|facebook|instagram|twitter|youtube|linkedin|btn|button|arrow|loader|spinner|spacer|pixel|badge|nabh|iso[-_ ]?\d*|certif|accredit|award|emblem|stamp|seal|ribbon|partner|sponsor|client[-_]?logo|footer[-_]?logo|trusted[-_]?by|visa|mastercard|upi|razorpay|qrcode|footer|1x1|avatar|cartoon|clipart|illustration|vector|mascot|doodle|3d[-_]?render)/i.test(u + ' ' + a)) {
+  if (/(\.svg(\?|$)|svg\+xml|logo|favicon|icon|sprite|whatsapp|facebook|instagram|twitter|youtube|linkedin|btn|button|arrow|loader|spinner|spacer|pixel|badge|nabh|iso[-_ ]?\d*|certif|accredit|award|emblem|stamp|seal|ribbon|partner|sponsor|client[-_]?logo|footer[-_]?logo|trusted[-_]?by|visa|mastercard|upi|razorpay|qrcode|footer|1x1|avatar|cartoon|clipart|illustration|vector|mascot|doodle|3d[-_]?render|covid|corona|popup|flyer|newsletter|notice|map1|bg\d+\.)/i.test(u + ' ' + a)) {
     return false;
   }
   return true;
@@ -1305,6 +1305,9 @@ function cleanScrapedProductLabel(raw, bizName = '') {
     return '';
   }
   if (/\([0-9]+\)|\[[0-9]+\]|\d{3,}|[@+]|https?:|slider|banner|home|logo|icon|image|photo|img|pic|dsc|whatsapp|untitled|placeholder|live rendered|gallery|about|contact|aura glow/i.test(s)) {
+    return '';
+  }
+  if (/^(?:special\s*offer|best\s*offer|great\s*offer|hot\s*deal|prime\s*location|best\s*location|central\s*location|excellent\s*services?|quality\s*service|customer\s*service|competitive\s*pric(?:e|es|ing)|affordable\s*pric(?:e|es)|best\s*pric(?:e|es)|lowest\s*pric(?:e|es)|feast\s*through\s*taste|lush\s*hall|why\s*choose|our\s*(?:vision|mission|strength|services?|facilities|features?|specialties)|staying\s*safe|safety\s*protocol|covid|dear\s*guest|quality\s*assurance|free\s*wi-?fi|24\s*[x×\/]\s*7\s*service|quick\s*support|book\s*now|call\s*now|happy\s*customers?|satisfaction)\b/i.test(s)) {
     return '';
   }
   if (bizName && s.toLowerCase() === String(bizName).toLowerCase().trim()) return '';
@@ -1530,15 +1533,27 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const dedupedAbout = deduplicateParagraphs(rawAboutCandidates, 2).map(applyWordSwaps);
   const aboutParas = dedupedAbout.length ? dedupedAbout : [applyWordSwaps(trimCrispCopy(content.intro, 240))];
 
-  // UI-46: Prioritize authentic scraped product titles & structured cards from the client's real website before vertical templates!
+  // UI-46: Prioritize authentic scraped product titles ONLY when they name genuine products/rooms/services (never marketing slogans!)
+  const isHospitalityVert = recipe.vertical === 'hospitality';
   const scrapedCards = Array.isArray(audit.structuredCards)
     ? audit.structuredCards
         .map((c) => ({
           title: cleanScrapedProductLabel(c?.title, lead.businessName),
           desc: c?.desc ? trimCrispCopy(c.desc, 155) : ''
         }))
-        .filter((c) => c.title)
+        .filter((c) => {
+          if (!c.title) return false;
+          if (isHospitalityVert && !/\b(room|rooms|suite|suites|hall|halls|banquet|dining|restaurant|buffet|villa|cottage|deluxe|executive|club|conference|boardroom|resort|stay|lounge|bar|lobby)\b/i.test(c.title)) {
+            return false;
+          }
+          return true;
+        })
     : [];
+
+  // Visual product verticals use scraped product/fleet photos on every card; facility/room/service verticals (Hotel, Hospital, Salon, etc.)
+  // reserve untagged exterior/landmark photos for Hero/Gallery/Last-Facility cards and put exact Room/Hall/Facility HD visuals on Suite/Service cards!
+  const officialCardShowcaseVerticals = new Set(['silk_sarees_handloom', 'boutique', 'indian_sweets_mithai', 'bakery', 'jewellery', 'florist', 'travel_tourism', 'handicrafts_gifts']);
+  const preferCuratedItemPhotosWhenAltGeneric = !officialCardShowcaseVerticals.has(recipe.vertical);
 
   const tagsCycle = ['Signature', 'Popular', 'Custom', 'Signature', 'Popular', 'Custom'];
   const usedCardPhotoUrls = new Set();
@@ -1546,14 +1561,24 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   for (let i = 0; i < 6; i++) {
     const tpl = content.offerings[i % content.offerings.length];
     let scrapedPhotoForCard = null;
-    if (i === 0) {
-      scrapedPhotoForCard = wideOfficialPhotos.find((ph) => Number(ph.width || 0) / Math.max(1, Number(ph.height || 1)) <= 2.1) || itemSlotPhotos[0] || cardOfficialPool[0] || cleanScrapedPhotos[0];
+    if (!preferCuratedItemPhotosWhenAltGeneric) {
+      if (i === 0) {
+        scrapedPhotoForCard = wideOfficialPhotos.find((ph) => Number(ph.width || 0) / Math.max(1, Number(ph.height || 1)) <= 2.1) || itemSlotPhotos[0] || cardOfficialPool[0] || cleanScrapedPhotos[0];
+      } else {
+        const nextOfficial = cardOfficialPool.find((ph) => ph?.url && !usedCardPhotoUrls.has(String(ph.url).split('?')[0]));
+        if (nextOfficial) {
+          scrapedPhotoForCard = nextOfficial;
+        } else if (!itemSlotPhotos[i]?.url) {
+          scrapedPhotoForCard = cleanScrapedPhotos.find((ph) => ph?.url && !usedCardPhotoUrls.has(String(ph.url).split('?')[0])) || null;
+        }
+      }
     } else {
-      const nextOfficial = cardOfficialPool.find((ph) => ph?.url && !usedCardPhotoUrls.has(String(ph.url).split('?')[0]));
-      if (nextOfficial) {
-        scrapedPhotoForCard = nextOfficial;
-      } else if (!itemSlotPhotos[i]?.url) {
-        scrapedPhotoForCard = cleanScrapedPhotos.find((ph) => ph?.url && !usedCardPhotoUrls.has(String(ph.url).split('?')[0])) || null;
+      const labeledOfficial = cardOfficialPool.find((ph) => ph?.url && cleanScrapedProductLabel(ph.alt, lead.businessName) && !usedCardPhotoUrls.has(String(ph.url).split('?')[0]));
+      if (labeledOfficial) {
+        scrapedPhotoForCard = labeledOfficial;
+      } else if (i === 5 && cardOfficialPool.length) {
+        // Put genuine exterior/lobby shot cleanly on the final Hospitality / Reception / Facility card without displacing Rooms/Suites!
+        scrapedPhotoForCard = cardOfficialPool.find((ph) => ph?.url && !usedCardPhotoUrls.has(String(ph.url).split('?')[0])) || null;
       }
     }
     const photoLabel = cleanScrapedProductLabel(scrapedPhotoForCard?.alt, lead.businessName);

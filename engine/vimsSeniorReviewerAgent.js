@@ -466,7 +466,7 @@ async function runVisionCreativeDirectorCritique(lead, { screenshotBase64 = '', 
     `  "overallLook": "1-2 concise sentences judging modern 2026 visual appeal, header & footer polish",`,
     `  "colorCombo": "1 sentence judging if the color combo suits this exact business",`,
     `  "fontStyle": "1 sentence judging typography elegance & legibility",`,
-    `  "imageQuality": "1 sentence judging if images genuinely match ${verticalLabel} (${bizName}), look natural, uncropped & HD",`,
+    `  "imageQuality": "1 sentence judging if images genuinely match ${verticalLabel} (${bizName}), look natural, uncropped & HD — NEVER approve if any card shows tourist maps, COVID/notice flyers, cutout dolls, flat vectors or mismatched items (set verdict=IMPROVE and replaceOffTopicImages=true)",`,
     `  "wordDensity": "1 sentence judging if copy & location details are crisp, accurate & scannable",`,
     `  "ownerReaction": "1 sentence predicting how the business owner will react on first sight",`,
     `  "suggestions": [`,
@@ -822,6 +822,12 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
     fixesApplied.push(`Replaced mismatched gold/jewellery copy with authentic [${activeVertNow}] copy.`);
     needsRebuild = true;
   }
+  if (/>(?:Special Offer|Prime Location|Excellent Services?|Competitive Prices?|Feast [Tt]hrough Taste|Why Choose Us|Staying Safe|Safety Protocol)</i.test(visibleBodyOnly)) {
+    issuesDetected.push('Generic scraped promo slogan headings (e.g. "Special Offer" / "Competitive Prices") leaked onto product/suite cards.');
+    needFreshAssetPersist = true;
+    fixesApplied.push('Replaced generic promo slogans and unverified slider banners with genuine offering cards & curated photography.');
+    needsRebuild = true;
+  }
   if (/User-Selected UI Framework: Ant Design|border-radius:\s*6px\s*!important/i.test(html)) {
     issuesDetected.push('Flat boxy 6px AntD override collided with modern rounded editorial cards.');
     if (lead.skillOverrides && lead.skillOverrides.mode === 'custom') lead.skillOverrides = { mode: 'default' };
@@ -872,7 +878,7 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
       const curManifest = JSON.parse(fs.readFileSync(mPath, 'utf8') || '{}');
       const regUp = String(lead.region || 'TN').toUpperCase().trim();
       const bizLow = `${lead.businessName || ''} ${lead.category || ''}`.toLowerCase();
-      const badDishRe = /1601050690597|1589119908995|1517433670267|1610030469983|1583391733956|1595777457583|1606722590583|1567401893414|ezeebits|common-popup|hebbarskitchen|vegrecipesofindia|indianhealthyrecipes|tarladalal|archanaskitchen/i;
+      const badDishRe = /1601050690597|1589119908995|1517433670267|1610030469983|1583391733956|1595777457583|1606722590583|1567401893414|ezeebits|common-popup|covid|corona|hebbarskitchen|vegrecipesofindia|indianhealthyrecipes|tarladalal|archanaskitchen|(?:^|\/|[-_])(?:bg\d*|map\d*|popup|flyer|notice)(?:[-_.\/?]|$)/i;
       let purgedMismatch = 0;
       for (const [assetFile, srcUrl] of Object.entries(curManifest)) {
         const isYachtOnTnTravel = recipe.vertical === 'travel_tourism' && regUp === 'TN' && /1567899378494|1512453979798|1507525428034|yacht|cruise|desert/i.test(String(srcUrl || ''));
@@ -908,7 +914,7 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
     const manifestPath = path.join(assetsDir, '.asset_manifest.json');
     const lockVal = fs.existsSync(lockP) ? fs.readFileSync(lockP, 'utf8').trim() : '';
     const manifestTxt = fs.existsSync(manifestPath) ? fs.readFileSync(manifestPath, 'utf8') : '';
-    if (!lockVal.endsWith(':v13_real_site_photos_first') || /1589119908995|1517433670267|1601050690597|1610030469983|1583391733956|1595777457583|1606722590583|1567401893414/i.test(manifestTxt)) {
+    if (!lockVal.endsWith(':v17_zero_junk_scraped_cards') || /1589119908995|1517433670267|1601050690597|1610030469983|1583391733956|1595777457583|1606722590583|1567401893414|covid|map1|bg56/i.test(manifestTxt)) {
       issuesDetected.push('Older or unverified local image cache detected — refreshing crisp HD landscape & face-safe assets.');
       needFreshAssetPersist = true;
       needsRebuild = true;
