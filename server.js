@@ -89,6 +89,31 @@ function verifyStudioAdminSession(req) {
   }
 }
 
+function generateOrGetVimsWebsiteApiKey(forceRegenerate = false) {
+  let key = String(engineDb.getSetting('vimsWebsiteApiKey', '') || '').trim();
+  if (!key || forceRegenerate) {
+    key = `vims_live_${crypto.randomBytes(24).toString('hex')}`;
+    engineDb.setSetting('vimsWebsiteApiKey', key);
+  }
+  return key;
+}
+
+function verifyStudioApiKey(req) {
+  try {
+    const stored = String(engineDb.getSetting('vimsWebsiteApiKey', '') || '').trim();
+    if (!stored) return false;
+    const authHdr = String(req.headers.authorization || '').trim();
+    const bearer = authHdr.toLowerCase().startsWith('bearer ') ? authHdr.slice(7).trim() : '';
+    const candidate = String(req.headers['x-vims-api-key'] || req.headers['x-api-key'] || bearer || '').trim();
+    if (!candidate) return false;
+    const a = Buffer.from(candidate, 'utf8');
+    const b = Buffer.from(stored, 'utf8');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  } catch (e) {
+    return false;
+  }
+}
+
 // Dedicated Hostinger VPS IP & Vercel Domain Configuration
 const HOSTINGER_VPS_IP = '194.164.148.104';
 const HOSTINGER_VPS_SSH = 'root@194.164.148.104';
@@ -2957,6 +2982,7 @@ function getEngineStatusSummary() {
     hasOpenaiKey: !!resolvedKeys.openaiKey,
     hasClaudeKey: !!resolvedKeys.claudeKey,
     hasVercelToken: !!(s.vercelToken && s.vercelToken.trim()),
+    vimsWebsiteApiKey: generateOrGetVimsWebsiteApiKey(false),
     vimsSupportPhone: (() => { const v = (s.vimsSupportPhone || process.env.VIMS_SUPPORT_PHONE || '').trim(); return !v || /98400/.test(v) ? '+91 99406 60868' : v; })(),
     vimsTnPhone: (() => { const v = (s.vimsTnPhone || process.env.VIMS_TN_PHONE || '').trim(); return !v || /98400/.test(v) ? '+91 99432 00746' : v; })(),
     followUpMode: (s.followUpMode || 'approve').trim() === 'auto' ? 'auto' : 'approve',
@@ -3246,7 +3272,7 @@ const server = http.createServer(async (req, res) => {
     pathname.startsWith('/api/site-backend/') ||
     (req.method === 'GET' && /^\/api\/seo-report\/[^/]+\/pdf\/?$/i.test(pathname));
 
-  if (pathname.startsWith('/api/') && !isPublicApi && !verifyStudioAdminSession(req)) {
+  if (pathname.startsWith('/api/') && !isPublicApi && !verifyStudioAdminSession(req) && !verifyStudioApiKey(req)) {
     return sendJson(res, 401, {
       ok: false,
       authRequired: true,
@@ -3367,6 +3393,12 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, engine: getEngineStatusSummary() });
   }
 
+  // POST /api/vims-api-key/create — Generate or rotate VIMS WebStudio external API key
+  if (req.method === 'POST' && pathname === '/api/vims-api-key/create') {
+    const apiKey = generateOrGetVimsWebsiteApiKey(true);
+    return sendJson(res, 200, { ok: true, apiKey, engine: getEngineStatusSummary() });
+  }
+
   // Option 1: POST /api/engine/settings — Persist API keys safely into SQLite
   if (req.method === 'POST' && pathname === '/api/engine/settings') {
     const body = await readJsonBody(req);
@@ -3388,6 +3420,12 @@ const server = http.createServer(async (req, res) => {
       }
     }
     return sendJson(res, 200, { ok: true, engine: getEngineStatusSummary() });
+  }
+
+  // POST /api/vims-api-key/create — Generate or rotate VIMS WebStudio external API key
+  if (req.method === 'POST' && pathname === '/api/vims-api-key/create') {
+    const apiKey = generateOrGetVimsWebsiteApiKey(true);
+    return sendJson(res, 200, { ok: true, apiKey, engine: getEngineStatusSummary() });
   }
 
   // Option 1: POST /api/engine/reset — Fresh reset of developed websites & email counts in SQLite
@@ -5224,5 +5262,6 @@ process.on('unhandledRejection', (reason) => {
 });
 
 server.listen(PORT, () => {
+  generateOrGetVimsWebsiteApiKey(false);
   console.log(`VIMS AI High-Ticket Website Buyer Engine running at http://localhost:${PORT}`);
 });

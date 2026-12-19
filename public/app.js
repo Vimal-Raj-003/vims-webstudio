@@ -4262,6 +4262,8 @@ async function openEngineSettingsModal() {
       if (ph) ph.value = data.engine.vimsSupportPhone || '+91 99406 60868';
       const tnPh = document.getElementById('cfg-vims-tn-phone');
       if (tnPh) tnPh.value = data.engine.vimsTnPhone || '+91 99432 00746';
+      const wk = document.getElementById('cfg-vims-website-key');
+      if (wk) wk.value = data.engine.vimsWebsiteApiKey || '';
       const fm = document.getElementById('cfg-followup-mode');
       if (fm) fm.value = data.engine.followUpMode || 'approve';
       const zs = document.getElementById('cfg-zulip-site');
@@ -4280,6 +4282,50 @@ function closeEngineSettingsModal() {
   const modal = document.getElementById('engine-settings-modal');
   if (modal) modal.classList.add('hidden');
 }
+
+window.toggleShowVimsApiKey = function toggleShowVimsApiKey() {
+  const inp = document.getElementById('cfg-vims-website-key');
+  if (!inp) return;
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+};
+
+window.copyVimsWebsiteApiKey = async function copyVimsWebsiteApiKey() {
+  const inp = document.getElementById('cfg-vims-website-key');
+  const val = inp ? inp.value.trim() : '';
+  if (!val) {
+    showToast('Click "Create API Key" first to generate your website API key.');
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(val);
+    showToast('✓ Website API Key copied!');
+  } catch (e) {
+    showToast('Select the key and copy manually.');
+  }
+};
+
+window.createNewVimsWebsiteApiKey = async function createNewVimsWebsiteApiKey(btnEl) {
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Creating...'; }
+  try {
+    const res = await fetch('/api/vims-api-key/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const data = await res.json();
+    if (data && data.ok && data.apiKey) {
+      const inp = document.getElementById('cfg-vims-website-key');
+      if (inp) {
+        inp.value = data.apiKey;
+        inp.type = 'text';
+      }
+      try { await navigator.clipboard.writeText(data.apiKey); } catch (e) {}
+      showToast('✨ New Website API Key created, saved & copied!');
+    } else {
+      showToast('Could not create API key.');
+    }
+  } catch (e) {
+    showToast('Network error creating API key.');
+  } finally {
+    if (btnEl) { btnEl.disabled = false; btnEl.textContent = '✨ Create API Key'; }
+  }
+};
 
 function renderEngineStatusBadges(eng) {
   const wrap = document.getElementById('engine-status-badges');

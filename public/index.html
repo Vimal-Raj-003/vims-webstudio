@@ -1509,7 +1509,17 @@
 
       <div id="cfg-country-quota-strip" style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;"></div>
 
-      <details style="margin-top:10px;border:1px solid var(--border);border-radius:10px;padding:6px 10px;background:var(--bg);">
+      <div style="margin-top:8px;padding:7px 9px;border:1px solid var(--border);border-radius:10px;background:var(--bg);">
+        <label class="mini-label" style="margin-bottom:4px;display:block;">MY WEBSITE API KEY (CONNECT EXTERNAL APPS)</label>
+        <div style="display:flex;gap:5px;align-items:center;">
+          <input type="password" id="cfg-vims-website-key" class="field-input" readonly placeholder="Click Create API Key..." style="flex:1;min-width:0;font-family:monospace;" />
+          <button type="button" class="btn-ghost sm" style="height:30px;padding:0 8px;font-size:0.68rem;" onclick="toggleShowVimsApiKey()" title="Show / Hide Key">👁️</button>
+          <button type="button" class="btn-ghost sm" style="height:30px;padding:0 8px;font-size:0.68rem;" onclick="copyVimsWebsiteApiKey()">📋 Copy</button>
+          <button type="button" class="btn-green sm" style="height:30px;padding:0 9px;font-size:0.68rem;white-space:nowrap;" onclick="createNewVimsWebsiteApiKey(this)">✨ Create API Key</button>
+        </div>
+      </div>
+
+      <details style="margin-top:8px;border:1px solid var(--border);border-radius:10px;padding:6px 10px;background:var(--bg);">
         <summary style="cursor:pointer;font-size:0.71rem;font-weight:700;color:var(--ink-sec);user-select:none;">🔑 API, Mail &amp; Alert Keys (Optional)</summary>
         <div class="engine-form-grid" style="margin-top:8px;">
           <div class="field-block">
@@ -1569,6 +1579,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261219_phone_routing_v13"></script>
+  <script src="app.js?v=20261219_vims_api_key_v14"></script>
 </body>
 </html>
