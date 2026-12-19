@@ -647,7 +647,7 @@ function buildCountryReportTableHtml(rows, emptyMsg) {
             const stCol = r.emailStatus === 'replied' ? '#10b981' : (r.emailStatus === 'viewed' ? '#8b5cf6' : '#3b82f6');
             return `
               <tr style="border-bottom:1px solid var(--line);">
-                <td style="padding:10px 12px;white-space:nowrap;"><strong>${escapeHtml(r.sentDate)}</strong><div style="font-size:0.69rem;color:var(--ink-muted);">${escapeHtml(r.sentTime)} • ${escapeHtml(r.mode)}</div></td>
+                <td style="padding:10px 12px;white-space:nowrap;"><button type="button" onclick="pickCountryBreakdownDate('${escapeHtml(r.sentDate)}')" style="background:none;border:none;padding:0;font:inherit;font-weight:800;color:var(--ink);cursor:pointer;text-decoration:underline dotted;" title="Open popup for ${escapeHtml(r.sentDate)}">${escapeHtml(r.sentDate)}</button><div style="font-size:0.69rem;color:var(--ink-muted);">${escapeHtml(r.sentTime)} • ${escapeHtml(r.mode)}</div></td>
                 <td style="padding:10px 12px;font-weight:700;">${escapeHtml(r.region)}</td>
                 <td style="padding:10px 12px;"><strong>${escapeHtml(r.businessName)}</strong><div style="font-size:0.69rem;color:var(--ink-muted);">${r.hasWebsite ? 'Existing Website' : 'No Website'} • ${escapeHtml(r.city)}</div></td>
                 <td style="padding:10px 12px;">${escapeHtml(r.recipientEmail)}</td>
@@ -740,7 +740,6 @@ function renderCountryDatePopup() {
 
 function renderCountryReportTable() {
   const wrap = document.getElementById('cr-table-wrap');
-  const bdWrap = document.getElementById('cr-date-breakdown');
   if (!wrap || !countryReportData) return;
   const dateVal = getCountryReportActiveDateMode();
   const parsedMode = parseCountryDateQuery(dateVal);
@@ -748,40 +747,6 @@ function renderCountryReportTable() {
   const allRows = countryReportData.rows || [];
   const regRowsAllDates = allRows.filter(r => selectedCountryReportReg === 'ALL' || r.region === selectedCountryReportReg);
   const filtered = regRowsAllDates.filter(r => matchesCountryRowQuery(r, dateVal, todayStr));
-
-  if (bdWrap) {
-    const byDate = new Map();
-    for (const r of regRowsAllDates) {
-      const dt = r.sentDate || 'Earlier';
-      byDate.set(dt, (byDate.get(dt) || 0) + 1);
-    }
-    const sortedDates = Array.from(byDate.keys()).sort().reverse();
-    const selLabel = selectedCountryReportReg === 'ALL' ? 'All Countries' : selectedCountryReportReg;
-
-    const pillsHtml = sortedDates.map(dt => {
-      const cnt = byDate.get(dt);
-      const activePill = parsedMode.mode === 'DATE' && parsedMode.iso === dt;
-      return `<button type="button" onclick="pickCountryBreakdownDate('${escapeHtml(dt)}')" style="padding:6px 12px;border-radius:10px;border:1px solid ${activePill ? 'var(--green)' : 'var(--border)'};background:${activePill ? 'var(--green-soft)' : 'var(--card)'};font-size:0.74rem;font-weight:700;color:var(--ink);cursor:pointer;white-space:nowrap;">📅 ${escapeHtml(dt)}: <strong style="color:var(--green);">${cnt} Sent</strong> <span style="font-size:0.68rem;color:var(--ink-muted);">↗</span></button>`;
-    }).join('');
-
-    const activeSummary = parsedMode.mode === 'DATE'
-      ? `<span style="font-size:0.78rem;font-weight:800;color:var(--ink);">📅 Searched Date <u>${escapeHtml(parsedMode.iso)}</u> (${escapeHtml(selLabel)}): <strong style="color:var(--green);">${filtered.length} sent</strong></span>`
-      : (parsedMode.mode === 'TODAY'
-          ? `<span style="font-size:0.78rem;font-weight:800;color:var(--ink);">📆 Showing <strong>Today</strong> (${escapeHtml(todayStr)}) · ${escapeHtml(selLabel)}: <strong style="color:var(--green);">${filtered.length} sent</strong></span>`
-          : (parsedMode.mode === 'TEXT'
-              ? `<span style="font-size:0.78rem;font-weight:800;color:var(--ink);">🔍 Search "${escapeHtml(dateVal)}" · ${escapeHtml(selLabel)}: <strong style="color:var(--green);">${filtered.length} sent</strong></span>`
-              : `<span style="font-size:0.78rem;font-weight:800;color:var(--ink);">📆 Showing <strong>All Dates</strong> · ${escapeHtml(selLabel)}: <strong style="color:var(--green);">${filtered.length} Total Sent</strong></span>`));
-
-    bdWrap.innerHTML = `
-      <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg-soft);display:flex;flex-direction:column;gap:8px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-          ${activeSummary}
-          <button type="button" class="btn-ghost sm" onclick="openCountryDatePopup('${escapeHtml(selectedCountryReportReg)}','')" style="height:28px;padding:0 10px;font-size:0.72rem;font-weight:800;color:var(--green);">🔍 Open ${escapeHtml(selLabel)} Date Popup ↗</button>
-        </div>
-        ${pillsHtml ? `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;"><span style="font-size:0.7rem;color:var(--ink-muted);font-weight:700;">Date-Wise (Click to open popup):</span>${pillsHtml}</div>` : `<div style="font-size:0.72rem;color:var(--ink-muted);">No emails sent yet in ${escapeHtml(selLabel)}. Use the Search Bar or Popup above to inspect any specific date.</div>`}
-      </div>
-    `;
-  }
 
   const labelDate = parsedMode.mode === 'TODAY' ? todayStr : (parsedMode.mode === 'DATE' ? parsedMode.iso : (parsedMode.mode === 'TEXT' ? dateVal : 'All Dates'));
   const selLabel = selectedCountryReportReg === 'ALL' ? 'All Countries' : selectedCountryReportReg;
