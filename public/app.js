@@ -4259,7 +4259,9 @@ async function openEngineSettingsModal() {
     if (data.ok && data.engine) {
       renderEngineStatusBadges(data.engine);
       const ph = document.getElementById('cfg-vims-phone');
-      if (ph) ph.value = data.engine.vimsSupportPhone || '';
+      if (ph) ph.value = data.engine.vimsSupportPhone || '+91 99406 60868';
+      const tnPh = document.getElementById('cfg-vims-tn-phone');
+      if (tnPh) tnPh.value = data.engine.vimsTnPhone || '+91 99432 00746';
       const fm = document.getElementById('cfg-followup-mode');
       if (fm) fm.value = data.engine.followUpMode || 'approve';
       const zs = document.getElementById('cfg-zulip-site');
@@ -4310,6 +4312,7 @@ async function saveEngineSettings() {
     ['cfg-billionmail-key', 'billionMailApiKey'],
     ['cfg-auto-daily-cap', 'autoDailyCap'],
     ['cfg-vims-phone', 'vimsSupportPhone'],
+    ['cfg-vims-tn-phone', 'vimsTnPhone'],
     ['cfg-followup-mode', 'followUpMode'],
     ['cfg-zulip-site', 'zulipSiteUrl'],
     ['cfg-zulip-bot-email', 'zulipBotEmail'],
@@ -4317,7 +4320,7 @@ async function saveEngineSettings() {
     ['cfg-zulip-jayasri-email', 'zulipJayasriEmail'],
     ['cfg-vercel-token', 'vercelToken']
   ];
-  const clearable = new Set(['vimsSupportPhone', 'followUpMode', 'zulipSiteUrl', 'zulipBotEmail', 'zulipJayasriEmail']);
+  const clearable = new Set(['vimsSupportPhone', 'vimsTnPhone', 'followUpMode', 'zulipSiteUrl', 'zulipBotEmail', 'zulipJayasriEmail']);
   for (const [elId, key] of map) {
     const el = document.getElementById(elId);
     if (!el) continue;
@@ -5008,6 +5011,7 @@ function renderNotificationsList(list = [], scheduledReminders = []) {
       scenarioLabel: n.scenarioLabel || n.scenarioKey || '',
       isUrgent: !!n.isUrgent,
       isUnread: !n.isRead,
+      region: (leadObj && leadObj.region) || (rem && rem.region) || 'TN',
       phone: (leadObj && leadObj.phone) || ''
     };
     if (n.leadId) rowsByLead.set(n.leadId, row);
@@ -5034,6 +5038,7 @@ function renderNotificationsList(list = [], scheduledReminders = []) {
       scenarioLabel: '',
       isUrgent: false,
       isUnread: false,
+      region: rem.region || (leadObj && leadObj.region) || 'TN',
       phone: (leadObj && leadObj.phone) || ''
     };
     if (rem.leadId) rowsByLead.set(rem.leadId, row);
@@ -5092,7 +5097,9 @@ function renderNotificationsList(list = [], scheduledReminders = []) {
                       ? `<span style="font-size:0.71rem;font-weight:800;color:#059669;">✓ Done</span>`
                       : `<button type="button" class="btn-green" style="padding:5px 10px;font-size:0.72rem;white-space:nowrap;" onclick="closeNotificationsModal();openFollowUpComposer('${escapeHtml(r.leadId)}','${escapeHtml(r.scenarioKey)}', ${Number(r.notifId)})">✉️ Send Follow-Up</button>`
                     }
-                    ${phoneDigits.length >= 7 && r.isUrgent ? `<a href="tel:${escapeHtml(phoneDigits)}" class="btn-ghost sm" style="text-decoration:none;border-color:#10b981;color:#059669;font-weight:800;font-size:0.71rem;">📞 Call</a>` : ''}
+                    ${phoneDigits.length >= 7 && r.isUrgent ? (String(r.region || '').toUpperCase() === 'TN'
+                      ? `<a href="tel:${escapeHtml(phoneDigits)}" class="btn-ghost sm" style="text-decoration:none;border-color:#10b981;color:#059669;font-weight:800;font-size:0.71rem;">📞 Normal Call</a>`
+                      : `<a href="https://wa.me/${escapeHtml(phoneDigits.replace(/^\+/, ''))}" target="_blank" rel="noopener" class="btn-ghost sm" style="text-decoration:none;border-color:#10b981;color:#059669;font-weight:800;font-size:0.71rem;">💬 WhatsApp Call</a>`) : ''}
                   </div>
                 </td>
               </tr>

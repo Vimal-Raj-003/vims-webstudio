@@ -1479,7 +1479,7 @@
 
       <div id="engine-status-badges" class="engine-badge-grid"></div>
 
-      <div class="engine-form-grid">
+      <div class="engine-form-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));">
         <div class="field-block">
           <label class="mini-label">AUTO LIMIT / COUNTRY</label>
           <select id="cfg-auto-daily-cap" class="field-input">
@@ -1498,8 +1498,12 @@
           </select>
         </div>
         <div class="field-block">
-          <label class="mini-label">PHONE / WHATSAPP</label>
-          <input type="text" id="cfg-vims-phone" class="field-input" placeholder="+91 98400 00000" />
+          <label class="mini-label">TN DIRECT CALL NO.</label>
+          <input type="text" id="cfg-vims-tn-phone" class="field-input" placeholder="+91 99432 00746" />
+        </div>
+        <div class="field-block">
+          <label class="mini-label">INTL WHATSAPP CALL (DUBAI/AU)</label>
+          <input type="text" id="cfg-vims-phone" class="field-input" placeholder="+91 99406 60868" />
         </div>
       </div>
 
@@ -1565,6 +1569,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261219_compact_settings_no_bar_seo_v12"></script>
+  <script src="app.js?v=20261219_phone_routing_v13"></script>
 </body>
 </html>

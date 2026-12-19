@@ -163,18 +163,44 @@ function classifyClientReply(replyText = '', subject = '') {
   return 'send_details_partner';
 }
 
-function buildContactBlock({ contactPhone, contactEmail }) {
-  const cleanPhone = String(contactPhone || '').trim();
+function getRegionContactDetails({ region = '', contactPhone = '', tnPhone = '+91 99432 00746', intlPhone = '+91 99406 60868', contactEmail = 'vimal@vimsenterprise.com' }) {
+  const reg = normalizeRegionCode(region);
   const cleanEmail = String(contactEmail || 'vimal@vimsenterprise.com').trim();
-  const waDigits = cleanPhone.replace(/\D/g, '');
+  const isTn = reg === 'TN';
+  const rawPicked = isTn
+    ? (tnPhone || '+91 99432 00746')
+    : (intlPhone || (contactPhone && !/98400/.test(contactPhone) ? contactPhone : '') || '+91 99406 60868');
+  const cleanPhone = /98400/.test(rawPicked) ? (isTn ? '+91 99432 00746' : '+91 99406 60868') : String(rawPicked).trim();
+  const waDigits = cleanPhone.replace(/\D/g, '').replace(/^0+/, '');
+  const fullDigits = waDigits.length === 10 ? `91${waDigits}` : waDigits;
+  return {
+    reg,
+    isTn,
+    cleanPhone,
+    waUrl: fullDigits.length >= 10 ? `https://wa.me/${fullDigits}` : '',
+    cleanEmail
+  };
+}
+
+function buildContactBlock({ contactPhone = '', tnPhone = '+91 99432 00746', intlPhone = '+91 99406 60868', contactEmail = 'vimal@vimsenterprise.com', region = '' }) {
+  const info = getRegionContactDetails({ region, contactPhone, tnPhone, intlPhone, contactEmail });
+  if (info.isTn) {
+    return [
+      `📞 Tamil Nadu Direct Call / WhatsApp: ${info.cleanPhone}`,
+      info.waUrl ? `💬 WhatsApp Link: ${info.waUrl}` : '',
+      `ℹ️ Call Instruction: Tamil Nadu clients can place a normal phone call to ${info.cleanPhone}. We will call you only after you confirm "OK".`,
+      `✉️ Direct Reply Email: ${info.cleanEmail}`
+    ].filter(Boolean).join('\n');
+  }
   return [
-    cleanPhone ? `📞 Direct Call: ${cleanPhone}` : '',
-    waDigits.length >= 10 ? `💬 WhatsApp Desk: https://wa.me/${waDigits}` : '',
-    `✉️ Direct Reply Email: ${cleanEmail}`
+    `📲 International WhatsApp Call ONLY (Dubai / Australia / USA): ${info.cleanPhone}`,
+    info.waUrl ? `💬 Tap for WhatsApp Call / Chat: ${info.waUrl}` : '',
+    `⚠️ Important Call Instruction: Normal international calls cannot connect — please contact us via WhatsApp Call ONLY on ${info.cleanPhone}. We will call you on WhatsApp only after you reply "OK".`,
+    `✉️ Direct Reply Email: ${info.cleanEmail}`
   ].filter(Boolean).join('\n');
 }
 
-function buildFollowUpEmail({ scenarioKey = 'viewed_no_reply', lead = {}, contactPhone = '', contactEmail = 'vimal@vimsenterprise.com', publicOrigin = '', timingLabel = '', dueAtLabel = '' }) {
+function buildFollowUpEmail({ scenarioKey = 'viewed_no_reply', lead = {}, contactPhone = '', tnPhone = '+91 99432 00746', intlPhone = '+91 99406 60868', contactEmail = 'vimal@vimsenterprise.com', publicOrigin = '', timingLabel = '', dueAtLabel = '' }) {
   const meta = SCENARIO_MAP[scenarioKey] || SCENARIO_MAP.viewed_no_reply;
   const reg = normalizeRegionCode(lead.region);
   const biz = String(lead.businessName || 'Your Business').trim();
@@ -183,7 +209,7 @@ function buildFollowUpEmail({ scenarioKey = 'viewed_no_reply', lead = {}, contac
   const liveUrl = lead.deployedLiveUrl || `${base}/hosted/${slugKey}`;
   const price = getOfferPricing(reg);
   const hasPrice = Boolean(price.regular && price.offer);
-  const contactBlock = buildContactBlock({ contactPhone, contactEmail });
+  const contactBlock = buildContactBlock({ contactPhone, tnPhone, intlPhone, contactEmail, region: reg });
   const timingAck = timingLabel ? ` ${timingLabel}` : ' when you\'re ready';
   const timingScheduleLine = timingLabel
     ? `We've noted your request and will send you a polite reminder ${timingLabel}${dueAtLabel ? ` (${dueAtLabel})` : ''}.`
@@ -228,7 +254,7 @@ function buildFollowUpEmail({ scenarioKey = 'viewed_no_reply', lead = {}, contac
     },
     ok_interested_ready: {
       subject: `🔥 Awesome! Let's take ${biz}'s new website live`,
-      body: `Hi ${biz} Team,\n\nExcited to get ${biz}'s new 2026 website launched for you!\n\n👇 Reach us right now by phone, WhatsApp, or reply directly here:\n${contactBlock}\n\n📌 Live Preview: ${liveUrl}\n${hasPrice ? `💰 Agreed Package: ${price.offer} all-inclusive (Year-End Offer)\n` : ''}\nNext 2 Quick Steps:\n1. Call/WhatsApp the direct number above OR reply with your phone number & domain name.\n2. We finalize any small edits with you today and take it live within 24 hours!\n\nBest regards,\nVIMS Enterprise Web Studio`
+      body: `Hi ${biz} Team,\n\nExcited to get ${biz}'s new 2026 website launched for you!\n\n👇 Reach us right now by phone, WhatsApp, or reply directly here:\n${contactBlock}\n\n📌 Live Preview: ${liveUrl}\n${hasPrice ? `💰 Agreed Package: ${price.offer} all-inclusive (Year-End Offer)\n` : ''}\nNext 2 Quick Steps:\n1. ${reg === 'TN' ? 'Call us directly or message on WhatsApp (+91 99432 00746 — Tamil Nadu normal call supported) OR reply with your phone number & domain name.' : 'Connect via WhatsApp Call ONLY (+91 99406 60868 — normal international voice calls cannot connect) OR reply with your WhatsApp number & domain name.'}\n2. We finalize any small edits with you today and take it live within 24 hours!\n\nBest regards,\nVIMS Enterprise Web Studio`
     }
   };
 
@@ -245,7 +271,7 @@ function buildFollowUpEmail({ scenarioKey = 'viewed_no_reply', lead = {}, contac
   };
 }
 
-function buildScheduledReminderEmail({ lead = {}, scenarioKey = 'buy_later', timingLabel = 'as requested', contactPhone = '', contactEmail = 'vimal@vimsenterprise.com', publicOrigin = '' }) {
+function buildScheduledReminderEmail({ lead = {}, scenarioKey = 'buy_later', timingLabel = 'as requested', contactPhone = '', tnPhone = '+91 99432 00746', intlPhone = '+91 99406 60868', contactEmail = 'vimal@vimsenterprise.com', publicOrigin = '' }) {
   const reg = normalizeRegionCode(lead.region);
   const biz = String(lead.businessName || 'Your Business').trim();
   const slugKey = lead.shortSubdomain || lead.slug || lead.id || 'preview';
@@ -253,7 +279,7 @@ function buildScheduledReminderEmail({ lead = {}, scenarioKey = 'buy_later', tim
   const liveUrl = lead.deployedLiveUrl || `${base}/hosted/${slugKey}`;
   const price = getOfferPricing(reg);
   const hasPrice = Boolean(price.regular && price.offer);
-  const contactBlock = buildContactBlock({ contactPhone, contactEmail });
+  const contactBlock = buildContactBlock({ contactPhone, tnPhone, intlPhone, contactEmail, region: reg });
   const isCallback = scenarioKey === 'busy_call_later';
 
   return {

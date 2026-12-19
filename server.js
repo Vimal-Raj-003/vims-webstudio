@@ -746,10 +746,17 @@ async function sendRealEmailViaGmail(rawPayload) {
   return sentRes;
 }
 
-function getContactConfig() {
+function getContactConfig(region = '') {
   const s = engineDb.getAllSettings();
+  const rawIntl = (s.vimsSupportPhone || process.env.VIMS_SUPPORT_PHONE || '+91 99406 60868').trim();
+  const rawTn = (s.vimsTnPhone || process.env.VIMS_TN_PHONE || '+91 99432 00746').trim();
+  const intlPhone = /98400/.test(rawIntl) || !rawIntl ? '+91 99406 60868' : rawIntl;
+  const tnPhone = /98400/.test(rawTn) || !rawTn ? '+91 99432 00746' : rawTn;
+  const reg = normalizeRegion(region, 'TN');
   return {
-    contactPhone: (s.vimsSupportPhone || process.env.VIMS_SUPPORT_PHONE || '').trim(),
+    contactPhone: reg === 'TN' ? tnPhone : intlPhone,
+    tnPhone,
+    intlPhone,
     followUpMode: (s.followUpMode || 'approve').trim() === 'auto' ? 'auto' : 'approve',
     contactEmail: PRIMARY_COMPANY_EMAIL
   };
@@ -781,11 +788,13 @@ function notifyJayasriOnZulip(opts = {}) {
 function recordClientViewNotification(lead, viaLabel = 'email') {
   if (!lead || !lead.id) return;
   try {
-    const cfg = getContactConfig();
+    const cfg = getContactConfig(lead.region);
     const draft = followUpEngine.buildFollowUpEmail({
       scenarioKey: 'viewed_no_reply',
       lead,
       contactPhone: cfg.contactPhone,
+      tnPhone: cfg.tnPhone,
+      intlPhone: cfg.intlPhone,
       contactEmail: cfg.contactEmail,
       publicOrigin: INSTABOX_PUBLIC_URL
     });
@@ -816,7 +825,7 @@ function recordClientViewNotification(lead, viaLabel = 'email') {
 
 async function sendFollowUpToLead({ lead, scenarioKey = 'viewed_no_reply', customSubject = '', customBody = '', recipientEmail = '', notificationId = null, timingLabel = '', dueAtLabel = '' }) {
   if (!lead) return { ok: false, error: 'Business not found' };
-  const cfg = getContactConfig();
+  const cfg = getContactConfig(lead.region);
   const toAddr = String(recipientEmail || lead.lastSentEmail || (Array.isArray(lead.sentRecipients) && lead.sentRecipients[0]) || lead.ownerEmail || lead.email || '').trim();
   if (!toAddr || !toAddr.includes('@')) return { ok: false, error: 'No valid recipient email for follow-up' };
 
@@ -824,6 +833,8 @@ async function sendFollowUpToLead({ lead, scenarioKey = 'viewed_no_reply', custo
     scenarioKey,
     lead,
     contactPhone: cfg.contactPhone,
+    tnPhone: cfg.tnPhone,
+    intlPhone: cfg.intlPhone,
     contactEmail: cfg.contactEmail,
     publicOrigin: INSTABOX_PUBLIC_URL,
     timingLabel,
@@ -916,7 +927,7 @@ async function syncInboxRepliesNow() {
     if (!inboxRes.ok || !Array.isArray(inboxRes.messages)) {
       return { ok: false, processed: [], error: inboxRes.error || 'IMAP check failed' };
     }
-    const cfg = getContactConfig();
+    const baseCfg = getContactConfig();
     const allTracked = getAllTrackedLeads();
     const processed = [];
 
@@ -941,11 +952,14 @@ async function syncInboxRepliesNow() {
 
       const scenarioKey = followUpEngine.classifyClientReply(msg.replyText, msg.subject);
       const timing = followUpEngine.parseRequestedTiming(msg.replyText, scenarioKey);
+      const leadCfg = getContactConfig(matchedLead.region);
       const draft = followUpEngine.buildFollowUpEmail({
         scenarioKey,
         lead: matchedLead,
-        contactPhone: cfg.contactPhone,
-        contactEmail: cfg.contactEmail,
+        contactPhone: leadCfg.contactPhone,
+        tnPhone: baseCfg.tnPhone,
+        intlPhone: baseCfg.intlPhone,
+        contactEmail: leadCfg.contactEmail,
         publicOrigin: INSTABOX_PUBLIC_URL,
         timingLabel: timing.timingLabel,
         dueAtLabel: timing.dueAtLabel
@@ -1048,7 +1062,7 @@ async function processDueScheduledReminders() {
   try {
     const due = engineDb.getDueScheduledReminders(Date.now());
     if (!due.length) return { ok: true, sentCount: 0, results: [] };
-    const cfg = getContactConfig();
+    const baseCfg = getContactConfig();
     const results = [];
     for (const rem of due) {
       const lead = ALL_CATALOG_MAP.get(rem.leadId);
@@ -1056,6 +1070,7 @@ async function processDueScheduledReminders() {
         engineDb.markScheduledReminderSent(rem.id, 'skipped_closed');
         continue;
       }
+      const cfg = getContactConfig(lead.region);
       let effectiveScenario = rem.scenarioKey;
       if (effectiveScenario === 'unopened_no_reply' && lead.emailStatus === 'viewed') {
         effectiveScenario = 'viewed_no_reply';
@@ -1067,6 +1082,8 @@ async function processDueScheduledReminders() {
             scenarioKey: effectiveScenario,
             lead,
             contactPhone: cfg.contactPhone,
+            tnPhone: baseCfg.tnPhone,
+            intlPhone: baseCfg.intlPhone,
             contactEmail: cfg.contactEmail,
             publicOrigin: INSTABOX_PUBLIC_URL
           })
@@ -1075,6 +1092,8 @@ async function processDueScheduledReminders() {
             scenarioKey: effectiveScenario,
             timingLabel: rem.timingLabel || 'as requested',
             contactPhone: cfg.contactPhone,
+            tnPhone: baseCfg.tnPhone,
+            intlPhone: baseCfg.intlPhone,
             contactEmail: cfg.contactEmail,
             publicOrigin: INSTABOX_PUBLIC_URL
           });
@@ -1413,6 +1432,19 @@ function buildPositiveEmailPitch(lead) {
     ? [``, `Normally a full setup like this is ${cfg.regularPrice}, and right now under our Year-End Offer we launch it all-inclusive for ${cfg.offerPrice}.`]
     : [];
 
+  const contactCfg = getContactConfig(reg);
+  const contactLines = reg === 'TN'
+    ? [
+        `📞 Tamil Nadu Call / WhatsApp: ${contactCfg.tnPhone} (Normal voice call supported)`,
+        `ℹ️ Note: Reply "OK" if you'd like us to call you back on your Tamil Nadu number.`,
+        `${PRIMARY_COMPANY_EMAIL} | https://vimsenterprise.com`
+      ]
+    : [
+        `📲 International WhatsApp Call ONLY: ${contactCfg.intlPhone} (https://wa.me/${contactCfg.intlPhone.replace(/\D/g, '')})`,
+        `⚠️ Important: Regular international voice calls cannot connect to this number — please use WhatsApp Call ONLY, or reply "OK" and we will call you on WhatsApp.`,
+        `${PRIMARY_COMPANY_EMAIL} | https://vimsenterprise.com`
+      ];
+
   if (hasRealWebsite) {
     return {
       version: EMAIL_PITCH_VERSION,
@@ -1436,11 +1468,11 @@ function buildPositiveEmailPitch(lead) {
         `Open it on your phone for 30 seconds — your services, booking/enquiry desk, WhatsApp & map are all live.`,
         ...pricingLines,
         ``,
-        `Have a look at the preview, screenshot, and attached SEO report — if you like the direction, just reply "YES" or reach out and we can connect it live to your domain.`,
+        `Have a look at the preview, screenshot, and attached SEO report — if you like the direction, just reply "YES" or "OK" and reach us below:`,
         ``,
         cfg.signOff,
         `VIMS Enterprise Web Studio`,
-        `${PRIMARY_COMPANY_EMAIL} | https://vimsenterprise.com`
+        ...contactLines
       ].join('\n')
     };
   }
@@ -1468,11 +1500,11 @@ function buildPositiveEmailPitch(lead) {
       `${seoReportUrl}`,
       ...pricingLines,
       ``,
-      `Take 30 seconds to check the live preview and attached SEO report — if you like how ${biz} looks online, just reply "YES" and we'll connect it live for you!`,
+      `Take 30 seconds to check the live preview and attached SEO report — if you like how ${biz} looks online, just reply "YES" or "OK" and reach us below:`,
       ``,
       cfg.signOff,
       `VIMS Enterprise Web Studio`,
-      `${PRIMARY_COMPANY_EMAIL} | https://vimsenterprise.com`
+      ...contactLines
     ].join('\n')
   };
 }
@@ -2925,7 +2957,8 @@ function getEngineStatusSummary() {
     hasOpenaiKey: !!resolvedKeys.openaiKey,
     hasClaudeKey: !!resolvedKeys.claudeKey,
     hasVercelToken: !!(s.vercelToken && s.vercelToken.trim()),
-    vimsSupportPhone: (s.vimsSupportPhone || process.env.VIMS_SUPPORT_PHONE || '').trim(),
+    vimsSupportPhone: (() => { const v = (s.vimsSupportPhone || process.env.VIMS_SUPPORT_PHONE || '').trim(); return !v || /98400/.test(v) ? '+91 99406 60868' : v; })(),
+    vimsTnPhone: (() => { const v = (s.vimsTnPhone || process.env.VIMS_TN_PHONE || '').trim(); return !v || /98400/.test(v) ? '+91 99432 00746' : v; })(),
     followUpMode: (s.followUpMode || 'approve').trim() === 'auto' ? 'auto' : 'approve',
     zulipSiteUrl: (s.zulipSiteUrl || process.env.ZULIP_SITE || '').trim(),
     zulipBotEmail: (s.zulipBotEmail || process.env.ZULIP_BOT_EMAIL || '').trim(),
@@ -3337,8 +3370,8 @@ const server = http.createServer(async (req, res) => {
   // Option 1: POST /api/engine/settings — Persist API keys safely into SQLite
   if (req.method === 'POST' && pathname === '/api/engine/settings') {
     const body = await readJsonBody(req);
-    const allowed = ['googlePlacesKey', 'serperApiKey', 'geminiApiKey', 'openaiApiKey', 'claudeApiKey', 'vercelToken', 'billionMailApiKey', 'autoDailyCap', 'vimsSupportPhone', 'followUpMode', 'zulipSiteUrl', 'zulipBotEmail', 'zulipBotApiKey', 'zulipJayasriEmail'];
-    const clearable = new Set(['vimsSupportPhone', 'followUpMode', 'zulipSiteUrl', 'zulipBotEmail', 'zulipJayasriEmail']);
+    const allowed = ['googlePlacesKey', 'serperApiKey', 'geminiApiKey', 'openaiApiKey', 'claudeApiKey', 'vercelToken', 'billionMailApiKey', 'autoDailyCap', 'vimsSupportPhone', 'vimsTnPhone', 'followUpMode', 'zulipSiteUrl', 'zulipBotEmail', 'zulipBotApiKey', 'zulipJayasriEmail'];
+    const clearable = new Set(['vimsSupportPhone', 'vimsTnPhone', 'followUpMode', 'zulipSiteUrl', 'zulipBotEmail', 'zulipJayasriEmail']);
     for (const k of allowed) {
       if (typeof body[k] === 'string') {
         const val = body[k].trim();
@@ -4236,11 +4269,13 @@ const server = http.createServer(async (req, res) => {
     const body = await readJsonBody(req);
     const lead = ALL_CATALOG_MAP.get(body.leadId);
     if (!lead) return sendJson(res, 404, { ok: false, error: 'Business not found' });
-    const cfg = getContactConfig();
+    const cfg = getContactConfig(lead.region);
     const preview = followUpEngine.buildFollowUpEmail({
       scenarioKey: body.scenarioKey || 'viewed_no_reply',
       lead,
       contactPhone: cfg.contactPhone,
+      tnPhone: cfg.tnPhone,
+      intlPhone: cfg.intlPhone,
       contactEmail: cfg.contactEmail,
       publicOrigin: INSTABOX_PUBLIC_URL
     });
