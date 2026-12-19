@@ -172,8 +172,8 @@ const VERTICAL_FRONTEND_RECIPES = {
       { title: 'Traditional Korvai & Temple-Border Handloom Silks', tag: 'Signature', query: 'indian silk saree gold zari border traditional', fallbackUrl: 'https://images.unsplash.com/photo-1617627143750-d86bc21e42bb?auto=format&fit=crop&w=1200&q=82' },
       { title: 'Lightweight Pastel Soft Silk & Festive Pattu', tag: 'Popular', query: 'kanchipuram silk saree display', fallbackUrl: 'https://live.staticflickr.com/8156/7642282200_7421d96366_b.jpg' },
       { title: 'Grand Tissue Silk, Brocade & Reception Weaves', tag: 'Signature', query: 'gold zari tissue silk saree weave', fallbackUrl: 'https://live.staticflickr.com/65535/53648873607_bbf4209aaf_b.jpg' },
-      { title: 'Pure Handloom Silk-Cotton, Pavadai & Veshti Sets', tag: 'Popular', query: 'kanchipuram silk weaving loom', fallbackUrl: 'https://upload.wikimedia.org/wikipedia/commons/8/83/Silk_saree_on_the_making_at_Kanchipuram_%287642281054%29.jpg' },
-      { title: 'Wedding Family Bulk Selection & Video Shopping', tag: 'Custom', query: 'banarasi silk handloom weaving', fallbackUrl: 'https://upload.wikimedia.org/wikipedia/commons/9/91/20160629_044228800_iOS.jpg' }
+      { title: 'Pure Handloom Silk-Cotton, Pavadai & Veshti Sets', tag: 'Popular', query: 'kanchipuram silk weaving loom', fallbackUrl: 'https://live.staticflickr.com/65535/53645639356_f2c996a30c_b.jpg' },
+      { title: 'Wedding Family Bulk Selection & Video Shopping', tag: 'Custom', query: 'banarasi silk handloom weaving', fallbackUrl: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1200&h=800&q=80' }
     ]
   },
 
@@ -1493,6 +1493,7 @@ const VERTICAL_TO_INDUSTRY_PRESET_KEY = {
   legal_finance: 'education',
   salon: 'salon',
   wellness_advisory: 'salon',
+  fitness_sports: 'salon',
   industrial: 'industrial',
   home_trades: 'industrial',
   real_estate_interior: 'industrial',
@@ -1740,6 +1741,8 @@ function applyRegionalIndustryOverlay(cloned, lead = {}) {
     }
   } else if ((v === 'indian_sweets_mithai' || v === 'bakery') && normReg === 'DUBAI' && !/\b(indian|mysore|tirunelveli|laddu|krishna|murugan)\b/i.test(bizTxt)) {
     cloned.verticalLabel = 'Luxury Arabic Sweets, Baklava, Kunafa & Artisan Patisserie';
+    cloned.regionalHeadline = `Handcrafted Pistachio Baklava, Saffron Cakes & Gourmet Confections`;
+    cloned.regionalIntro = `${lead.businessName || 'Our patisserie'} crafts daily fresh pistachio baklava, Medjool stuffed dates, French macarons, and bespoke celebration cakes with chilled same-day delivery.`;
     cloned.marqueeItems = ['Handcrafted Pistachio Baklava', 'Warm Cheese Kunafa & Basbousa', 'Medjool Stuffed Dates Hampers', 'Celebration Cakes & Petit Fours', 'Ramadan, Eid & VIP Corporate Boxes'];
     cloned.heroFallbackUrls = [
       'https://images.unsplash.com/photo-1598110750624-207050c4f28c?auto=format&fit=crop&w=1200&h=800&q=80',
@@ -1756,6 +1759,8 @@ function applyRegionalIndustryOverlay(cloned, lead = {}) {
     ];
   } else if ((v === 'indian_sweets_mithai' || v === 'bakery') && (normReg === 'AU' || normReg === 'US') && !/\b(indian|mithai|mysore|halwa|laddu|krishna|murugan)\b/i.test(bizTxt)) {
     cloned.verticalLabel = 'Artisan Patisserie, Celebration Cakes, Macarons & Confections';
+    cloned.regionalHeadline = `Small-Batch Celebration Cakes, Macarons & Artisan Patisserie`;
+    cloned.regionalIntro = `${lead.businessName || 'Our patisserie'} bakes custom tiered celebration cakes, French macarons, Belgian pralines, croissants, and sourdough loaves from scratch daily.`;
     cloned.marqueeItems = ['Handcrafted Daily in Small Batches', 'Custom Celebration & Wedding Cakes', 'French Macarons & Gourmet Cupcakes', 'Belgian Chocolates & Cookie Boxes'];
     cloned.heroFallbackUrls = [
       'https://images.unsplash.com/photo-1569864358642-9d1684040f43?auto=format&fit=crop&w=1200&h=800&q=80',
@@ -1775,6 +1780,12 @@ function applyRegionalIndustryOverlay(cloned, lead = {}) {
     cloned.verticalLabel = isDubai
       ? 'Luxury Modest Fashion, Abayas, Kaftans & Bespoke Tailoring'
       : 'Contemporary Boutique Apparel, Tailored Menswear & Styling';
+    cloned.regionalHeadline = isDubai
+      ? `Bespoke Kaftans, Embroidered Abayas & Executive Tailoring`
+      : `Contemporary Boutique Capsules, Tailored Suiting & Styling`;
+    cloned.regionalIntro = isDubai
+      ? `${lead.businessName || 'Our atelier'} curates hand-beaded silk kaftans, breathable modest silhouettes, and custom Italian suiting with private fitting appointments.`
+      : `${lead.businessName || 'Our studio'} curates seasonal designer dresses, crisp tailored linen & wool suiting, and one-on-one wardrobe styling.`;
     cloned.marqueeItems = isDubai
       ? ['Bespoke Kaftans & Evening Couture', 'Hand-Embroidered Modest Silhouettes', 'Tailored Italian Wool Suiting', 'VIP Private Fitting Lounge']
       : ['Curated Seasonal Womenswear', 'Tailored Menswear & Linen', 'Private Styling Appointments', 'Express Custom Alterations'];
@@ -1796,6 +1807,12 @@ function applyRegionalIndustryOverlay(cloned, lead = {}) {
     cloned.verticalLabel = isDubai
       ? 'Arabic Charcoal Grill, Shawarma, Mandi & Hospitality Dining'
       : 'Modern Bistro, Steaks, Brunch & Artisan Dining';
+    cloned.regionalHeadline = isDubai
+      ? `Authentic Charcoal Grill, Levant Mezzes & Family Majlis Dining`
+      : `Wood-Fired Steaks, Seasonal Mains & Specialty Brunch Dining`;
+    cloned.regionalIntro = isDubai
+      ? `${lead.businessName || 'Our kitchen'} serves sizzling live-charcoal mixed grills, fresh Levant shawarma, family dining platters, and corporate event catering.`
+      : `${lead.businessName || 'Our kitchen'} serves prime wood-fired cuts, vibrant seasonal plates, specialty espresso brunch, and private group dining.`;
     cloned.marqueeItems = isDubai
       ? ['Live Charcoal Grill & Mezze', 'Authentic Levant Shawarma & Wraps', 'Family Majlis Seating', 'Corporate & Iftar Event Catering']
       : ['Seasonal Farm-to-Table Kitchen', 'Prime Wood-Fired Steaks & Mains', 'Specialty Espresso & Brunch', 'Private Dining & Event Catering'];
@@ -1809,6 +1826,8 @@ function applyRegionalIndustryOverlay(cloned, lead = {}) {
     ];
   } else if (v === 'jewellery' && (normReg === 'AU' || normReg === 'US')) {
     cloned.verticalLabel = 'Fine Diamonds, Engagement Solitaires & Custom 18K Jewellery';
+    cloned.regionalHeadline = `Certified Solitaire Diamonds, 18K Gold & Bespoke Fine Jewellery`;
+    cloned.regionalIntro = `${lead.businessName || 'Our studio'} crafts GIA/IGI certified engagement rings, 18K heirloom necklaces, and custom CAD jewellery designs with private studio consultations.`;
     cloned.marqueeItems = ['GIA / IGI Certified Diamonds', 'Bespoke Engagement Ring Design', 'Ethically Sourced 18K Gold', 'Lifetime Cleaning & Valuation'];
     cloned.itemSpecs = cloned.itemSpecs.map((sp, i) => ({
       ...sp,
@@ -1817,6 +1836,85 @@ function applyRegionalIndustryOverlay(cloned, lead = {}) {
             'Heirloom fine jewellery crafted with certified hallmark purity, transparent pricing, and private studio consultations.',
       specs: ['GIA / IGI Certified', 'Custom CAD & Fitting', 'Insured Express Delivery']
     }));
+  } else if (v === 'florist' && normReg !== 'TN' && !/\b(pooja|malligai|jasmine|garland|indian)\b/i.test(bizTxt)) {
+    const isDubai = normReg === 'DUBAI';
+    cloned.verticalLabel = isDubai
+      ? 'Luxury Rose Hat-Boxes, Orchid Arrangements & Event Floristry'
+      : 'Artisan Flower Bouquets, Sympathy Florals & Same-Day Delivery';
+    cloned.marqueeItems = ['Long-Stem Ecuadorian Roses', 'Luxury Hat-Box Arrangements', 'Corporate & Hotel Weekly Blooms', 'Same-Day Hand-Delivered'];
+    cloned.regionalHeadline = `Signature Fresh-Cut Blooms & Luxury Floral Styling in ${lead.city || (isDubai ? 'Dubai' : 'Your City')}`;
+    cloned.regionalIntro = `${lead.businessName || 'Our studio'} designs architectural rose boxes, pastel peony & lily bouquets, corporate lobby arrangements, and bespoke event installations with same-day delivery.`;
+    cloned.itemSpecs = [
+      { title: 'Signature Long-Stem Rose & Peony Bouquets', tag: 'Signature', fallbackUrl: 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=960&q=80', desc: 'Hand-tied garden roses, seasonal peonies, and eucalyptus stems wrapped in signature textured linen paper.', specs: ['Farm-Direct Freshness', 'Complimentary Gift Card', 'Same-Day Courier'] },
+      { title: 'Luxury Hat-Box & Forever Preserved Roses', tag: 'Signature', fallbackUrl: 'https://images.unsplash.com/photo-1487530811176-3780de880c2d?auto=format&fit=crop&w=960&q=80', desc: 'Hat-box floral center-pieces arranged in hydration foam for birthdays, anniversaries, and VIP gifting.', specs: ['Premium Hat-Box Finish', 'Long Vase Life', 'Chilled Van Dispatch'] },
+      { title: 'White Orchid Pots & Designer Centerpieces', tag: 'Popular', fallbackUrl: 'https://images.unsplash.com/photo-1526047932273-341f2a7631f9?auto=format&fit=crop&w=960&q=80', desc: 'Cascading phalaenopsis orchids and modern ceramic planters styled for executive desks and luxury homes.', specs: ['Care Card Included', 'Ceramic Planter Pot', 'Weekly Office Swaps'] },
+      { title: 'Bespoke Wedding Arches & Reception Florals', tag: 'Custom', fallbackUrl: 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=960&q=80', desc: 'Full bridal bouquets, table runners, ceremonial floral installations, and venue styling.', specs: ['Dedicated Floral Director', 'Custom Color Palette', 'On-Site Venue Setup'] },
+      { title: 'Artisan Gift Hampers, Chocolates & Candle Sets', tag: 'Popular', fallbackUrl: 'https://images.unsplash.com/photo-1455659817273-f96807779a8a?auto=format&fit=crop&w=960&q=80', desc: 'Paired flower bouquets with fine chocolates, botanical candles, and ribbon-tied greeting cards.', specs: ['Ready-to-Gift Packaging', 'Same-Day Express Slot', 'Photo Proof Sent'] },
+      { title: 'Corporate Lobby & Hospitality Flower Subscriptions', tag: 'Custom', fallbackUrl: 'https://images.unsplash.com/photo-1468327768560-75b778cbb551?auto=format&fit=crop&w=960&q=80', desc: 'Weekly scheduled botanical installations for hotels, boutiques, clinics, and executive offices.', specs: ['Scheduled Weekly Swap', 'Zero Maintenance Needed', 'Corporate Monthly Billing'] }
+    ];
+  } else if (v === 'grocery' && normReg !== 'TN' && !/\b(maligai|idli|dosa|ponni|chettinad|indian|asian)\b/i.test(bizTxt)) {
+    const isDubai = normReg === 'DUBAI';
+    cloned.verticalLabel = isDubai
+      ? 'Organic Supermarket, Fresh Produce, Gourmet Pantry & Express Delivery'
+      : 'Neighborhood Fresh Market, Organic Pantry & Local Grocery Store';
+    cloned.regionalHeadline = `Farm-Fresh Produce, Artisan Pantry & Express Grocery Delivery`;
+    cloned.regionalIntro = `${lead.businessName || 'Our market'} stocks certified organic produce, gourmet pantry staples, cold-pressed oils, whole grains, and fresh nuts with fast local doorstep dispatch.`;
+    cloned.itemSpecs = [
+      { title: 'Organic Lentils, Quinoa & Whole Pantry Grains', tag: 'Signature', packSizes: ['500g', '1kg', 'Bulk Bag'], fallbackUrl: 'https://images.unsplash.com/photo-1515543904379-3d757afe72e4?auto=format&fit=crop&w=960&q=80', desc: 'Clean-packed lentils, quinoa, chickpeas, and specialty whole grains sourced from certified farms.', specs: ['Sealed Moisture-Lock Pack', 'Rich Protein & Fibre', 'Same-Day Dispatch'] },
+      { title: 'Long-Grain Jasmine, Basmati & Arborio Rice', tag: 'Signature', packSizes: ['1kg', '5kg', '10kg'], fallbackUrl: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=960&q=80', desc: 'Aged aromatic rice varieties, rolled oats, and gluten-free flours for everyday family cooking.', specs: ['Aged Clean Grain', 'Zero Additives', 'Family & Café Sizes'] },
+      { title: 'Whole Spices, Herbs & Gourmet Seasonings', tag: 'Popular', packSizes: ['100g', '250g', 'Jar'], fallbackUrl: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=960&q=80', desc: 'Fragrant whole peppercorns, smoked paprika, saffron, and small-batch culinary spice blends.', specs: ['Fresh Harvest Aroma', 'Airtight Recyclable Jars', 'Chef Bulk Packs'] },
+      { title: 'Extra-Virgin Olive Oil, Avocado & Specialty Oils', tag: 'Popular', packSizes: ['500ml', '1L Bottle'], fallbackUrl: 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?auto=format&fit=crop&w=960&q=80', desc: 'Cold-extracted extra-virgin olive oils, organic coconut oil, and artisan vinegars in dark glass bottles.', specs: ['First Cold-Pressed', 'Dark Glass Freshness', 'Verified Origin'] },
+      { title: isDubai ? 'Emirati Medjool Dates, Almonds & Roasted Nuts' : 'Roasted Almonds, Cashews, Dates & Trail Mixes', tag: 'Custom', packSizes: ['250g', '500g', '1kg'], fallbackUrl: 'https://images.unsplash.com/photo-1508061253366-f7da158b6d46?auto=format&fit=crop&w=960&q=80', desc: 'Raw and lightly salted tree nuts, plump dates, and nutritious superfood mixes.', specs: ['Vacuum Fresh Seal', 'No Artificial Glaze', 'Snack & Baking Ready'] },
+      { title: 'Farm-Fresh Seasonal Produce & Express Boxes', tag: 'Custom', packSizes: ['Medium Box', 'Family Box'], fallbackUrl: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=960&q=80', desc: 'Crisp seasonal vegetables, salad greens, and curated weekly grocery baskets packed to order.', specs: ['Chilled Van Delivery', 'Order Online in 2 Mins', 'Transparent Checkout'] }
+    ];
+  } else if (v === 'hospitality' && normReg !== 'TN' && !/\b(mahal|kalyana|temple|indian)\b/i.test(bizTxt)) {
+    const isDubai = normReg === 'DUBAI';
+    cloned.verticalLabel = isDubai
+      ? 'Luxury Hotel Suites, Serviced Residences & Skyline Hospitality'
+      : 'Boutique Hotel Stays, Executive Suites & Event Hospitality';
+    cloned.regionalHeadline = isDubai
+      ? `Signature Suites, Executive Stays & Skyline Hospitality`
+      : `Refined Boutique Stays, Executive Suites & Event Spaces`;
+    cloned.regionalIntro = `${lead.businessName || 'Our hotel'} welcomes leisure travellers, corporate guests, and private events with spacious designer suites, 24-hour concierge, fine dining, and instant direct reservations.`;
+    cloned.itemSpecs = [
+      { title: 'Executive King & Deluxe Designer Rooms', tag: 'Signature', fallbackUrl: 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=960&q=80', desc: 'Soundproofed king bedrooms with Egyptian cotton linens, espresso station, and high-speed fiber Wi-Fi.', specs: ['Direct Best-Rate Guarantee', '24-Hour Concierge', 'Complimentary Wi-Fi'] },
+      { title: 'Family Suites & Extended-Stay Residences', tag: 'Popular', fallbackUrl: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=960&q=80', desc: 'Multi-room luxury apartments with separate lounge dining and kitchenettes ideal for family trips.', specs: ['Spacious Living Lounge', 'Weekly Stay Savings', 'Priority Housekeeping'] },
+      { title: isDubai ? 'Grand Ballroom & Gala Event Venues' : 'Gala Ballroom & Private Celebration Spaces', tag: 'Signature', fallbackUrl: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=960&q=80', desc: 'Architectural event halls equipped for gala dinners, weddings, product launches, and private receptions.', specs: ['Tailored Floor Plans', 'Dedicated Banquet Chef', 'Valet Guest Parking'] },
+      { title: 'All-Day Signature Restaurant & Lounge', tag: 'Popular', fallbackUrl: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=960&q=80', desc: 'Chef-curated international breakfast buffets, seasonal dinner menus, and 24-hour in-room dining.', specs: ['Artisan Breakfast Included', '24/7 In-Room Dining', 'Private Table Bookings'] },
+      { title: 'Executive Boardrooms & Summit Meeting Suites', tag: 'Custom', fallbackUrl: 'https://images.unsplash.com/photo-1431540015161-0bf868a2d407?auto=format&fit=crop&w=960&q=80', desc: 'Tech-ready corporate boardrooms featuring 4K screens, teleconferencing, and gourmet coffee breaks.', specs: ['Full AV & High-Speed Wifi', 'Half-Day & Full-Day Rates', 'Corporate Coffee Service'] },
+      { title: 'Airport Chauffeur Transfers & Guest Concierge', tag: 'Custom', fallbackUrl: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=960&q=80', desc: 'Seamless airport meet-and-greet transfers, luggage storage, and curated city tour coordination.', specs: ['24-Hour Front Desk', 'Airport Pick-Up Option', 'Express Late Check-Out'] }
+    ];
+  } else if (v === 'catering_events_food' && normReg !== 'TN' && !/\b(indian|sadya|dosa|biryani|idli|muhurtham)\b/i.test(bizTxt)) {
+    const isDubai = normReg === 'DUBAI';
+    cloned.verticalLabel = isDubai
+      ? 'Arabic Banquet Catering, Corporate Hospitality & Live Grill Stations'
+      : 'Bespoke Event Catering, Grazing Tables & Corporate Hospitality';
+    cloned.marqueeItems = isDubai
+      ? ['Authentic Arabic & International Buffets', 'Executive Corporate Catering Boxes', 'Live Charcoal Grill & Mezze Stations', 'Weddings, Majlis & VIP Galas']
+      : ['Chef-Curated Plated & Buffet Menus', 'Artisan Grazing Tables & Canapes', 'Corporate Working Lunches', 'Full Waitstaff & Beverage Service'];
+    cloned.regionalHeadline = `Refined Event Catering, Corporate Menus & Bespoke Hospitality`;
+    cloned.regionalIntro = `${lead.businessName || 'Our culinary team'} crafts unforgettable wedding banquets, corporate boardroom lunches, gourmet grazing boards, and full-service hospitality across every event scale.`;
+    cloned.itemSpecs = [
+      { title: 'Grand Gala, Wedding & Reception Catering', tag: 'Signature', packSizes: ['50 Guests', '150 Guests', '500+'], fallbackUrl: 'https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Full-service buffet spreads and multi-course plated dinners styled with uniformed chefs and waitstaff.', specs: ['Custom Seasonal Menu', 'Uniformed Hospitality Crew', 'Chafing & Tableware Included'] },
+      { title: isDubai ? 'Live Mixed Grill, Ouzi & Charcoal Stations' : 'Chef Signature Mains & Shared Feast Platters', tag: 'Signature', packSizes: ['Per Guest', '50 Guests'], fallbackUrl: 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=1200&h=800&q=80', desc: isDubai ? 'Slow-roasted Arabic lamb ouzi, mixed charcoal skewers, and warm flatbread stations cooked live.' : 'Dry-aged roasts, herb salmon, seasonal sides, and warm sourdough platters served hot on site.', specs: ['Live Culinary Theatre', 'Fresh Quality Produce', 'Dietary Options Handled'] },
+      { title: isDubai ? 'Levant Shawarma, Hot Mezze & Bites Bar' : 'Artisan Grazing Tables & Canape Bars', tag: 'Popular', packSizes: ['25 Guests', '75 Guests'], fallbackUrl: 'https://images.unsplash.com/photo-1529006557810-274b9b2fc783?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Beautifully styled appetizer tables featuring warm dips, grilled skewers, cheeses, and finger foods.', specs: ['Visually Styled Setup', 'Vegetarian & GF Choices', 'Effortless Guest Mingling'] },
+      { title: 'Executive Corporate Lunches & Working Boxes', tag: 'Popular', packSizes: ['15 Boxes', '50 Boxes'], fallbackUrl: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Punctual boxed lunches, gourmet sandwiches, salads, and dessert trays for meetings and conferences.', specs: ['Individual Dietary Labels', 'Guaranteed On-Time Drop', 'Corporate Invoicing'] },
+      { title: 'Interactive Roast, Salad & Live Chef Bars', tag: 'Custom', packSizes: ['75 Guests', '250 Guests'], fallbackUrl: 'https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Custom food stations bringing freshly grilled mains and warm sides right into your event space.', specs: ['Dedicated Station Chefs', 'Hygienic Spotless Setup', 'Seamless Guest Flow'] },
+      { title: 'Private Villa Dinners & Tasting Consultations', tag: 'Custom', packSizes: ['Tasting For 4', 'Private Chef'], fallbackUrl: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Complimentary menu tastings and bespoke private-chef dining experiences at homes or yachts.', specs: ['Private Chef Service', 'Menu Tailored to You', 'Direct Event Manager'] }
+    ];
+  } else if (v === 'wedding_photography_events' && normReg !== 'TN' && !/\b(muhurtham|mandapam|tamil|indian)\b/i.test(bizTxt)) {
+    cloned.verticalLabel = 'Editorial Wedding Photography, Cinema Films & Luxury Event Design';
+    cloned.marqueeItems = ['Editorial Candid Photography', '4K Cinematic Highlight Films', 'Bespoke Floral & Lighting Design', 'Heirloom Italian Albums & Same-Day Reels'];
+    cloned.regionalHeadline = `Timeless Editorial Photography, Cinema Films & Event Styling`;
+    cloned.regionalIntro = `${lead.businessName || 'Our studio'} captures natural luxury weddings, 4K destination films, bespoke floral event design, and corporate galas with unhurried artistry.`;
+    cloned.itemSpecs = [
+      { title: 'Editorial Wedding Photography & Full-Day Coverage', tag: 'Signature', fallbackUrl: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Documentary-style candid wedding stills captured cleanly with dual full-frame cinema cameras and natural light.', specs: ['Lead & Second Shooter', '4K Drone Aerial Stills', '48-Hour Sneak Peeks'] },
+      { title: 'Bespoke Floral Arch, Ceremony & Table Styling', tag: 'Signature', fallbackUrl: 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Architectural ceremony arches, lush table florals, linen draping, and warm atmospheric lighting.', specs: ['On-Site Florist Crew', 'Custom Palette Moodboard', 'Camera-Friendly Lighting'] },
+      { title: 'Gala Reception, Sound & Lighting Production', tag: 'Popular', fallbackUrl: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Seamless ballroom audio-visual setup, stage lighting, and atmospheric reception production.', specs: ['Full Production Team', 'Timed Event Runsheet', 'Zero Vendor Stress'] },
+      { title: 'Destination Elopements & Engagement Portraits', tag: 'Popular', fallbackUrl: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Scenic coastal, mountain, and architectural couple portraits photographed cleanly at golden hour.', specs: ['Location Scouting Included', 'Natural Effortless Posing', 'Fine-Art Color Grading'] },
+      { title: 'Luxury Detail Reels & Social Highlight Films', tag: 'Custom', fallbackUrl: 'https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Close-up editorial films showcasing rings, couture details, invitations, and champagne toasts.', specs: ['Vertical 4K Reels', 'Editorial Grade Color', 'Licensed Music Score'] },
+      { title: 'Turnkey Event Planning & Corporate Summit Coverage', tag: 'Custom', fallbackUrl: 'https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=1200&h=800&q=80', desc: 'Full-service milestone coordination and fast same-day photography for brand launches and conferences.', specs: ['Dedicated Event Producer', 'Same-Day Press Delivery', 'Transparent Packages'] }
+    ];
   }
 
   return cloned;
@@ -2269,7 +2367,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
   const markerFile = path.join(assetsDir, '.vertical_lock');
   const manifestFile = path.join(assetsDir, '.asset_manifest.json');
   const prevVertical = fs.existsSync(markerFile) ? fs.readFileSync(markerFile, 'utf8').trim() : '';
-  const verticalOrVersionChanged = prevVertical !== `${recipe.vertical}:v15_clean_png_and_dedup`;
+  const verticalOrVersionChanged = prevVertical !== `${recipe.vertical}:v16_all_37_verticals_verified`;
   let prevManifest = {};
   try {
     if (!verticalOrVersionChanged && fs.existsSync(manifestFile)) {
@@ -2286,7 +2384,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
     if (verticalOrVersionChanged && fs.existsSync(manifestFile)) {
       fs.unlinkSync(manifestFile);
     }
-    fs.writeFileSync(markerFile, `${recipe.vertical}:v15_clean_png_and_dedup`, 'utf8');
+    fs.writeFileSync(markerFile, `${recipe.vertical}:v16_all_37_verticals_verified`, 'utf8');
   } catch (e) {}
 
   // Prioritize wide official banners / showroom shots FIRST (not tileable site_bg textures), then real 4:5 / 1:1 product photos!

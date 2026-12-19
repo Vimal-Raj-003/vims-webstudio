@@ -275,13 +275,13 @@ function buildHumanBrandContent(lead, recipe, cityShort, loc, cleanPhoneOverride
       headline: `Fresh-Cut Blooms, Handcrafted Bouquets & Wedding Garlands in ${cityShort}`,
       intro: `${biz} crafts fragrant rose bouquets, traditional temple & muhurtham flower garlands, luxury orchid boxes, and custom stage floral styling delivered fresh across ${cityShort}.`,
       pillars: [
-        { icon: SVG.award, title: 'Farm-Fresh Daily Blooms', desc: 'Roses, jasmine, orchids, and lilies sourced fresh every morning for lasting fragrance.' },
+        { icon: SVG.award, title: 'Farm-Fresh Daily Blooms', desc: loc.code === 'TN' ? 'Roses, jasmine, orchids, and lilies sourced fresh every morning for lasting fragrance.' : 'Garden roses, peonies, orchids, and eucalyptus sourced fresh every morning.' },
         { icon: SVG.clock, title: 'Same-Day Express Delivery', desc: `Careful moisture-locked wrapping and prompt doorstep delivery across ${cityShort}.` },
-        { icon: SVG.shield, title: 'Bespoke Wedding Styling', desc: 'Custom muhurtham garlands, bridal venis, car decor, and reception backdrops.' },
+        { icon: SVG.shield, title: 'Bespoke Wedding Styling', desc: loc.code === 'TN' ? 'Custom muhurtham garlands, bridal venis, car decor, and reception backdrops.' : 'Custom bridal bouquets, ceremony arches, centerpieces, and luxury hat-boxes.' },
         { icon: SVG.users, title: 'Custom Occasion Notes', desc: 'Personalized message cards and ribbon colour styling for birthdays and anniversaries.' }
       ],
       process: [
-        { step: '01', title: 'Pick Bouquet or Garland', desc: 'Select roses, orchids, wedding garlands, or share your event theme.' },
+        { step: '01', title: loc.code === 'TN' ? 'Pick Bouquet or Garland' : 'Choose Bouquet or Event Floral', desc: loc.code === 'TN' ? 'Select roses, orchids, wedding garlands, or share your event theme.' : 'Select rose boxes, seasonal bouquets, orchids, or share your event moodboard.' },
         { step: '02', title: 'Hand-Tied Fresh to Order', desc: 'Our florists condition and arrange stems fresh right before dispatch.' },
         { step: '03', title: 'Timed Doorstep / Venue Drop', desc: `Delivered crisp and fragrant across ${cityShort} at your requested hour.` }
       ],
@@ -765,7 +765,7 @@ function buildHumanBrandContent(lead, recipe, cityShort, loc, cleanPhoneOverride
         { icon: SVG.users, title: '50 to 2,000+ Guests', desc: `Custom menus for weddings, housewarmings, and corporate gatherings across ${cityShort}.` }
       ],
       process: [
-        { step: '01', title: 'Choose Menu & Guest Count', desc: 'Select traditional leaf meals, buffet spreads, biryani buckets, or meal boxes.' },
+        { step: '01', title: 'Choose Menu & Guest Count', desc: loc.code === 'TN' ? 'Select traditional leaf meals, buffet spreads, biryani buckets, or meal boxes.' : 'Select plated fine menus, live grill/grazing buffets, or executive boxed lunches.' },
         { step: '02', title: 'Complimentary Menu Tasting', desc: 'Finalize spice levels, sweets, live counters, and serving crew count.' },
         { step: '03', title: 'Full-Service Venue Delivery', desc: 'On-time steaming setup, attentive hospitality, and spotless post-event clearance.' }
       ],
@@ -873,15 +873,310 @@ function buildHumanBrandContent(lead, recipe, cityShort, loc, cleanPhoneOverride
         [`Authentic baby formula, orthopedic braces, BP/sugar monitors, and surgical dressings.`, ['Hospital Grade Brands', 'Walk-In & Online Cart', 'Clear MRP Savings']],
         [`Trained sterile phlebotomists arriving at your doorstep from 6:30 AM across ${cityShort}.`, ['6:30 AM – 11:00 AM Slots', 'Sterile Single-Use Needles', 'Senior & Elder Care']]
       ]
+    },
+
+    dental_optical: {
+      headline: `Gentle Dental Implants, Smile Design & Precision Eyecare in ${cityShort}`,
+      intro: `${biz} provides painless root canal therapy, invisible aligners, computerized eye testing, and designer prescription frames for families across ${cityShort}.`,
+      pillars: [
+        { icon: SVG.shield, title: 'Digital Precision Care', desc: '3D intraoral scanners, painless single-sitting RCT, and digital lensometry.' },
+        { icon: SVG.award, title: 'MDS & Optometry Experts', desc: `Experienced endodontists, orthodontists, and senior optometrists in ${cityShort}.` },
+        { icon: SVG.clock, title: 'Priority Family Slots', desc: 'Minimal chair wait times with coordinated dental and optical checkups.' },
+        { icon: SVG.users, title: '100% Authentic Eyewear', desc: 'Branded frames, blue-cut coatings, and progressive lenses calibrated on site.' }
+      ],
+      process: [
+        { step: '01', title: 'Book Dental or Vision Slot', desc: 'Choose preventive checkup, tooth care, aligner consult, or computerized eye test.' },
+        { step: '02', title: 'Digital Scan & Diagnosis', desc: 'Clear digital X-ray / retina preview with transparent treatment options.' },
+        { step: '03', title: 'Gentle Care & Exact Fitting', desc: 'Comfortable treatment or custom prescription eyewear crafted to exact PD.' }
+      ],
+      offeringsDesc: [
+        [`Microscope-assisted single-sitting root canal care, zirconia crowns, and biocompatible dental implants.`, ['Digital X-Ray Guidance', 'Zirconia & Ceramic Crowns', 'Zero-Pain Anesthesia']],
+        [`Custom clear aligners, ceramic braces, porcelain veneers, and wedding smile makeovers.`, ['Digital Smile Preview', 'Removable Clear Aligners', 'Gentle Monthly Reviews']],
+        [`Computerized autorefractometer vision testing, glaucoma screening, and progressive lens calibration.`, ['Exact Diopter Accuracy', 'Screen Fatigue Assessment', 'Child Vision Checks']],
+        [`Featherlight titanium frames, blue-light office lenses, polarized sunglasses, and breathable contact lenses.`, ['100% Authentic Brands', '1-Hour Lens Edging', 'Complimentary Frame Adjustments']],
+        [`Stress-free pediatric fluoride care, pit sealants, cavity fillings, and annual family checkups.`, ['Gentle Pediatric Approach', 'Preventive Hygiene Care', 'Friendly Clinic Room']],
+        [`LED teeth whitening, ultrasonic scaling, emergency crown repairs, and denture adjustments.`, ['Same-Day Emergency Slot', 'Enamel-Safe Whitening', 'Transparent Upfront Fees']]
+      ]
+    },
+
+    real_estate_interior: {
+      headline: `RERA-Verified Homes, Bespoke Interiors & Turnkey Construction in ${cityShort}`,
+      intro: `${biz} curates approved residential villas, luxury apartments, modular kitchens, corporate office fit-outs, and turnkey architecture across ${cityShort}.`,
+      pillars: [
+        { icon: SVG.shield, title: '100% Verified Clear Titles', desc: 'CMDA / DTCP / municipal approved layouts with transparent legal documentation.' },
+        { icon: SVG.award, title: 'Precision Turnkey Execution', desc: `Factory-finish modular interiors and structural engineering led in ${cityShort}.` },
+        { icon: SVG.clock, title: 'Milestone Handover Promise', desc: 'Stage-by-stage schedule tracking, 3D renders, and fixed-quote BOQ clarity.' },
+        { icon: SVG.users, title: 'Dedicated Site Visits', desc: 'Private guided property tours, floor-plan walkthroughs, and material sampling.' }
+      ],
+      process: [
+        { step: '01', title: 'Book Tour or Design Consult', desc: 'Select site visit slots or share your flat floor plan and space goals.' },
+        { step: '02', title: 'Title Review & 3D Concept', desc: 'Inspect legal approvals, natural light orientation, or custom 3D interior renders.' },
+        { step: '03', title: 'Transparent Booking & Handover', desc: 'Smooth documentation, quality checks, and punctual key/interior handover.' }
+      ],
+      offeringsDesc: [
+        [`Independent gated-community villas with landscaped avenues, private parking, and clear title deeds.`, ['DTCP / RERA Verified', 'Bank Loan Approved', 'Private Plot Visits']],
+        [`Spacious 2, 3 & 4 BHK modern apartments and sky penthouses near prime ${cityShort} hubs.`, ['Vastu / Light Compliant', 'Clubhouse & Security', 'Ready & Pre-Launch']],
+        [`Custom living-room TV units, warm cove lighting, wall panelling, and bespoke soft furnishings.`, ['3D Render Before Work', 'Zero Hidden Escalations', '10-Year Hardware Warranty']],
+        [`Waterproof BWP marine-ply modular kitchens, German soft-close channels, and floor-to-ceiling wardrobes.`, ['45-Day Factory Finish', 'Anti-Scratch Acrylic/Laminate', 'Hafele / Hettich Fittings']],
+        [`Acoustically planned retail showrooms, clinics, and collaborative workspace interiors built fast.`, ['Fast Commercial Turnaround', 'MEP & HVAC Integration', 'Custom Brand Signalling']],
+        [`Complete architectural drawings, structural BOQ estimation, and turnkey civil construction management.`, ['Soil Test to Paint Handover', 'Branded Steel & Cement', 'Weekly Photo Progress']]
+      ]
+    },
+
+    home_trades: {
+      headline: `Certified Roofing, Plumbing, Electrical & HVAC Technicians in ${cityShort}`,
+      intro: `${biz} dispatches licensed plumbers, electricians, waterproofing crews, and HVAC specialists for reliable repairs and installations across ${cityShort}.`,
+      pillars: [
+        { icon: SVG.clock, title: 'Rapid Same-Day Dispatch', desc: `Verified service vans stocked with parts arriving quickly anywhere in ${cityShort}.` },
+        { icon: SVG.shield, title: 'Licensed & Insured Crew', desc: 'Safety-trained technicians following strict electrical, pressure, and structural codes.' },
+        { icon: SVG.award, title: 'Upfront Written Estimates', desc: 'Clear rate-card inspection before starting work with zero hidden charges.' },
+        { icon: SVG.users, title: 'Service Workmanship Warranty', desc: 'Clean post-job cleanup and genuine brand-warranted replacement parts.' }
+      ],
+      process: [
+        { step: '01', title: 'Describe Issue or Upload Photo', desc: 'Share the repair need, roof area, AC ton, or pipe leak location.' },
+        { step: '02', title: 'Quick Inspection & Quote', desc: 'Technicians diagnose root causes cleanly and share clear upfront options.' },
+        { step: '03', title: 'Clean Fix & Final Testing', desc: 'Repaired with genuine spares and pressure/load tested before sign-off.' }
+      ],
+      offeringsDesc: [
+        [`Priority same-day dispatch for urgent pipe bursts, short-circuits, AC breakdowns, and lockouts.`, ['Stocked Service Van', 'No-Surprise Callout Rate', '24×7 Priority Helpline']],
+        [`Complete split/ducted AC, geyser, exhaust, and energy-efficient appliance installations.`, ['Proper Vacuum & Earthing', 'Clean Core Drilling', 'Manufacturer Spec Compliance']],
+        [`Terrace elastomeric waterproofing, heat-reflective roof coatings, and shingle/sheet re-roofing.`, ['Stops Ceiling Dampness', 'UV & Monsoon Protection', 'Written Leak Warranty']],
+        [`Non-destructive damp leak tracing, concealed CPVC/PEX piping, and bathroom sanitary upgrades.`, ['Minimal Tile Disturbance', 'Clean Sealed Joints', 'Pressurized Line Check']],
+        [`Bi-annual seasonal AC servicing, switchgear thermography, and preventive home checkups.`, ['Avoids Sudden Breakdowns', 'Priority Call Queue', 'Discounted Spares']],
+        [`Turnkey AMC plumbing, electrical, and facility upkeep for apartments, offices, and shops.`, ['Monthly Inspection Log', 'Compliance Certificates', 'Dedicated Account Lead']]
+      ]
+    },
+
+    automotive: {
+      headline: `Precision Car Diagnostics, Alignment, Detailing & Genuine Spares in ${cityShort}`,
+      intro: `${biz} keeps sedans, SUVs, and commercial fleets running smoothly with OBD-II computerized diagnostics, 3D wheel alignment, ceramic coating, and OEM spares in ${cityShort}.`,
+      pillars: [
+        { icon: SVG.award, title: 'Authorized OBD-II Diagnostics', desc: 'Dealer-grade fault scanning and multi-point mechanical health checks.' },
+        { icon: SVG.shield, title: '100% Genuine OEM Spares', desc: 'Factory-spec synthetic oils, brake pads, and filters backed by bill warranty.' },
+        { icon: SVG.clock, title: 'Same-Day Express Service', desc: `Transparent job-card estimate and prompt vehicle delivery in ${cityShort}.` },
+        { icon: SVG.users, title: 'AC Pickup & Video Approval', desc: 'WhatsApp photo/video approval of worn parts before any replacement.' }
+      ],
+      process: [
+        { step: '01', title: 'Book Service Bay or Pick-Up', desc: 'Choose periodic maintenance, alignment, AC care, or ceramic detailing.' },
+        { step: '02', title: 'Digital Scan & Clear Estimate', desc: 'We inspect fluids, suspension & brakes and get your approval upfront.' },
+        { step: '03', title: 'Road-Tested Handover', desc: 'Cleaned, washed, and road-tested with itemized GST service history.' }
+      ],
+      offeringsDesc: [
+        [`Periodic synthetic oil changes, computerized engine fault scanning, clutch & brake overhaul.`, ['Dealer OBD-II Scanners', 'Genuine Oil & Filters', 'Upfront Job-Card Estimate']],
+        [`Laser 3D four-wheel alignment, computerized balancing, nitrogen inflation, and multi-brand tyres.`, ['Stops Uneven Tyre Wear', 'Authorised Tyre Stock', 'Printed Alignment Report']],
+        [`9H hydrophobic ceramic coating, self-healing TPU paint protection film, and steam interior clean.`, ['Dust-Free Paint Bay', 'Long-Term UV Gloss', 'Deep Upholstery Sanitization']],
+        [`AC compressor coil cleaning, refrigerant top-up, alternator, starter motor, and battery testing.`, ['Chilled Cabin Test', 'Warranty Battery Swap', 'Clean Cabin Filters']],
+        [`Cashless accident denting, panel beating, and computerized color-matched paint booth finishes.`, ['Original Shade Match', 'Oven-Baked Clear Coat', 'Insurance Claim Support']],
+        [`Dedicated fleet preventive service contracts and genuine spare counter across ${cityShort}.`, ['Priority Fleet Bays', 'Monthly Consolidated GST', 'Doorstep Pickup & Drop']]
+      ]
+    },
+
+    electronics_appliances: {
+      headline: `Genuine Home Appliances, Inverter ACs, Smart TVs & Warranty Support in ${cityShort}`,
+      intro: `${biz} offers energy-saving inverter ACs, 4K smart TVs, refrigerators, kitchen appliances, and same-day doorstep installation across ${cityShort}.`,
+      pillars: [
+        { icon: SVG.shield, title: '100% Brand-Sealed Units', desc: 'Authorized dealer stock carrying full manufacturer warranty cards and GST invoice.' },
+        { icon: SVG.clock, title: 'Same-Day Express Delivery', desc: `Prompt local delivery and wall-mount installation across ${cityShort}.` },
+        { icon: SVG.award, title: 'Honest Exchange & Combos', desc: 'Transparent old-appliance exchange value, festive combos, and easy EMI support.' },
+        { icon: SVG.users, title: 'Live Expert Demo', desc: 'Unbiased wattage, room-sizing, and star-rating guidance before you buy.' }
+      ],
+      process: [
+        { step: '01', title: 'Compare Capacity & Models', desc: 'Select tonnages, litre sizes, kitchen mixers, or smart TV screen specs.' },
+        { step: '02', title: 'Lock Best Showroom Deal', desc: 'Check live bundle offers, exchange quotes, and manufacturer cashback.' },
+        { step: '03', title: 'Doorstep Delivery & Setup', desc: 'Delivered safely and installed cleanly by authorized brand technicians.' }
+      ],
+      offeringsDesc: [
+        [`5-star inverter split ACs, BLDC remote ceiling fans, and desert coolers engineered for peak summers.`, ['Genuine Copper Coil Units', 'Standard Install Guidance', 'Up to 10-Yr Compressor Warranty']],
+        [`4K QLED/OLED Smart Google TVs, Dolby soundbars, and home theatre speaker packages.`, ['Live Picture Comparison', 'Complimentary Wall Bracket', 'Smart Wi-Fi Setup']],
+        [`Frost-free double-door refrigerators, AI front-load washers, and built-in dishwashers.`, ['Low Power Star Ratings', 'Inverter Motor Durability', 'Doorstep Demo Included']],
+        [`Heavy-duty 750W–1000W mixer grinders, table-top wet grinders, chimneys, and gas hobs.`, ['Copper Motor Winding', 'Spares Ready In-Store', 'Kitchen Package Combos']],
+        [`High-backup sine-wave home inverters, tubular batteries, and solar-ready power solutions.`, ['Exact Load Calculation', 'Clean Wiring Guidance', '36–60 Month Battery Care']],
+        [`Complete old appliance exchange valuation, extended care plans, and fast brand service support.`, ['Instant Exchange Discount', 'Authorized Brand Support', 'GST Invoice Included']]
+      ]
+    },
+
+    legal_finance: {
+      headline: `Trusted Legal Advisory, Tax Compliance & Corporate Structuring in ${cityShort}`,
+      intro: `${biz} assists business founders, families, and enterprises in ${cityShort} with contracts, tax & GST/VAT audits, property title verification, company incorporation, and wealth advisory.`,
+      pillars: [
+        { icon: SVG.shield, title: 'Confidential Fiduciary Ethics', desc: 'Discreet handling of commercial contracts, personal estates, and audit filings.' },
+        { icon: SVG.award, title: 'Seasoned Specialist Counsel', desc: `Qualified advocates, chartered accountants, and compliance advisors in ${cityShort}.` },
+        { icon: SVG.clock, title: 'Zero-Penalty Deadline Tracking', desc: 'Timely statutory returns, contract turnaround, and clear action timelines.' },
+        { icon: SVG.users, title: 'Transparent Scope & Retainers', desc: 'Clear written scope of work and upfront fee milestones from day one.' }
+      ],
+      process: [
+        { step: '01', title: 'Book Confidential Consult', desc: 'Schedule a private office or video consultation with our senior desk.' },
+        { step: '02', title: 'Document & Compliance Review', desc: 'Share deed copies, tax notices, or business agreements for thorough scrutiny.' },
+        { step: '03', title: 'Clear Filing & Representation', desc: 'Prompt drafting, statutory filings, and ongoing compliance calendar care.' }
+      ],
+      offeringsDesc: [
+        [`Bespoke shareholders agreements, vendor MSAs, NDAs, and commercial contract vetting.`, ['Risk-Free Clause Drafting', 'Cross-Border & Local Law', 'Fast Document Turnaround']],
+        [`End-to-end corporate & personal income tax, GST/VAT filings, statutory audits, and notice replies.`, ['Zero-Late-Fee Tracking', 'Reconciled Books & ITC', 'Dedicated Audit Desk']],
+        [`Complete EC & parent-deed title scrutiny, sale deed drafting, partitions, and family trusts.`, ['30-Year Title Chain Check', 'Sub-Registrar Readiness', 'Clear Legal Opinion']],
+        [`Turnkey private limited, LLP, partnership, MSME, trademark, and trade licensing setups.`, ['Fast Name & DIN Filing', 'MOA / AOA Drafting', 'Annual ROC Retainers']],
+        [`Disciplined arbitration, civil & commercial representation, recovery notices, and mediation.`, ['Strategic Pre-Suit Advice', 'Clear Milestone Updates', 'Court & Tribunal Briefs']],
+        [`Goal-based portfolio structuring, insurance audits, succession wills, and NRI tax advisory.`, ['Unbiased Risk Review', 'Estate & Will Planning', 'Quarterly Wealth Reviews']]
+      ]
+    },
+
+    furniture_decor: {
+      headline: `Solid Wood Furniture, Recliner Sofas & Designer Home Decor in ${cityShort}`,
+      intro: `${biz} crafts solid teak cots, plush living room sofas, marble dining sets, ergonomic office seating, and complete home furnishing packages across ${cityShort}.`,
+      pillars: [
+        { icon: SVG.award, title: 'Seasoned Teak & Solid Wood', desc: 'Kiln-dried timber joints and high-density 40-density HR foam built for decades.' },
+        { icon: SVG.shield, title: 'Stain-Proof Fabrics & Finishes', desc: 'Pet-friendly performance fabrics, genuine leatherette, and matte PU polish.' },
+        { icon: SVG.clock, title: 'Custom Sizing & Upholstery', desc: `Choose sofa L-angles, wood polish shades, and fabric swatches right in ${cityShort}.` },
+        { icon: SVG.users, title: 'White-Glove Home Assembly', desc: 'Safe blanket-wrapped transport and expert room-by-room carpenter installation.' }
+      ],
+      process: [
+        { step: '01', title: 'Explore Showroom or Dimensions', desc: 'Pick ready designs or share room dimensions for tailored upholstery/wood sizes.' },
+        { step: '02', title: 'Choose Wood Polish & Fabric', desc: 'Match velvet, boucle, suede, or teak stains to match your floor and walls.' },
+        { step: '03', title: 'Safe Delivery & Installation', desc: 'Delivered wrapped and assembled cleanly right inside your rooms.' }
+      ],
+      offeringsDesc: [
+        [`L-shaped sectional sofas, motorized zero-wall recliners, and velvet lounge chairs built for comfort.`, ['40-Density HR Cushion', 'Solid Pine/Teak Frame', '50+ Stain-Guard Fabrics']],
+        [`Storage hydraulic king & queen cots crafted in seasoned teak paired with orthopedic memory mattresses.`, ['Seasoned Termite-Treated Wood', 'Hydraulic Box Storage', 'Back-Care Mattress Trial']],
+        [`Elegant 6 & 8-seater Italian-marble top and solid wood dining tables with cushioned chairs.`, ['Scratch-Resistant Tops', 'Matching Crockery Cabinets', 'Custom Bench Combinations']],
+        [`Breathable mesh ergonomic task chairs, executive high-back seating, and modular office desks.`, ['Lumbar & Neck Support', 'BIFMA Certified Hydraulics', 'Bulk Office Pricing']],
+        [`Curated vitrified tiles, Italian marble slabs, chandeliers, curtains, and accent mirrors.`, ['End-to-End Interior Match', 'Custom Curtain Stitching', 'Designer Lighting Advice']],
+        [`All-in-one newlywed, villa, and apartment full-home furniture bundles with special combo savings.`, ['Single-Truck Delivery', 'Room-Wise Assembly', 'Package Value Discount']]
+      ]
+    },
+
+    fitness_sports: {
+      headline: `Strength Training, Personal Coaching & Wellness Transformations in ${cityShort}`,
+      intro: `${biz} empowers beginners, athletes, and busy professionals in ${cityShort} with calibrated strength equipment, certified personal coaches, HIIT turf zones, and yoga/mobility classes.`,
+      pillars: [
+        { icon: SVG.award, title: 'Certified Transformation Coaches', desc: 'Accredited strength trainers and sports conditioning specialists guiding every rep.' },
+        { icon: SVG.shield, title: 'Pro Biomechanical Equipment', desc: 'Olympic racks, calibrated plates, cardio consoles, and cushioned functional turf.' },
+        { icon: SVG.clock, title: 'Flexible Morning to Night Batches', desc: `Clean ventilated workout floors open early to late across ${cityShort}.` },
+        { icon: SVG.users, title: 'Custom Nutrition & Body Scans', desc: 'Monthly body composition tracking paired with practical regional & global meal plans.' }
+      ],
+      process: [
+        { step: '01', title: 'Book Free Trial & Body Assessment', desc: 'Visit our floor for a complimentary trial session and goal review.' },
+        { step: '02', title: 'Tailored Program & Batch', desc: 'Pick fat-loss, lean muscle, athletic turf, or yoga/mobility coaching slots.' },
+        { step: '03', title: 'Track Weekly Progress', desc: 'Measure strength PRs, stamina, and inch loss with accountable check-ins.' }
+      ],
+      offeringsDesc: [
+        [`Climate-controlled strength floor with power racks, free weights, cables, and commercial treadmills.`, ['Imported Smooth Machines', 'Spotted Safety Racks', 'Hygienic Shower & Lockers']],
+        [`Dedicated 1-on-1 personal training customized for fat loss, posture rehab, and safe strength gains.`, ['Form Correction Every Rep', 'Flexible Time Slots', 'Weekly Check-Ins']],
+        [`High-energy group HIIT circuits, battle ropes, sled pushes, and kettlebell conditioning turf.`, ['Small Motivating Batches', 'All Fitness Levels', 'High Calorie Burn']],
+        [`Guided Vinyasa yoga, core stability, Pilates matwork, and joint-mobility recovery sessions.`, ['Spine & Flexibility Care', 'Calm Dedicated Studio', 'Morning & Evening Batches']],
+        [`Practical calorie & macro meal roadmaps tailored around your daily routine without crash dieting.`, ['Body Fat InBody Scans', 'Home-Food Friendly Plans', 'Bi-Weekly Adjustments']],
+        [`Agility speed drills, stamina conditioning, and injury prevention for sports athletes & runners.`, ['Sport-Specific Drills', 'Youth & Adult Tracks', 'Performance Benchmarking']]
+      ]
+    },
+
+    pet_veterinary: {
+      headline: `Compassionate Veterinary Care, Pet Spa & Nutrition Store in ${cityShort}`,
+      intro: `${biz} cares for dogs, cats, and companion pets in ${cityShort} with gentle veterinary consultations, preventive vaccinations, fear-free grooming spa, diagnostics, and vet-approved food.`,
+      pillars: [
+        { icon: SVG.shield, title: 'Fear-Free Gentle Handling', desc: 'Calm separate waiting areas and patient vets trained in stress-free pet care.' },
+        { icon: SVG.award, title: 'Complete Clinic + Grooming + Store', desc: `Diagnostics, vaccination, spa bath, and prescription diets under one roof in ${cityShort}.` },
+        { icon: SVG.clock, title: 'Pre-Booked Zero-Wait Slots', desc: 'Dedicated consultation & grooming times so anxious pets never wait long.' },
+        { icon: SVG.users, title: 'Sterile Surgical & ICU Standards', desc: 'Sanitized tables after every pet, digital X-ray, and rapid blood panels.' }
+      ],
+      process: [
+        { step: '01', title: 'Book Vet or Grooming Slot', desc: 'Select consultation, vaccination booster, spa bath, or boarding dates.' },
+        { step: '02', title: 'Gentle Checkup & Care Plan', desc: 'Our vet examines coat, teeth, vitals & diet with transparent upfront fees.' },
+        { step: '03', title: 'Happy Tail Handover & Reminders', desc: 'Walk home refreshed with vaccination card and WhatsApp due reminders.' }
+      ],
+      offeringsDesc: [
+        [`Gentle general health checkups, core puppy/kitten vaccinations, rabies boosters, and allergy care.`, ['Digital Vaccine Record', 'Zero-Rush Vet Exam', 'Follow-Up WhatsApp Desk']],
+        [`Warm medicated baths, breed styling haircuts, nail trimming, ear cleaning, and de-shedding spa.`, ['Pet-Safe Herbal Shampoos', 'No Sedatives Used', 'Sanitized Grooming Bays']],
+        [`Vet-recommended puppy, adult, and renal/skin prescription kibble, treats, harnesses & toys.`, ['100% Authentic Sealed Bags', 'Same-Day Local Dispatch', 'Weight-Based Guidance']],
+        [`On-site CBC blood panels, ultrasound, soft-tissue surgeries, and ultrasonic dental scaling.`, ['Safe Gas Anesthesia', 'Same-Day Lab Values', 'Post-Op Recovery Care']],
+        [`Clean climate-controlled kennel & cattery suites with daily play walks and photo updates.`, ['Supervised By Vet Team', 'Custom Feeding Schedule', 'Daily Video Updates']],
+        [`Internal/external tick-flea deworming, ISO microchipping, and domestic/international fit-to-fly certs.`, ['Airline Compliant Microchips', 'Titration Guidance', 'Complete Paperwork Help']]
+      ]
+    },
+
+    seafood_agro_food: {
+      headline: `Fresh Catch Seafood, Graded Cashews, Spices & Cold-Chain Supply in ${cityShort}`,
+      intro: `${biz} supplies hygienic fresh-catch seafood, export-grade W180/W240 cashews, pure spices, flour mill commodities, and hotel bulk food supplies across ${cityShort}.`,
+      pillars: [
+        { icon: SVG.shield, title: 'Strict Cold-Chain & Purity', desc: 'Flake-ice temperature control and moisture-tested dry agro commodities.' },
+        { icon: SVG.award, title: 'Export-Grade Sorting', desc: `Hand-graded sizes, chemical-free cleaning, and verified batch freshness in ${cityShort}.` },
+        { icon: SVG.clock, title: 'Daily Early-Morning Dispatch', desc: 'Fresh harbour landings and mill batches packed cleanly before 8 AM.' },
+        { icon: SVG.users, title: 'Home Packs & HORECA Bulk', desc: 'Retail vacuum pouches alongside wholesale cartons for hotels and caterers.' }
+      ],
+      process: [
+        { step: '01', title: 'Select Cuts, Grades or Pack', desc: 'Pick cleaned fillets, jumbo cashews, whole spices, or wholesale bulk bags.' },
+        { step: '02', title: 'Fresh Wash & Vacuum Seal', desc: 'Cleaned cleanly in RO ice water or graded and nitrogen-sealed for freshness.' },
+        { step: '03', title: 'Chilled Doorstep Delivery', desc: 'Dispatched fast in insulated boxes straight to your kitchen or store.' }
+      ],
+      offeringsDesc: [
+        [`Morning-catch seer fish steaks, prawns, crab, and skinless fillets cleaned without ammonia or formalin.`, ['Zero Chemical Guarantee', 'Custom Curry / Fry Cuts', 'Vacuum Ice Pack']],
+        [`Whole white roasted & raw W180/W240 cashews, almonds, and salted snack tins direct from processors.`, ['Export Grade Kernels', 'Crisp Airtight Pouches', 'Festive Gift Tins']],
+        [`High-curcumin turmeric, aromatic pepper, cardamom, and custom cold-ground spice powders.`, ['Single-Origin Harvest', 'Zero Artificial Colors', 'Bulk & Retail Pouches']],
+        [`Temperature-logged blast freezing, IQF glazing, and food-safe vacuum pouching facilities.`, ['HACCP / Food-Safe Line', 'Moisture & Weight Checked', 'Private Label Ready']],
+        [`Reliable daily scheduled seafood, poultry, and agro deliveries for resorts, restaurants & hostels.`, ['Credit & GST Invoicing', 'Consistent Morning Weights', 'Custom Chef Cuts']],
+        [`Containerized wholesale export logistics and regional temperature-controlled transport.`, ['Phytosanitary & Docs Ready', 'Palletized Safe Dispatch', 'Dedicated Trade Desk']]
+      ]
+    },
+
+    events_signage_media: {
+      headline: `Impactful 3D LED Signage, Offset Printing, Packaging & Event Branding in ${cityShort}`,
+      intro: `${biz} designs illuminated acrylic 3D shop boards, commercial packaging boxes, large-format flex/vinyl wraps, corporate trophies, and event stages across ${cityShort}.`,
+      pillars: [
+        { icon: SVG.award, title: 'Crisp Industrial Precision', desc: 'CNC laser acrylic cutting, weatherproof Samsung LEDs, and HD UV flatbed printing.' },
+        { icon: SVG.clock, title: 'Fast Production & Fitting', desc: `In-house fabrication workshop and skilled night-rigging team in ${cityShort}.` },
+        { icon: SVG.shield, title: 'Weatherproof Outdoor Durability', desc: 'Rust-free ACP backing, IP67 rainproof drivers, and UV fade-resistant inks.' },
+        { icon: SVG.users, title: 'Upload Artwork for Instant Quote', desc: 'Send logo files, size in feet, or packaging mockups directly for rapid pricing.' }
+      ],
+      process: [
+        { step: '01', title: 'Share Dimensions or Artwork', desc: 'Upload logo vector PDF/CDR or schedule our measurement visit.' },
+        { step: '02', title: 'Proof Mockup & Material Spec', desc: 'Approve 3D daytime/night mockup, LED gauge, or paper GSM sample.' },
+        { step: '03', title: 'Fabricate & Install Cleanly', desc: 'Neat site mounting, brightness test, and crisp finished delivery.' }
+      ],
+      offeringsDesc: [
+        [`Glow 3D acrylic frontlit/backlit channel letters, ACP elevation cladding, and neon shop signs.`, ['Samsung IP67 LEDs', 'Laser Cut Edge Finish', '2-Year Driver Warranty']],
+        [`Product catalog photography, corporate executive headshots, and industrial facility shoots.`, ['Studio & On-Site Rig', 'Retouched Print Files', 'Fast 48-Hr Turnaround']],
+        [`Custom sweet/bakery corrugated boxes, laminated brochures, visiting cards & roll labels.`, ['Custom Die-Cut Sizes', 'Gold Foil & Spot UV', 'Short & Bulk Runs']],
+        [`Modular trade-show exhibition stalls, vehicle fleet branding wraps, and backlit standees.`, ['Bubble-Free 3M Vinyl', 'Turnkey Expo Setup', 'Re-Usable Frames']],
+        [`Seamless event stages, P3 high-refresh LED video walls, concert audio & truss lighting.`, ['Dedicated AV Engineers', 'On-Time Venue Rigging', 'Live Backup Generators']],
+        [`Laser-engraved crystal trophies, executive gift hampers, printed mugs & branded diaries.`, ['Custom Logo Etching', 'Corporate Bulk Pricing', 'Individual Boxed Packs']]
+      ]
+    },
+
+    handicrafts_gifts: {
+      headline: `Handmade Artisan Gifts, Crochet Keepsakes & Heritage Craft Decor in ${cityShort}`,
+      intro: `${biz} creates soulful handmade crochet bouquets, brass & terracotta heritage accents, personalized keepsake hampers, and auspicious occasion return gifts across ${cityShort}.`,
+      pillars: [
+        { icon: SVG.award, title: '100% Artisan Handcrafted', desc: 'Every petal, stitch, brass casting, and gift hamper finished carefully by skilled hands.' },
+        { icon: SVG.shield, title: 'Custom Colours & Name Tags', desc: `Personalize ribbon shades, wood engraving, and heartfelt note cards right in ${cityShort}.` },
+        { icon: SVG.clock, title: 'Timely Bulk Event Dispatch', desc: 'Organized batch packing for wedding favors, housewarmings, and baby showers.' },
+        { icon: SVG.users, title: 'Safe Bubble-Wrapped Courier', desc: 'Delicate craft items cushioned neatly for pan-regional and worldwide delivery.' }
+      ],
+      process: [
+        { step: '01', title: 'Pick Craft Style or Occasion', desc: 'Choose forever crochet blooms, brass pieces, or custom personalized gift sets.' },
+        { step: '02', title: 'Share Names, Colors & Qty', desc: 'Confirm ribbon theme, engraved message, or return-gift quantity.' },
+        { step: '03', title: 'Photo Preview & Safe Dispatch', desc: 'See finished craft photos on WhatsApp before insured boxed delivery.' }
+      ],
+      offeringsDesc: [
+        [`Everlasting handmade flower bouquets, dreamy table lamps, and keepsake desk frames that never wilt.`, ['Custom Color Palette', 'Zero Maintenance Forever', 'Complimentary Message Tag']],
+        [`Soft combed-cotton handmade crochet plushies, rose stems, car hangings & bag charms.`, ['Skin-Safe Soft Yarn', 'Washable Neat Stitch', 'Child & Gift Friendly']],
+        [`Curated celebration gift trunks with scented candles, artisanal crafts, and ribbon wrapping.`, ['Same-Day Gift Wrap', 'Handwritten Card Option', 'Ready to Surprise']],
+        [`Traditional brass lamps, terracotta pottery, carved wood accents & handcrafted wall art.`, ['Authentic Artisan Craft', 'Heirloom Polish Care', 'Housewarming Favorites']],
+        [`Bulk wedding return gifts, corporate onboarding kits, and themed festival favor bags.`, ['10 to 1,000+ Bulk Sets', 'Custom Event Tagging', 'Tiered Wholesale Pricing']],
+        [`One-of-a-kind custom portrait hoops, engraved wood plaques, and bespoke celebration themes.`, ['Tailored To Your Story', 'Progress Photo Updates', 'Crafted In-House']]
+      ]
     }
   };
 
   const familyKey = verticalCopy[recipe.vertical] ? recipe.vertical : (verticalCopy[recipe.contentFamily] ? recipe.contentFamily : '');
   const cleanCatTitle = String(lead.category || recipe.verticalLabel || 'Specialists').replace(/\s*&\s*$/, '').trim();
-  const chosen = familyKey ? verticalCopy[familyKey] : {
+  const baseChosen = familyKey ? verticalCopy[familyKey] : {
     ...verticalCopy.industrial,
     headline: `${cleanCatTitle} — Trusted Quality & Direct Service in ${cityShort}`,
     intro: `${biz} delivers ${cleanCatTitle.toLowerCase()} across ${cityShort} (${legacy}), backed by genuine craftsmanship, clear upfront pricing, and attentive personal service.`
+  };
+  const chosen = {
+    ...baseChosen,
+    headline: recipe.regionalHeadline || baseChosen.headline,
+    intro: recipe.regionalIntro || baseChosen.intro,
+    pillars: recipe.regionalPillars || baseChosen.pillars,
+    process: recipe.regionalProcess || baseChosen.process
   };
   const hasDirectVerticalCopy = Boolean(familyKey);
   const builtOfferings = recipe.itemSpecs.map((spec, idx) => {
@@ -1585,7 +1880,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           <p class="text-sm sm:text-base leading-relaxed mb-6" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
           ${isFloristMode ? `
             <div class="flex flex-wrap gap-2 mb-6">
-              ${['All Blooms', 'Bouquets', 'Garlands', 'Gift Hampers'].map((occ, oi) => `
+              ${(loc.code === 'TN' ? ['All Blooms', 'Bouquets', 'Garlands', 'Gift Hampers'] : ['All Blooms', 'Bouquets', 'Orchids', 'Gift Hampers']).map((occ, oi) => `
                 <button type="button" onclick="filterSearchCatalog('${oi === 0 ? '' : esc(occ.split(' ')[0].toLowerCase())}')" class="px-3 py-1.5 rounded-full text-xs font-bold border border-pink-200 bg-white text-slate-700 hover:border-pink-400 transition shadow-2xs">${esc(occ)}</button>
               `).join('')}
             </div>
