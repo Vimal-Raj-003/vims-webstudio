@@ -480,7 +480,7 @@ const VERTICAL_FRONTEND_RECIPES = {
     enableLenis: true, enableGsapReveal: true, enableSpotlight: false, enableMarquee: true, enablePackPills: false, enableLiveSearch: true, enable3dCanvas: false,
     fontHead: "'Playfair Display', Georgia, serif",
     fontBody: "'Plus Jakarta Sans', 'Noto Sans Tamil', sans-serif",
-    bg: '#f6fafd', surface: '#ffffff', dark: '#081c2c', primary: '#0284c7', accent: '#d97706', text: '#0f172a', muted: '#475569',
+    bg: '#f6fafd', surface: '#ffffff', dark: '#081c2c', primary: '#0369a1', accent: '#d97706', text: '#0f172a', muted: '#475569',
     navServiceWord: 'Tour Packages', schemaType: 'TravelAgency',
     marqueeItems: ['Tailor-Made Family & Holiday Packages', 'Airport Transfers & Chauffeur Fleet', 'Visa, Flight & Hotel Assistance', '24×7 On-Trip Support Desk'],
     selectedSkills: ['Tailwind CSS (v3/v4)', 'Playfair + Plus Jakarta Travel Typography', 'Hover.dev Destination Cards', 'Magic UI Destination Marquee', 'Lenis Smooth Scroll', 'GSAP ScrollTrigger', 'Swiper + GLightbox'],
@@ -598,7 +598,7 @@ const VERTICAL_FRONTEND_RECIPES = {
     enableLenis: false, enableGsapReveal: true, enableSpotlight: false, enableMarquee: false, enablePackPills: false, enableLiveSearch: true, enable3dCanvas: false,
     fontHead: "'Outfit', sans-serif",
     fontBody: "'Plus Jakarta Sans', sans-serif",
-    bg: '#f7fbf9', surface: '#ffffff', dark: '#0b221e', primary: '#0d9488', accent: '#f59e0b', text: '#0f172a', muted: '#475569',
+    bg: '#f7fbf9', surface: '#ffffff', dark: '#0b221e', primary: '#0f766e', accent: '#b45309', text: '#0f172a', muted: '#475569',
     navServiceWord: 'Pet Care Services', schemaType: 'VeterinaryCare',
     selectedSkills: ['Tailwind CSS (v3/v4)', 'Soft UI Friendly Rounded Cards', 'Outfit + Plus Jakarta Warm Fonts', 'Mantine Appointment & Pet Care Search', 'AOS Gentle Fade', 'Lucide SVG Icons'],
     itemSpecs: [
@@ -1618,17 +1618,28 @@ function rotateFrontendSkillsAndArchetype(recipe = {}, lead = {}) {
   recipe.surfaceMode = preset.surfaceMode;
   recipe.clinicalSubtype = preset.clinicalSubtype || '';
   recipe.menuStyle = preset.menuStyle || '';
-  recipe.fontHead = preset.fontHead;
-  recipe.fontBody = preset.fontBody;
-  recipe.bg = preset.bg;
-  recipe.surface = preset.surface;
-  recipe.dark = preset.dark;
-  recipe.primary = (preset.altPrimary && seed % 2 === 1) ? preset.altPrimary : preset.primary;
-  recipe.accent = preset.accent;
-  recipe.text = preset.text;
-  recipe.muted = preset.muted;
-  recipe.isDarkSurface = !!preset.isDarkSurface;
-  recipe.motionProfile = preset.motionProfile;
+  recipe.fontHead = recipe.fontHead || preset.fontHead;
+  recipe.fontBody = recipe.fontBody || preset.fontBody;
+  if (preset.key === 'tech') {
+    recipe.bg = preset.bg;
+    recipe.surface = preset.surface;
+    recipe.dark = preset.dark;
+    recipe.primary = preset.primary;
+    recipe.accent = preset.accent;
+    recipe.text = preset.text;
+    recipe.muted = preset.muted;
+    recipe.isDarkSurface = true;
+  } else {
+    recipe.bg = recipe.bg || preset.bg;
+    recipe.surface = recipe.surface || preset.surface;
+    recipe.dark = recipe.dark || preset.dark;
+    recipe.primary = recipe.primary || ((preset.altPrimary && seed % 2 === 1) ? preset.altPrimary : preset.primary);
+    recipe.accent = recipe.accent || preset.accent;
+    recipe.text = recipe.text || preset.text;
+    recipe.muted = recipe.muted || preset.muted;
+    recipe.isDarkSurface = false;
+  }
+  recipe.motionProfile = recipe.motionProfile || preset.motionProfile;
 
   recipe.enableGlassmorphism = !!preset.enableGlassmorphism;
   recipe.enableFloatingBookingBar = !!preset.enableFloatingBookingBar;

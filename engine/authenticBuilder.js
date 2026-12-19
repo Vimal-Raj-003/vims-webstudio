@@ -207,7 +207,8 @@ function pickBrandPalette(lead) {
 
   // Enforce strict 12-Industry Preset Table (`INDUSTRY_PRESET_MAP`) on default build (variant === 0)
   const chosenPrimary = customPrimaryHex || recipe.primary || '#1e3a8a';
-  const isDarkSurface = !!recipe.isDarkSurface || recipe.surfaceMode === 'heritage-luxury' || recipe.surfaceMode === 'modern-aurora-tech' || recipe.surfaceMode === 'dark-luxury';
+  const isDarkBgHex = /^#0[0-9a-f]|^#1[0-9a-f]/i.test(String(recipe.bg || ''));
+  const isDarkSurface = !!recipe.isDarkSurface || isDarkBgHex;
 
   return {
     industry: recipe.vertical,
