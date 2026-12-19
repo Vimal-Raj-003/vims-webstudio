@@ -1481,80 +1481,82 @@
 
       <div class="engine-form-grid">
         <div class="field-block">
-          <label class="mini-label">SERPER API KEY</label>
-          <input type="password" id="cfg-serper-key" class="field-input" placeholder="Optional" />
-        </div>
-        <div class="field-block">
-          <label class="mini-label">GOOGLE PLACES API KEY</label>
-          <input type="password" id="cfg-google-places" class="field-input" placeholder="Optional" />
-        </div>
-        <div class="field-block">
-          <label class="mini-label">GEMINI API KEY <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:#6d28d9;text-decoration:underline;margin-left:6px;text-transform:none;">Get Free Key ↗</a></label>
-          <input type="password" id="cfg-gemini-key" class="field-input" placeholder="AIza... (Enables Gemini Vision + Bespoke AI Design)" />
-        </div>
-        <div class="field-block">
-          <label class="mini-label">OPENAI API KEY</label>
-          <input type="password" id="cfg-openai-key" class="field-input" placeholder="Optional" />
-        </div>
-        <div class="field-block">
-          <label class="mini-label">CLAUDE API KEY</label>
-          <input type="password" id="cfg-claude-key" class="field-input" placeholder="Optional" />
-        </div>
-        <div class="field-block" style="grid-column:1 / -1;">
-          <label class="mini-label">BILLIONMAIL SEND API KEY (HTTPS PORT 443 — FOR CLOUD LIVE SEND)</label>
-          <input type="password" id="cfg-billionmail-key" class="field-input" placeholder="Paste BillionMail Send API Key..." />
-        </div>
-        <div class="field-block" style="grid-column:1 / -1;">
-          <label class="mini-label">AUTO MODE LIMIT PER COUNTRY (TN + DUBAI + AU + US EQUAL BATCH)</label>
+          <label class="mini-label">AUTO LIMIT / COUNTRY</label>
           <select id="cfg-auto-daily-cap" class="field-input">
-            <option value="5">5 per Country / Day (20 Total: 5 TN + 5 Dubai + 5 AU + 5 US)</option>
-            <option value="10">10 per Country / Day (40 Total: 10 TN + 10 Dubai + 10 AU + 10 US)</option>
-            <option value="15">15 per Country / Day (60 Total: 15 TN + 15 Dubai + 15 AU + 15 US)</option>
-            <option value="25">25 per Country / Day (100 Total: 25 each)</option>
-            <option value="50">50 per Country / Day (200 Total: 50 each)</option>
+            <option value="5">5 / Country (20 Total)</option>
+            <option value="10">10 / Country (40 Total)</option>
+            <option value="15">15 / Country (60 Total)</option>
+            <option value="25">25 / Country (100 Total)</option>
+            <option value="50">50 / Country (200 Total)</option>
           </select>
-          <div id="cfg-country-quota-strip" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
         </div>
         <div class="field-block">
-          <label class="mini-label">DIRECT CALL / WHATSAPP NUMBER (FOR "OK" REPLIES)</label>
+          <label class="mini-label">FOLLOW-UP MODE</label>
+          <select id="cfg-followup-mode" class="field-input">
+            <option value="approve">1-Click Approve</option>
+            <option value="auto">Auto-Send</option>
+          </select>
+        </div>
+        <div class="field-block">
+          <label class="mini-label">PHONE / WHATSAPP</label>
           <input type="text" id="cfg-vims-phone" class="field-input" placeholder="+91 98400 00000" />
         </div>
-        <div class="field-block">
-          <label class="mini-label">10-SCENARIO FOLLOW-UP MODE</label>
-          <select id="cfg-followup-mode" class="field-input">
-            <option value="approve">1-Click Approve Draft in Alerts (Safe)</option>
-            <option value="auto">Auto-Send Follow-Ups Automatically</option>
-          </select>
-        </div>
-        <div class="field-block" style="grid-column:1 / -1;padding:10px 12px;border-radius:10px;border:1px solid rgba(124,58,237,0.3);background:rgba(124,58,237,0.06);">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-            <span class="mini-label" style="margin:0;color:#a78bfa;">🔔 ZULIP PRIVATE DM ALERTS (ONLY JAYASRI — NOBODY ELSE)</span>
-            <button type="button" class="btn-ghost sm" style="font-size:0.7rem;padding:3px 10px;" onclick="testPrivateZulipDm(this)">🧪 Test Private Zulip DM</button>
-          </div>
-          <div class="engine-form-grid" style="gap:8px;">
-            <div class="field-block">
-              <label class="mini-label">ZULIP WORKSPACE URL</label>
-              <input type="text" id="cfg-zulip-site" class="field-input" placeholder="https://yourteam.zulipchat.com" />
-            </div>
-            <div class="field-block">
-              <label class="mini-label">YOUR ZULIP EMAIL (JAYASRI ONLY)</label>
-              <input type="email" id="cfg-zulip-jayasri-email" class="field-input" placeholder="jayasri@company.com" />
-            </div>
-            <div class="field-block">
-              <label class="mini-label">ZULIP GENERIC BOT EMAIL</label>
-              <input type="text" id="cfg-zulip-bot-email" class="field-input" placeholder="vims-bot@yourteam.zulipchat.com" />
-            </div>
-            <div class="field-block">
-              <label class="mini-label">ZULIP BOT API KEY</label>
-              <input type="password" id="cfg-zulip-bot-key" class="field-input" placeholder="Paste Generic Bot API Key..." />
-            </div>
-          </div>
-        </div>
-        <div class="field-block" style="grid-column:1 / -1;">
-          <label class="mini-label">VERCEL TOKEN</label>
-          <input type="password" id="cfg-vercel-token" class="field-input" placeholder="Optional" />
-        </div>
       </div>
+
+      <div id="cfg-country-quota-strip" style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;"></div>
+
+      <details style="margin-top:10px;border:1px solid var(--border);border-radius:10px;padding:6px 10px;background:var(--bg);">
+        <summary style="cursor:pointer;font-size:0.71rem;font-weight:700;color:var(--ink-sec);user-select:none;">🔑 API, Mail &amp; Alert Keys (Optional)</summary>
+        <div class="engine-form-grid" style="margin-top:8px;">
+          <div class="field-block">
+            <label class="mini-label">SERPER</label>
+            <input type="password" id="cfg-serper-key" class="field-input" placeholder="Key" />
+          </div>
+          <div class="field-block">
+            <label class="mini-label">PLACES</label>
+            <input type="password" id="cfg-google-places" class="field-input" placeholder="Key" />
+          </div>
+          <div class="field-block">
+            <label class="mini-label">GEMINI</label>
+            <input type="password" id="cfg-gemini-key" class="field-input" placeholder="AIza..." />
+          </div>
+          <div class="field-block">
+            <label class="mini-label">OPENAI</label>
+            <input type="password" id="cfg-openai-key" class="field-input" placeholder="Key" />
+          </div>
+          <div class="field-block">
+            <label class="mini-label">CLAUDE</label>
+            <input type="password" id="cfg-claude-key" class="field-input" placeholder="Key" />
+          </div>
+          <div class="field-block">
+            <label class="mini-label">BILLIONMAIL</label>
+            <input type="password" id="cfg-billionmail-key" class="field-input" placeholder="API Key" />
+          </div>
+          <div class="field-block">
+            <label class="mini-label">VERCEL</label>
+            <input type="password" id="cfg-vercel-token" class="field-input" placeholder="Token" />
+          </div>
+          <div class="field-block">
+            <label class="mini-label">ZULIP URL</label>
+            <input type="text" id="cfg-zulip-site" class="field-input" placeholder="https://..." />
+          </div>
+          <div class="field-block">
+            <label class="mini-label">JAYASRI EMAIL</label>
+            <input type="email" id="cfg-zulip-jayasri-email" class="field-input" placeholder="Email" />
+          </div>
+          <div class="field-block">
+            <label class="mini-label">ZULIP BOT</label>
+            <input type="text" id="cfg-zulip-bot-email" class="field-input" placeholder="Bot email" />
+          </div>
+          <div class="field-block">
+            <label class="mini-label">ZULIP KEY</label>
+            <input type="password" id="cfg-zulip-bot-key" class="field-input" placeholder="Key" />
+          </div>
+          <div class="field-block" style="display:flex;align-items:flex-end;">
+            <button type="button" class="btn-ghost sm" style="width:100%;height:30px;font-size:0.68rem;" onclick="testPrivateZulipDm(this)">🧪 Test Zulip</button>
+          </div>
+        </div>
+      </details>
 
       <div class="studio-modal-foot">
         <button type="button" class="btn-ghost sm" onclick="resetEngineCounts()">↺ Reset</button>
@@ -1563,6 +1565,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261219_excel_notif_v11"></script>
+  <script src="app.js?v=20261219_compact_settings_no_bar_seo_v12"></script>
 </body>
 </html>

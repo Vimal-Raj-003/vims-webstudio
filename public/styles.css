@@ -1669,22 +1669,22 @@ body:has(.studio-modal-backdrop:not(.hidden)) {
 }
 
 .engine-badge-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 8px;
-  margin-bottom: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 10px;
 }
 
 .engine-status-chip {
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 8px 10px;
-  font-size: 0.72rem;
-  display: flex;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 0.67rem;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  gap: 5px;
+  white-space: nowrap;
 }
 
 .engine-status-chip.on {
@@ -1692,10 +1692,37 @@ body:has(.studio-modal-backdrop:not(.hidden)) {
   background: var(--green-soft);
 }
 
+#engine-settings-modal .studio-modal-card {
+  max-width: 520px;
+  padding: 14px 16px;
+}
+
+#engine-settings-modal .studio-modal-head {
+  padding: 10px 16px;
+  margin: -14px -16px 10px;
+  top: -14px;
+}
+
+#engine-settings-modal .mini-label {
+  font-size: 0.61rem;
+  margin-bottom: 3px;
+}
+
+#engine-settings-modal .field-input {
+  height: 30px;
+  padding: 4px 8px;
+  font-size: 0.72rem;
+}
+
+#engine-settings-modal .studio-modal-foot {
+  margin-top: 10px;
+  padding-top: 10px;
+}
+
 .engine-form-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
 }
 
 @media (max-width: 640px) {

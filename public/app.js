@@ -2174,7 +2174,11 @@ window.sendDirectWebsiteLinkToEmails = async function sendDirectWebsiteLinkToEma
         : `Hello ${lead.businessName} Team,\n\nWe have designed and hosted a brand-new 2026 website preview for ${lead.businessName}.\n\n🔗 Live Website Preview:\n${cleanLink}\n\nPlease open the link above to view your new website and reply to let us know your feedback!\n\nWarm regards,\nVIMS Enterprise WebStudio`;
       bodyText = bodyText
         .replace(/https?:\/\/[0-9a-z-]+\.instabox\.tech\/hosted\/[a-z0-9_-]+/gi, cleanLink)
-        .replace(/https?:\/\/web\.vimsenterprise\.com\/hosted\/[a-z0-9_-]+/gi, cleanLink);
+        .replace(/https?:\/\/web\.vimsenterprise\.com\/hosted\/[a-z0-9_-]+/gi, cleanLink)
+        .replace(/\n*📊\s*Attached SEO[^\n]*\n*https?:\/\/[^\s]*\/api\/seo-report\/[^\s]*/gi, '')
+        .replace(/https?:\/\/[^\s]*\/api\/seo-report\/[^\s]*/gi, '')
+        .replace(/,?\s*and attached SEO report/gi, '')
+        .trim();
       if (!bodyText.includes(cleanLink)) {
         bodyText = `🔗 Live Website Preview: ${cleanLink}\n\n` + bodyText;
       }
@@ -2193,6 +2197,7 @@ window.sendDirectWebsiteLinkToEmails = async function sendDirectWebsiteLinkToEma
           customShareLink: cleanLink,
           customEmailSubject: subject,
           customEmailBody: bodyText,
+          skipSeoReport: true,
           isAutoMode: false
         })
       });
@@ -4278,13 +4283,13 @@ function renderEngineStatusBadges(eng) {
   const wrap = document.getElementById('engine-status-badges');
   if (!wrap) return;
   const items = [
-    { label: 'SQLite Database', on: !!eng.sqliteConnected, val: eng.sqliteConnected ? '✓ Active' : 'Off' },
-    { label: 'Live Site Auditor', on: !!eng.crawlerActive, val: '✓ Active' },
-    { label: 'Gmail SMTP', on: !!eng.smtpReady, val: '✓ Ready' },
-    { label: 'Google Places API', on: !!eng.hasGooglePlacesKey, val: eng.hasGooglePlacesKey ? '✓ Key Saved' : 'Optional' },
-    { label: 'Live AI Builder', on: !!(eng.hasGeminiKey || eng.hasOpenaiKey || eng.hasClaudeKey), val: (eng.hasGeminiKey || eng.hasOpenaiKey || eng.hasClaudeKey) ? '✓ Live AI' : 'Built-in 2026' },
-    { label: 'Zulip Private DM', on: !!(eng.zulipSiteUrl && eng.hasZulipBotKey && eng.zulipJayasriEmail), val: (eng.zulipSiteUrl && eng.hasZulipBotKey && eng.zulipJayasriEmail) ? '✓ Private to Jayasri' : 'Setup in Settings' },
-    { label: 'Vercel Auto-DNS', on: !!eng.hasVercelToken, val: eng.hasVercelToken ? '✓ Token Saved' : 'Manual/Ready' }
+    { label: 'DB', on: !!eng.sqliteConnected, val: eng.sqliteConnected ? '✓' : 'Off' },
+    { label: 'Auditor', on: !!eng.crawlerActive, val: '✓' },
+    { label: 'Mail', on: !!eng.smtpReady, val: '✓' },
+    { label: 'Places', on: !!eng.hasGooglePlacesKey, val: eng.hasGooglePlacesKey ? '✓' : 'Opt' },
+    { label: 'AI', on: !!(eng.hasGeminiKey || eng.hasOpenaiKey || eng.hasClaudeKey), val: (eng.hasGeminiKey || eng.hasOpenaiKey || eng.hasClaudeKey) ? '✓' : '2026' },
+    { label: 'Zulip', on: !!(eng.zulipSiteUrl && eng.hasZulipBotKey && eng.zulipJayasriEmail), val: (eng.zulipSiteUrl && eng.hasZulipBotKey && eng.zulipJayasriEmail) ? '✓' : 'Opt' },
+    { label: 'DNS', on: !!eng.hasVercelToken, val: eng.hasVercelToken ? '✓' : 'Ready' }
   ];
   wrap.innerHTML = items.map(it => `
     <div class="engine-status-chip ${it.on ? 'on' : ''}">

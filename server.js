@@ -149,7 +149,7 @@ function formatIstTimeLabel(dateInput) {
   });
 }
 
-function buildBrandedEmailHtml({ bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '', seoReportUrl = '', seoReport = null }) {
+function buildBrandedEmailHtml({ bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '', seoReportUrl = '', seoReport = null, skipSeoReport = false }) {
   const escHtml = (s) => String(s || '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -185,7 +185,7 @@ function buildBrandedEmailHtml({ bodyText, leadId, screenshotUrl = '', previewHr
       ].join('')
     : '';
 
-  const effectiveSeoUrl = String(seoReportUrl || (leadId ? `${INSTABOX_PUBLIC_URL}/api/seo-report/${encodeURIComponent(leadId)}/pdf` : '')).trim();
+  const effectiveSeoUrl = skipSeoReport ? '' : String(seoReportUrl || (leadId ? `${INSTABOX_PUBLIC_URL}/api/seo-report/${encodeURIComponent(leadId)}/pdf` : '')).trim();
   const seoHref = effectiveSeoUrl ? trackedHref(effectiveSeoUrl) : '';
   let seoCardHtml = '';
   if (seoHref) {
@@ -237,12 +237,12 @@ function buildBrandedEmailHtml({ bodyText, leadId, screenshotUrl = '', previewHr
   ].join('');
 }
 
-function buildMimeWithHtmlAndTracking({ fromName, fromEmail, recipient, subject, bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '', seoReportUrl = '', seoReport = null, forSmtp = true }) {
+function buildMimeWithHtmlAndTracking({ fromName, fromEmail, recipient, subject, bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '', seoReportUrl = '', seoReport = null, skipSeoReport = false, forSmtp = true }) {
   const encodedSubject = `=?UTF-8?B?${Buffer.from(subject || 'New 2026 Website Ready', 'utf8').toString('base64')}?=`;
   const boundary = `----=_VimsPart_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`;
   const cleanPlain = String(bodyText || '').replace(/\r?\n/g, '\r\n').replace(/^\./gm, '..');
 
-  const htmlBody = buildBrandedEmailHtml({ bodyText, leadId, screenshotUrl, previewHref, businessName, seoReportUrl, seoReport });
+  const htmlBody = buildBrandedEmailHtml({ bodyText, leadId, screenshotUrl, previewHref, businessName, seoReportUrl, seoReport, skipSeoReport });
 
   const safeHtml = forSmtp ? htmlBody.replace(/\r?\n/g, '\r\n').replace(/^\./gm, '..') : htmlBody.replace(/\r?\n/g, '\r\n');
   const msgId = `<${Date.now()}.${Math.random().toString(16).slice(2, 10)}@vimsenterprise.com>`;
@@ -276,7 +276,7 @@ function buildMimeWithHtmlAndTracking({ fromName, fromEmail, recipient, subject,
   return lines.join('\r\n');
 }
 
-function sendViaBillionMailSmtps465({ to, subject, bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '', seoReportUrl = '', seoReport = null }) {
+function sendViaBillionMailSmtps465({ to, subject, bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '', seoReportUrl = '', seoReport = null, skipSeoReport = false }) {
   return new Promise((resolve) => {
     const recipient = (to || '').trim();
     if (!recipient || !recipient.includes('@')) {
@@ -351,7 +351,8 @@ function sendViaBillionMailSmtps465({ to, subject, bodyText, leadId, screenshotU
             previewHref,
             businessName,
             seoReportUrl,
-            seoReport
+            seoReport,
+            skipSeoReport
           });
           socket.write(mimeMessage);
         } else if (step === 8 && code === 250) {
@@ -368,7 +369,7 @@ function sendViaBillionMailSmtps465({ to, subject, bodyText, leadId, screenshotU
   });
 }
 
-function sendViaBillionMailStartTls587({ to, subject, bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '', seoReportUrl = '', seoReport = null }) {
+function sendViaBillionMailStartTls587({ to, subject, bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '', seoReportUrl = '', seoReport = null, skipSeoReport = false }) {
   return new Promise((resolve) => {
     const recipient = (to || '').trim();
     const raw = net.connect(587, BILLIONMAIL_HOST);
@@ -440,7 +441,8 @@ function sendViaBillionMailStartTls587({ to, subject, bodyText, leadId, screensh
             previewHref,
             businessName,
             seoReportUrl,
-            seoReport
+            seoReport,
+            skipSeoReport
           }));
         } else if (step === 10 && code === 250) {
           step = 11;
@@ -459,14 +461,14 @@ function sendViaBillionMailStartTls587({ to, subject, bodyText, leadId, screensh
   });
 }
 
-function sendViaBillionMailHttpsApi({ to, subject, bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '', seoReportUrl = '', seoReport = null }) {
+function sendViaBillionMailHttpsApi({ to, subject, bodyText, leadId, screenshotUrl = '', previewHref = '', businessName = '', seoReportUrl = '', seoReport = null, skipSeoReport = false }) {
   return new Promise((resolve) => {
     const apiKey = (process.env.BILLIONMAIL_API_KEY || engineDb.getSetting('billionMailApiKey', '') || '').trim();
     if (!apiKey) return resolve({ ok: false, skipped: true, error: 'Missing BILLIONMAIL_API_KEY' });
     const recipient = (to || '').trim();
     if (!recipient || !recipient.includes('@')) return resolve({ ok: false, error: 'Invalid recipient email' });
 
-    const htmlBody = buildBrandedEmailHtml({ bodyText, leadId, screenshotUrl, previewHref, businessName, seoReportUrl, seoReport });
+    const htmlBody = buildBrandedEmailHtml({ bodyText, leadId, screenshotUrl, previewHref, businessName, seoReportUrl, seoReport, skipSeoReport });
 
     const payload = JSON.stringify({
       recipient,
@@ -4950,18 +4952,27 @@ const server = http.createServer(async (req, res) => {
       rawBodyTxt = `🔗 Website Link:\n${customShareLink}\n\n` + rawBodyTxt;
     }
 
-    const finalBody = rawBodyTxt;
+    const skipSeoReport = !!body.skipSeoReport || !!customShareLink;
+    const finalBody = skipSeoReport
+      ? rawBodyTxt
+          .replace(/\n*📊\s*Attached SEO[^\n]*\n*https?:\/\/[^\s]*\/api\/seo-report\/[^\s]*/gi, '')
+          .replace(/https?:\/\/[^\s]*\/api\/seo-report\/[^\s]*/gi, '')
+          .trim()
+      : rawBodyTxt;
 
     const shotDiskPath = path.join(GENERATED_SITES_DIR, lead.slug || lead.shortSubdomain || lead.id, 'assets', 'qa-preview.jpg');
     const isSameLeadShare = !customShareLink || customShareLink.toLowerCase().includes((lead.slug || lead.shortSubdomain || lead.id || '').toLowerCase());
     const screenshotUrl = (isSameLeadShare && fs.existsSync(shotDiskPath))
       ? `${INSTABOX_PUBLIC_URL}/hosted/${lead.slug || lead.shortSubdomain || lead.id}/assets/qa-preview.jpg`
       : '';
-    const seoReportUrl = `${INSTABOX_PUBLIC_URL}/api/seo-report/${encodeURIComponent(lead.id)}/pdf`;
-    const { buildClientClosingSeoReport } = require('./engine/vimsJudgeAndSeoEngine');
-    const seoReportData = buildClientClosingSeoReport(lead, { port: PORT });
+    const seoReportUrl = skipSeoReport ? '' : `${INSTABOX_PUBLIC_URL}/api/seo-report/${encodeURIComponent(lead.id)}/pdf`;
+    let seoReportData = null;
+    if (!skipSeoReport) {
+      const { buildClientClosingSeoReport } = require('./engine/vimsJudgeAndSeoEngine');
+      seoReportData = buildClientClosingSeoReport(lead, { port: PORT });
+    }
 
-    const finalBodyWithSeo = finalBody.includes('/api/seo-report/')
+    const finalBodyWithSeo = (skipSeoReport || finalBody.includes('/api/seo-report/'))
       ? finalBody
       : `${finalBody}\n\n📊 Attached SEO & Competitor Audit Report (PDF):\n${seoReportUrl}`;
 
@@ -4984,7 +4995,8 @@ const server = http.createServer(async (req, res) => {
       previewHref: effectiveLiveUrl,
       businessName: lead.businessName,
       seoReportUrl,
-      seoReport: seoReportData
+      seoReport: seoReportData,
+      skipSeoReport
     });
 
     const nowLocalD = new Date();
