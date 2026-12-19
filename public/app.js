@@ -419,9 +419,57 @@ async function loadCountrySendReport() {
   }
 }
 
-window.onCountryDateSearchChange = function onCountryDateSearchChange(dateVal) {
+let crPopupReg = 'ALL';
+let crPopupQuery = '';
+
+function parseCountryDateQuery(raw) {
+  const s = String(raw || '').trim();
+  if (!s || s === 'ALL') return { mode: 'ALL', iso: '', text: '' };
+  if (s === 'TODAY') return { mode: 'TODAY', iso: '', text: '' };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return { mode: 'DATE', iso: s, text: s };
+  const dmy4 = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/);
+  if (dmy4) {
+    const iso = `${dmy4[3]}-${dmy4[2].padStart(2, '0')}-${dmy4[1].padStart(2, '0')}`;
+    return { mode: 'DATE', iso, text: iso };
+  }
+  const dmy2 = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{2})$/);
+  if (dmy2) {
+    const iso = `20${dmy2[3]}-${dmy2[2].padStart(2, '0')}-${dmy2[1].padStart(2, '0')}`;
+    return { mode: 'DATE', iso, text: iso };
+  }
+  return { mode: 'TEXT', iso: '', text: s.toLowerCase() };
+}
+
+function matchesCountryRowQuery(row, qRaw, todayStr) {
+  const q = parseCountryDateQuery(qRaw);
+  if (q.mode === 'ALL') return true;
+  if (q.mode === 'TODAY') return row.sentDate === todayStr;
+  if (q.mode === 'DATE') return row.sentDate === q.iso;
+  const hay = `${row.sentDate || ''} ${row.sentTime || ''} ${row.region || ''} ${row.businessName || ''} ${row.recipientEmail || ''}`.toLowerCase();
+  return hay.includes(q.text);
+}
+
+window.onCountryTextSearchInput = function onCountryTextSearchInput(val) {
+  const parsed = parseCountryDateQuery(val);
+  const dateInp = document.getElementById('cr-date-search');
   const clearBtn = document.getElementById('cr-date-clear-btn');
   const sel = document.getElementById('cr-date-filter');
+  if (parsed.mode === 'DATE') {
+    if (dateInp) dateInp.value = parsed.iso;
+  } else if (dateInp) {
+    dateInp.value = '';
+  }
+  if (clearBtn) clearBtn.classList.toggle('hidden', !String(val || '').trim());
+  if (sel && !String(val || '').trim()) sel.value = 'ALL';
+  renderCountryReportCards();
+  renderCountryReportTable();
+};
+
+window.onCountryDateSearchChange = function onCountryDateSearchChange(dateVal) {
+  const textInp = document.getElementById('cr-text-search');
+  const clearBtn = document.getElementById('cr-date-clear-btn');
+  const sel = document.getElementById('cr-date-filter');
+  if (textInp) textInp.value = dateVal || '';
   if (dateVal) {
     if (clearBtn) clearBtn.classList.remove('hidden');
     if (sel) {
@@ -442,9 +490,11 @@ window.onCountryDateSearchChange = function onCountryDateSearchChange(dateVal) {
 };
 
 window.clearCountryDateSearch = function clearCountryDateSearch() {
+  const textInp = document.getElementById('cr-text-search');
   const inp = document.getElementById('cr-date-search');
   const clearBtn = document.getElementById('cr-date-clear-btn');
   const sel = document.getElementById('cr-date-filter');
+  if (textInp) textInp.value = '';
   if (inp) inp.value = '';
   if (clearBtn) clearBtn.classList.add('hidden');
   if (sel) sel.value = 'ALL';
@@ -453,12 +503,15 @@ window.clearCountryDateSearch = function clearCountryDateSearch() {
 };
 
 window.onCountryPresetDateChange = function onCountryPresetDateChange(val) {
+  const textInp = document.getElementById('cr-text-search');
   const inp = document.getElementById('cr-date-search');
   const clearBtn = document.getElementById('cr-date-clear-btn');
   if (/^\d{4}-\d{2}-\d{2}$/.test(val || '')) {
+    if (textInp) textInp.value = val;
     if (inp) inp.value = val;
     if (clearBtn) clearBtn.classList.remove('hidden');
   } else {
+    if (textInp) textInp.value = '';
     if (inp) inp.value = '';
     if (clearBtn) clearBtn.classList.add('hidden');
   }
@@ -467,11 +520,54 @@ window.onCountryPresetDateChange = function onCountryPresetDateChange(val) {
 };
 
 window.pickCountryBreakdownDate = function pickCountryBreakdownDate(dateStr) {
-  const inp = document.getElementById('cr-date-search');
-  if (inp && /^\d{4}-\d{2}-\d{2}$/.test(dateStr || '')) {
-    inp.value = dateStr;
-    onCountryDateSearchChange(dateStr);
-  }
+  openCountryDatePopup(selectedCountryReportReg || 'ALL', dateStr || '');
+};
+
+window.openCountryDatePopup = function openCountryDatePopup(regKey, dateQuery) {
+  crPopupReg = regKey || selectedCountryReportReg || 'ALL';
+  crPopupQuery = String(dateQuery || '').trim();
+  const modal = document.getElementById('cr-date-popup-modal');
+  const txt = document.getElementById('cr-popup-text-search');
+  const dp = document.getElementById('cr-popup-date-picker');
+  const parsed = parseCountryDateQuery(crPopupQuery);
+  if (txt) txt.value = crPopupQuery;
+  if (dp) dp.value = parsed.mode === 'DATE' ? parsed.iso : '';
+  if (modal) modal.classList.remove('hidden');
+  renderCountryDatePopup();
+};
+
+window.closeCountryDatePopup = function closeCountryDatePopup() {
+  const modal = document.getElementById('cr-date-popup-modal');
+  if (modal) modal.classList.add('hidden');
+};
+
+window.selectCountryPopupRegion = function selectCountryPopupRegion(regKey) {
+  crPopupReg = regKey || 'ALL';
+  renderCountryDatePopup();
+};
+
+window.onCountryPopupTextSearch = function onCountryPopupTextSearch(val) {
+  crPopupQuery = String(val || '');
+  const dp = document.getElementById('cr-popup-date-picker');
+  const parsed = parseCountryDateQuery(crPopupQuery);
+  if (dp) dp.value = parsed.mode === 'DATE' ? parsed.iso : '';
+  renderCountryDatePopup();
+};
+
+window.onCountryPopupDatePicker = function onCountryPopupDatePicker(val) {
+  crPopupQuery = String(val || '');
+  const txt = document.getElementById('cr-popup-text-search');
+  if (txt) txt.value = crPopupQuery;
+  renderCountryDatePopup();
+};
+
+window.clearCountryPopupDateSearch = function clearCountryPopupDateSearch() {
+  crPopupQuery = '';
+  const txt = document.getElementById('cr-popup-text-search');
+  const dp = document.getElementById('cr-popup-date-picker');
+  if (txt) txt.value = '';
+  if (dp) dp.value = '';
+  renderCountryDatePopup();
 };
 
 function selectCountryReportRegion(reg) {
@@ -481,15 +577,11 @@ function selectCountryReportRegion(reg) {
 }
 
 function getCountryReportActiveDateMode() {
+  const textVal = (document.getElementById('cr-text-search')?.value || '').trim();
+  if (textVal) return textVal;
   const searchVal = (document.getElementById('cr-date-search')?.value || '').trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(searchVal)) return searchVal;
   return (document.getElementById('cr-date-filter')?.value || 'ALL').trim();
-}
-
-function matchesCountryReportDate(rowDate, mode, todayStr) {
-  if (mode === 'ALL') return true;
-  if (mode === 'TODAY') return rowDate === todayStr;
-  return rowDate === mode;
 }
 
 function renderCountryReportCards() {
@@ -498,83 +590,46 @@ function renderCountryReportCards() {
   const s = countryReportData.summary || {};
   const rows = countryReportData.rows || [];
   const todayStr = countryReportData.today || '';
-  const yesterdayStr = countryReportData.yesterday || '';
   const mode = getCountryReportActiveDateMode();
+  const parsedMode = parseCountryDateQuery(mode);
 
-  const countFor = (regKey) => rows.filter(r => (regKey === 'ALL' || r.region === regKey) && matchesCountryReportDate(r.sentDate, mode, todayStr, yesterdayStr)).length;
+  const countFor = (regKey) => rows.filter(r => (regKey === 'ALL' || r.region === regKey) && matchesCountryRowQuery(r, mode, todayStr)).length;
   const totalAll = ['TN', 'DUBAI', 'AU', 'US'].reduce((acc, k) => acc + ((s[k] && s[k].total) || 0), 0);
-  const modeLabel = (mode === 'TODAY' || mode === 'ALL') ? 'Today' : mode;
+  const todayAll = ['TN', 'DUBAI', 'AU', 'US'].reduce((acc, k) => acc + ((s[k] && s[k].todayTotal) || 0), 0);
 
   const items = [
-    { key: 'ALL', title: 'All', winCount: mode === 'ALL' ? ['TN', 'DUBAI', 'AU', 'US'].reduce((a, k) => a + ((s[k] && s[k].todayTotal) || 0), 0) : countFor('ALL'), total: totalAll },
-    { key: 'TN', title: 'TN', winCount: mode === 'ALL' ? (s.TN?.todayTotal || 0) : countFor('TN'), total: s.TN?.total || 0 },
-    { key: 'DUBAI', title: 'Dubai', winCount: mode === 'ALL' ? (s.DUBAI?.todayTotal || 0) : countFor('DUBAI'), total: s.DUBAI?.total || 0 },
-    { key: 'AU', title: 'AU', winCount: mode === 'ALL' ? (s.AU?.todayTotal || 0) : countFor('AU'), total: s.AU?.total || 0 },
-    { key: 'US', title: 'US', winCount: mode === 'ALL' ? (s.US?.todayTotal || 0) : countFor('US'), total: s.US?.total || 0 }
+    { key: 'ALL', title: 'All', total: totalAll, todayCount: todayAll, matchCount: countFor('ALL') },
+    { key: 'TN', title: 'TN', total: s.TN?.total || 0, todayCount: s.TN?.todayTotal || 0, matchCount: countFor('TN') },
+    { key: 'DUBAI', title: 'Dubai', total: s.DUBAI?.total || 0, todayCount: s.DUBAI?.todayTotal || 0, matchCount: countFor('DUBAI') },
+    { key: 'AU', title: 'AU', total: s.AU?.total || 0, todayCount: s.AU?.todayTotal || 0, matchCount: countFor('AU') },
+    { key: 'US', title: 'US', total: s.US?.total || 0, todayCount: s.US?.todayTotal || 0, matchCount: countFor('US') }
   ];
 
+  const isFiltered = parsedMode.mode !== 'ALL';
   cardsEl.innerHTML = items.map(it => {
     const active = selectedCountryReportReg === it.key;
+    const primaryNum = isFiltered ? it.matchCount : it.total;
+    const primaryLabel = parsedMode.mode === 'DATE'
+      ? `on ${parsedMode.iso}`
+      : (parsedMode.mode === 'TODAY' ? 'Today' : (parsedMode.mode === 'TEXT' ? 'Matched' : 'Total Sent'));
+    const subText = isFiltered ? `${it.total} Overall` : `${it.todayCount} Today`;
     return `
-      <button type="button" onclick="selectCountryReportRegion('${it.key}')" style="text-align:left;padding:12px 14px;border-radius:12px;border:1.5px solid ${active ? 'var(--green)' : 'var(--line)'};background:${active ? 'var(--green-soft)' : 'var(--bg-soft)'};cursor:pointer;transition:all .15s;">
-        <div style="font-size:0.86rem;font-weight:800;color:var(--ink);margin-bottom:4px;white-space:nowrap;">${escapeHtml(it.title)}</div>
-        <div style="font-size:1.05rem;font-weight:800;color:var(--ink);white-space:nowrap;">${it.winCount} <span style="font-size:0.78rem;font-weight:700;">${escapeHtml(modeLabel)}</span> <span style="font-size:0.73rem;font-weight:600;color:var(--ink-muted);">• ${it.total} Total</span></div>
-      </button>
+      <div onclick="selectCountryReportRegion('${it.key}')" role="button" tabindex="0" style="text-align:left;padding:12px 14px;border-radius:12px;border:1.5px solid ${active ? 'var(--green)' : 'var(--line)'};background:${active ? 'var(--green-soft)' : 'var(--bg-soft)'};cursor:pointer;transition:all .15s;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
+          <span style="font-size:0.86rem;font-weight:800;color:var(--ink);">${escapeHtml(it.title)}</span>
+          <button type="button" onclick="event.stopPropagation();openCountryDatePopup('${it.key}','');" style="padding:2px 8px;border-radius:999px;border:1px solid var(--border);background:var(--card);font-size:0.68rem;font-weight:800;color:var(--green);cursor:pointer;white-space:nowrap;" title="Open ${escapeHtml(it.title)} date-wise popup">📅 ${it.total} Sent ↗</button>
+        </div>
+        <div style="font-size:1.08rem;font-weight:800;color:var(--ink);white-space:nowrap;">${primaryNum} <span style="font-size:0.78rem;font-weight:700;">${escapeHtml(primaryLabel)}</span> <span style="font-size:0.72rem;font-weight:600;color:var(--ink-muted);">• ${escapeHtml(subText)}</span></div>
+      </div>
     `;
   }).join('');
 }
 
-function renderCountryReportTable() {
-  const wrap = document.getElementById('cr-table-wrap');
-  const bdWrap = document.getElementById('cr-date-breakdown');
-  if (!wrap || !countryReportData) return;
-  const dateVal = getCountryReportActiveDateMode();
-  const todayStr = countryReportData.today || '';
-  const yesterdayStr = countryReportData.yesterday || '';
-  const allRows = countryReportData.rows || [];
-  const regRowsAllDates = allRows.filter(r => selectedCountryReportReg === 'ALL' || r.region === selectedCountryReportReg);
-  const filtered = regRowsAllDates.filter(r => matchesCountryReportDate(r.sentDate, dateVal, todayStr, yesterdayStr));
-
-  // Build date-wise breakdown strip for selected country (All -> shows per-date country counts; TN/Dubai/AU/US -> shows per-date counts for that country)
-  if (bdWrap) {
-    const byDate = new Map();
-    for (const r of regRowsAllDates) {
-      const dt = r.sentDate || 'Earlier';
-      if (!byDate.has(dt)) byDate.set(dt, { total: 0, regs: {} });
-      const e = byDate.get(dt);
-      e.total += 1;
-      e.regs[r.region] = (e.regs[r.region] || 0) + 1;
-    }
-    const sortedDates = Array.from(byDate.keys()).sort().reverse();
-    const selLabel = selectedCountryReportReg === 'ALL' ? 'All Countries' : selectedCountryReportReg;
-    const isExactDate = /^\d{4}-\d{2}-\d{2}$/.test(dateVal);
-    const pillsHtml = sortedDates.map(dt => {
-      const info = byDate.get(dt);
-      const activePill = dateVal === dt;
-      return `<button type="button" onclick="pickCountryBreakdownDate('${escapeHtml(dt)}')" style="padding:4px 10px;border-radius:999px;border:1px solid ${activePill ? 'var(--green)' : 'var(--border)'};background:${activePill ? 'var(--green-soft)' : 'var(--card)'};font-size:0.72rem;font-weight:700;color:var(--ink);cursor:pointer;white-space:nowrap;">📅 ${escapeHtml(dt)}: <strong style="color:var(--green);">${info.total}</strong></button>`;
-    }).join('');
-
-    const activeSummary = isExactDate
-      ? `<span style="font-size:0.76rem;font-weight:800;color:var(--ink);">📅 Searched Date <u>${escapeHtml(dateVal)}</u> (${escapeHtml(selLabel)}): <strong style="color:var(--green);">${filtered.length} sent</strong></span>`
-      : (dateVal === 'TODAY'
-          ? `<span style="font-size:0.76rem;font-weight:800;color:var(--ink);">📆 Showing <strong>Today</strong> (${escapeHtml(todayStr)}) · ${escapeHtml(selLabel)}: <strong style="color:var(--green);">${filtered.length} sent</strong></span>`
-          : `<span style="font-size:0.76rem;font-weight:800;color:var(--ink);">📆 Showing <strong>All Dates</strong> · ${escapeHtml(selLabel)}: <strong style="color:var(--green);">${filtered.length} sent</strong></span>`);
-
-    bdWrap.innerHTML = `
-      <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg-soft);display:flex;flex-direction:column;gap:8px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">${activeSummary}</div>
-        ${pillsHtml ? `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;"><span style="font-size:0.7rem;color:var(--ink-muted);font-weight:700;">Date History:</span>${pillsHtml}</div>` : ''}
-      </div>
-    `;
+function buildCountryReportTableHtml(rows, emptyMsg) {
+  if (!rows || !rows.length) {
+    return `<div style="padding:24px;text-align:center;border:1px dashed var(--line);border-radius:10px;color:var(--ink-muted);font-size:0.84rem;">${escapeHtml(emptyMsg || 'No websites emailed for this selection.')}</div>`;
   }
-
-  if (!filtered.length) {
-    const labelDate = dateVal === 'TODAY' ? todayStr : (dateVal === 'ALL' ? 'All Dates' : dateVal);
-    wrap.innerHTML = `<div style="padding:24px;text-align:center;border:1px dashed var(--line);border-radius:10px;color:var(--ink-muted);font-size:0.84rem;">No websites emailed yet for <strong>${escapeHtml(selectedCountryReportReg === 'ALL' ? 'All Countries' : selectedCountryReportReg)}</strong> (${escapeHtml(labelDate)}). Try picking another date or clicking <strong>All Dates</strong>.</div>`;
-    return;
-  }
-
-  wrap.innerHTML = `
+  return `
     <div style="overflow-x:auto;border:1px solid var(--line);border-radius:12px;">
       <table style="width:100%;border-collapse:collapse;font-size:0.78rem;text-align:left;">
         <thead>
@@ -588,7 +643,7 @@ function renderCountryReportTable() {
           </tr>
         </thead>
         <tbody>
-          ${filtered.map(r => {
+          ${rows.map(r => {
             const stCol = r.emailStatus === 'replied' ? '#10b981' : (r.emailStatus === 'viewed' ? '#8b5cf6' : '#3b82f6');
             return `
               <tr style="border-bottom:1px solid var(--line);">
@@ -612,6 +667,125 @@ function renderCountryReportTable() {
       </table>
     </div>
   `;
+}
+
+function renderCountryDatePopup() {
+  if (!countryReportData) return;
+  const rows = countryReportData.rows || [];
+  const s = countryReportData.summary || {};
+  const todayStr = countryReportData.today || '';
+  const totalAll = ['TN', 'DUBAI', 'AU', 'US'].reduce((acc, k) => acc + ((s[k] && s[k].total) || 0), 0);
+  const regLabels = { ALL: 'All Countries', TN: 'TN', DUBAI: 'Dubai', AU: 'AU', US: 'US' };
+  const regLabel = regLabels[crPopupReg] || crPopupReg;
+
+  const titleEl = document.getElementById('cr-popup-title');
+  const subEl = document.getElementById('cr-popup-sub');
+  const tabsEl = document.getElementById('cr-popup-region-tabs');
+  const sumEl = document.getElementById('cr-popup-summary-banner');
+  const tblEl = document.getElementById('cr-popup-table-wrap');
+
+  const regRowsAll = rows.filter(r => crPopupReg === 'ALL' || r.region === crPopupReg);
+  const qParsed = parseCountryDateQuery(crPopupQuery);
+  const filtered = regRowsAll.filter(r => matchesCountryRowQuery(r, crPopupQuery, todayStr));
+
+  if (titleEl) titleEl.textContent = `📅 ${regLabel} — Date-Wise Sent Details`;
+  if (subEl) subEl.textContent = `Total ${regRowsAll.length} sent in ${regLabel}. Search any specific date (e.g. 19-12-2026 or 2026-12-19) below.`;
+
+  if (tabsEl) {
+    const tabDefs = [
+      { key: 'ALL', label: `All (${totalAll})` },
+      { key: 'TN', label: `TN (${s.TN?.total || 0})` },
+      { key: 'DUBAI', label: `Dubai (${s.DUBAI?.total || 0})` },
+      { key: 'AU', label: `AU (${s.AU?.total || 0})` },
+      { key: 'US', label: `US (${s.US?.total || 0})` }
+    ];
+    tabsEl.innerHTML = tabDefs.map(t => {
+      const act = crPopupReg === t.key;
+      return `<button type="button" onclick="selectCountryPopupRegion('${t.key}')" style="padding:5px 12px;border-radius:999px;border:1.5px solid ${act ? 'var(--green)' : 'var(--border)'};background:${act ? 'var(--green-soft)' : 'var(--card)'};font-size:0.74rem;font-weight:800;color:var(--ink);cursor:pointer;">${escapeHtml(t.label)}</button>`;
+    }).join('');
+  }
+
+  const byDate = new Map();
+  for (const r of regRowsAll) {
+    const dt = r.sentDate || 'Earlier';
+    byDate.set(dt, (byDate.get(dt) || 0) + 1);
+  }
+  const datePills = Array.from(byDate.keys()).sort().reverse().map(dt => {
+    const act = qParsed.mode === 'DATE' && qParsed.iso === dt;
+    return `<button type="button" onclick="onCountryPopupDatePicker('${escapeHtml(dt)}')" style="padding:4px 10px;border-radius:999px;border:1px solid ${act ? 'var(--green)' : 'var(--border)'};background:${act ? 'var(--green-soft)' : 'var(--card)'};font-size:0.72rem;font-weight:700;color:var(--ink);cursor:pointer;">📅 ${escapeHtml(dt)}: <strong style="color:var(--green);">${byDate.get(dt)}</strong></button>`;
+  }).join('');
+
+  if (sumEl) {
+    const filterDesc = qParsed.mode === 'DATE'
+      ? `Date ${qParsed.iso}`
+      : (qParsed.mode === 'TEXT' ? `Search "${crPopupQuery.trim()}"` : 'All Dates');
+    sumEl.innerHTML = `
+      <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card);display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <span style="font-size:0.82rem;font-weight:800;color:var(--ink);">📊 ${escapeHtml(regLabel)} · ${escapeHtml(filterDesc)}: <strong style="color:var(--green);font-size:0.95rem;">${filtered.length} Sent</strong></span>
+          <span style="font-size:0.72rem;color:var(--ink-muted);font-weight:700;">Overall in ${escapeHtml(regLabel)}: ${regRowsAll.length}</span>
+        </div>
+        ${datePills ? `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;"><span style="font-size:0.7rem;color:var(--ink-muted);font-weight:700;">Dates:</span>${datePills}</div>` : ''}
+      </div>
+    `;
+  }
+
+  if (tblEl) {
+    const emptyMsg = qParsed.mode === 'DATE'
+      ? `0 websites sent on ${qParsed.iso} for ${regLabel}.`
+      : `No websites sent yet for ${regLabel}.`;
+    tblEl.innerHTML = buildCountryReportTableHtml(filtered, emptyMsg);
+  }
+}
+
+function renderCountryReportTable() {
+  const wrap = document.getElementById('cr-table-wrap');
+  const bdWrap = document.getElementById('cr-date-breakdown');
+  if (!wrap || !countryReportData) return;
+  const dateVal = getCountryReportActiveDateMode();
+  const parsedMode = parseCountryDateQuery(dateVal);
+  const todayStr = countryReportData.today || '';
+  const allRows = countryReportData.rows || [];
+  const regRowsAllDates = allRows.filter(r => selectedCountryReportReg === 'ALL' || r.region === selectedCountryReportReg);
+  const filtered = regRowsAllDates.filter(r => matchesCountryRowQuery(r, dateVal, todayStr));
+
+  if (bdWrap) {
+    const byDate = new Map();
+    for (const r of regRowsAllDates) {
+      const dt = r.sentDate || 'Earlier';
+      byDate.set(dt, (byDate.get(dt) || 0) + 1);
+    }
+    const sortedDates = Array.from(byDate.keys()).sort().reverse();
+    const selLabel = selectedCountryReportReg === 'ALL' ? 'All Countries' : selectedCountryReportReg;
+
+    const pillsHtml = sortedDates.map(dt => {
+      const cnt = byDate.get(dt);
+      const activePill = parsedMode.mode === 'DATE' && parsedMode.iso === dt;
+      return `<button type="button" onclick="pickCountryBreakdownDate('${escapeHtml(dt)}')" style="padding:6px 12px;border-radius:10px;border:1px solid ${activePill ? 'var(--green)' : 'var(--border)'};background:${activePill ? 'var(--green-soft)' : 'var(--card)'};font-size:0.74rem;font-weight:700;color:var(--ink);cursor:pointer;white-space:nowrap;">📅 ${escapeHtml(dt)}: <strong style="color:var(--green);">${cnt} Sent</strong> <span style="font-size:0.68rem;color:var(--ink-muted);">↗</span></button>`;
+    }).join('');
+
+    const activeSummary = parsedMode.mode === 'DATE'
+      ? `<span style="font-size:0.78rem;font-weight:800;color:var(--ink);">📅 Searched Date <u>${escapeHtml(parsedMode.iso)}</u> (${escapeHtml(selLabel)}): <strong style="color:var(--green);">${filtered.length} sent</strong></span>`
+      : (parsedMode.mode === 'TODAY'
+          ? `<span style="font-size:0.78rem;font-weight:800;color:var(--ink);">📆 Showing <strong>Today</strong> (${escapeHtml(todayStr)}) · ${escapeHtml(selLabel)}: <strong style="color:var(--green);">${filtered.length} sent</strong></span>`
+          : (parsedMode.mode === 'TEXT'
+              ? `<span style="font-size:0.78rem;font-weight:800;color:var(--ink);">🔍 Search "${escapeHtml(dateVal)}" · ${escapeHtml(selLabel)}: <strong style="color:var(--green);">${filtered.length} sent</strong></span>`
+              : `<span style="font-size:0.78rem;font-weight:800;color:var(--ink);">📆 Showing <strong>All Dates</strong> · ${escapeHtml(selLabel)}: <strong style="color:var(--green);">${filtered.length} Total Sent</strong></span>`));
+
+    bdWrap.innerHTML = `
+      <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg-soft);display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          ${activeSummary}
+          <button type="button" class="btn-ghost sm" onclick="openCountryDatePopup('${escapeHtml(selectedCountryReportReg)}','')" style="height:28px;padding:0 10px;font-size:0.72rem;font-weight:800;color:var(--green);">🔍 Open ${escapeHtml(selLabel)} Date Popup ↗</button>
+        </div>
+        ${pillsHtml ? `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;"><span style="font-size:0.7rem;color:var(--ink-muted);font-weight:700;">Date-Wise (Click to open popup):</span>${pillsHtml}</div>` : `<div style="font-size:0.72rem;color:var(--ink-muted);">No emails sent yet in ${escapeHtml(selLabel)}. Use the Search Bar or Popup above to inspect any specific date.</div>`}
+      </div>
+    `;
+  }
+
+  const labelDate = parsedMode.mode === 'TODAY' ? todayStr : (parsedMode.mode === 'DATE' ? parsedMode.iso : (parsedMode.mode === 'TEXT' ? dateVal : 'All Dates'));
+  const selLabel = selectedCountryReportReg === 'ALL' ? 'All Countries' : selectedCountryReportReg;
+  wrap.innerHTML = buildCountryReportTableHtml(filtered, `No websites emailed yet for ${selLabel} (${labelDate}).`);
 }
 
 function switchSkillsVaultTab(tab) {

@@ -1171,8 +1171,9 @@
             <h2 class="card-title" style="margin:0;">Country-Wise Sent Report &amp; Built Websites</h2>
             <p class="card-sub" style="margin:3px 0 0;">Click any country below to see sent dates, businesses, recipients &amp; live built website links.</p>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <input type="date" id="cr-date-search" class="mini-select" onchange="onCountryDateSearchChange(this.value)" title="Search exact date" style="height:34px;padding:0 10px;" />
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <input type="text" id="cr-text-search" class="mini-select" oninput="onCountryTextSearchInput(this.value)" placeholder="Search date (dd-mm-yyyy)..." title="Type date like 19-12-2026 or 2026-12-19" style="height:34px;padding:0 10px;width:175px;" />
+            <input type="date" id="cr-date-search" class="mini-select" onchange="onCountryDateSearchChange(this.value)" title="Pick exact date" style="height:34px;padding:0 10px;" />
             <button type="button" id="cr-date-clear-btn" class="btn-ghost sm hidden" onclick="clearCountryDateSearch()" style="height:34px;padding:0 9px;font-size:0.72rem;" title="Clear searched date">✕ Clear</button>
             <select id="cr-date-filter" class="mini-select" onchange="onCountryPresetDateChange(this.value)" style="height:34px;padding:0 10px;">
               <option value="ALL" selected>All Dates</option>
@@ -1414,6 +1415,30 @@
     </main>
   </div>
 
+  <!-- COUNTRY & DATE-WISE SENT DETAIL POPUP MODAL -->
+  <div id="cr-date-popup-modal" class="studio-modal-backdrop hidden" onclick="if(event.target===this) closeCountryDatePopup()">
+    <div class="studio-modal-card" style="max-width:980px;width:96vw;max-height:88vh;overflow-y:auto;">
+      <div class="studio-modal-head" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div>
+          <h3 id="cr-popup-title" style="font-size:1.02rem;font-weight:800;color:var(--ink);margin:0;">📅 Date-Wise Sent Report</h3>
+          <p id="cr-popup-sub" style="font-size:0.74rem;color:var(--ink-muted);margin:2px 0 0;">Search any date to view sent count &amp; client details.</p>
+        </div>
+        <button type="button" class="btn-ghost sm" onclick="closeCountryDatePopup()">✕ Close</button>
+      </div>
+
+      <div id="cr-popup-region-tabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;"></div>
+
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg-soft);">
+        <input type="text" id="cr-popup-text-search" class="field-input" oninput="onCountryPopupTextSearch(this.value)" placeholder="Search specific date (e.g. 19-12-2026 or 2026-12-19)..." style="flex:1;min-width:210px;height:36px;padding:0 12px;font-size:0.8rem;" />
+        <input type="date" id="cr-popup-date-picker" class="mini-select" onchange="onCountryPopupDatePicker(this.value)" title="Pick specific date" style="height:36px;padding:0 10px;" />
+        <button type="button" class="btn-ghost sm" onclick="clearCountryPopupDateSearch()" style="height:36px;padding:0 12px;font-size:0.74rem;">All Dates</button>
+      </div>
+
+      <div id="cr-popup-summary-banner" style="margin-top:10px;"></div>
+      <div id="cr-popup-table-wrap" style="margin-top:10px;"></div>
+    </div>
+  </div>
+
   <!-- LIVE NOTIFICATIONS MODAL (VIEWED, REPLIED #1-#10, HOT OK LEADS) -->
   <div id="notifications-modal" class="studio-modal-backdrop hidden" onclick="if(event.target===this) closeNotificationsModal()">
     <div class="studio-modal-card" style="max-width:1020px;width:96vw;max-height:88vh;overflow-y:auto;">
@@ -1578,6 +1603,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261219_country_all_clean_v21"></script>
+  <script src="app.js?v=20261219_country_popup_search_v22"></script>
 </body>
 </html>
