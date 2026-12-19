@@ -4930,53 +4930,173 @@ function closeNotificationsModal() {
   if (m) m.classList.add('hidden');
 }
 
+function formatAlertIstTime(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '—';
+  // Already formatted like "19 Dec, 09:50 am"
+  if (/^\d{1,2}\s+[A-Za-z]{3},\s*\d{1,2}:\d{2}/.test(s)) return s;
+  try {
+    const iso = s.includes('T') ? s : s.replace(' ', 'T') + (s.endsWith('Z') ? '' : 'Z');
+    const d = new Date(iso);
+    if (!isNaN(d.getTime())) {
+      return d.toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      });
+    }
+  } catch (e) {}
+  return s;
+}
+
 function renderNotificationsList(list = [], scheduledReminders = []) {
   const body = document.getElementById('notifications-list-body');
   if (!body) return;
+  const allLeads = (appState && appState.allLeads) || [];
   const pendingRems = (scheduledReminders || []).filter(r => r.status === 'pending');
-  const remBannerHtml = pendingRems.length ? `
-    <div style="padding:10px 12px;border-radius:12px;border:1px solid rgba(251,191,36,0.35);background:rgba(251,191,36,0.08);margin-bottom:4px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-        <strong style="font-size:0.8rem;color:#fbbf24;">⏰ Upcoming Auto-Reminders (${pendingRems.length})</strong>
-        <button type="button" class="btn-ghost sm" style="font-size:0.68rem;padding:2px 8px;" onclick="runDueRemindersNow(this)">▶ Send Due Now</button>
-      </div>
-      ${pendingRems.slice(0, 6).map(r => `
-        <div style="font-size:0.72rem;color:var(--ink-sec);padding:3px 0;border-top:1px dashed rgba(255,255,255,0.08);display:flex;justify-content:space-between;gap:8px;">
-          <span><strong>${escapeHtml(r.businessName || r.leadId)}</strong> · ${escapeHtml(r.timingLabel || r.scenarioKey)}</span>
-          <span style="color:#fbbf24;font-weight:700;white-space:nowrap;">${escapeHtml(r.dueAtLabel || '')}</span>
-        </div>
-      `).join('')}
-    </div>
-  ` : '';
-  if (!list.length && !pendingRems.length) {
-    body.innerHTML = '<div style="padding:26px;text-align:center;border:1px dashed var(--line);border-radius:12px;color:var(--ink-muted);font-size:0.84rem;">No client view or reply alerts yet. When a client opens your email/link or replies, live alerts appear here!</div>';
+
+  const dueBtn = document.getElementById('btn-run-due-rems');
+  if (dueBtn) {
+    dueBtn.textContent = pendingRems.length ? `▶ Send Due Now (${pendingRems.length})` : '▶ Send Due Now';
+  }
+
+  // Merge notifications + pending scheduled reminders by leadId into clean numbered rows (Excel-sheet style)
+  const rowsByLead = new Map();
+  const orderedRows = [];
+
+  for (const n of (list || [])) {
+    const leadObj = allLeads.find(l => l.id === n.leadId) || null;
+    const rem = pendingRems.find(r => r.leadId === n.leadId) || null;
+    const existing = n.leadId ? rowsByLead.get(n.leadId) : null;
+    if (existing) {
+      if (n.clientReply && !existing.clientReply) existing.clientReply = n.clientReply;
+      if (n.isUrgent) existing.isUrgent = true;
+      if (!n.isRead) existing.isUnread = true;
+      if (n.replySent) { existing.replySent = true; existing.scenarioLabel = n.scenarioLabel || n.scenarioKey; }
+      continue;
+    }
+    const hasReplied = Boolean(n.clientReply || (leadObj && (leadObj.clientReplyText || leadObj.emailRepliedAt)) || (n.scenarioKey && /reply|interested|price|later|already|call/i.test(n.scenarioKey) && n.scenarioKey !== 'viewed_no_reply' && n.scenarioKey !== 'unopened_no_reply'));
+    const hasViewed = Boolean(
+      hasReplied ||
+      (leadObj && leadObj.emailStatus === 'viewed') ||
+      /view|open|visit|click|hot/i.test(`${n.title || ''} ${n.scenarioKey || ''}`)
+    );
+    const viewedTime = hasViewed
+      ? formatAlertIstTime((leadObj && leadObj.emailViewedAt) || n.createdAt)
+      : '—';
+    const row = {
+      leadId: n.leadId,
+      notifId: Number(n.id) || 0,
+      businessName: (leadObj && leadObj.businessName) || (rem && rem.businessName) || String(n.title || '').replace(/^[^\w]*(?:Viewed:|Hot Lead:)?\s*/i, '').replace(/\s+viewed.*$/i, '').trim() || n.leadId,
+      email: (leadObj && (leadObj.lastSentEmail || leadObj.email)) || (rem && rem.recipientEmail) || '',
+      viewed: hasViewed,
+      viewedTime,
+      replied: hasReplied,
+      clientReply: n.clientReply || (leadObj && leadObj.clientReplyText) || '',
+      followUpWhen: (rem && rem.timingLabel) || (leadObj && leadObj.nextReminderTiming) || 'In 3 days',
+      followUpDateTime: (rem && rem.dueAtLabel) || (leadObj && leadObj.nextReminderAt) || '',
+      replySent: !!n.replySent,
+      scenarioKey: n.scenarioKey || (rem && rem.scenarioKey) || (hasViewed ? 'viewed_no_reply' : 'unopened_no_reply'),
+      scenarioLabel: n.scenarioLabel || n.scenarioKey || '',
+      isUrgent: !!n.isUrgent,
+      isUnread: !n.isRead,
+      phone: (leadObj && leadObj.phone) || ''
+    };
+    if (n.leadId) rowsByLead.set(n.leadId, row);
+    orderedRows.push(row);
+  }
+
+  for (const rem of pendingRems) {
+    if (rem.leadId && rowsByLead.has(rem.leadId)) continue;
+    const leadObj = allLeads.find(l => l.id === rem.leadId) || null;
+    const hasViewed = Boolean(leadObj && leadObj.emailStatus === 'viewed');
+    const row = {
+      leadId: rem.leadId,
+      notifId: 0,
+      businessName: rem.businessName || (leadObj && leadObj.businessName) || rem.leadId,
+      email: rem.recipientEmail || (leadObj && (leadObj.lastSentEmail || leadObj.email)) || '',
+      viewed: hasViewed,
+      viewedTime: hasViewed ? formatAlertIstTime(leadObj.emailViewedAt) : '—',
+      replied: Boolean(leadObj && (leadObj.clientReplyText || leadObj.emailRepliedAt)),
+      clientReply: (leadObj && leadObj.clientReplyText) || '',
+      followUpWhen: rem.timingLabel || 'In 3 days',
+      followUpDateTime: rem.dueAtLabel || '',
+      replySent: false,
+      scenarioKey: rem.scenarioKey || 'unopened_no_reply',
+      scenarioLabel: '',
+      isUrgent: false,
+      isUnread: false,
+      phone: (leadObj && leadObj.phone) || ''
+    };
+    if (rem.leadId) rowsByLead.set(rem.leadId, row);
+    orderedRows.push(row);
+  }
+
+  if (!orderedRows.length) {
+    body.innerHTML = '<div style="padding:26px;text-align:center;border:1px dashed var(--line);border-radius:12px;color:var(--ink-muted);font-size:0.84rem;">No client alerts yet. When an email is sent or a client views/replies, each business will appear here row by row (1, 2, 3...).</div>';
     return;
   }
-  const allLeads = (appState && appState.allLeads) || [];
-  body.innerHTML = remBannerHtml + list.map((n) => {
-    const leadObj = allLeads.find(l => l.id === n.leadId);
-    const phoneDigits = String((leadObj && leadObj.phone) || '').replace(/[^\d+]/g, '');
-    const urgentBorder = n.isUrgent ? 'border:1.5px solid #ef4444;background:rgba(239,68,68,0.06);' : (!n.isRead ? 'border:1.5px solid #7c3aed;background:rgba(124,58,237,0.05);' : 'border:1px solid var(--line);background:var(--bg-soft);');
-    return `
-      <div style="padding:12px 14px;border-radius:12px;${urgentBorder}">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
-          <div>
-            <div style="font-size:0.86rem;font-weight:800;color:var(--ink);">${escapeHtml(n.title)}</div>
-            <div style="font-size:0.74rem;color:var(--ink-sec);margin-top:3px;">${escapeHtml(n.detail || '')}</div>
-          </div>
-          <span style="font-size:0.68rem;color:var(--ink-muted);white-space:nowrap;">${escapeHtml(n.createdAt || '')}</span>
-        </div>
-        ${n.clientReply ? `<div style="margin-top:6px;padding:6px 10px;border-radius:8px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.2);font-size:0.75rem;color:var(--ink);"><strong>Client Said:</strong> ${escapeHtml(n.clientReply)}</div>` : ''}
-        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center;">
-          ${n.replySent
-            ? `<span style="font-size:0.71rem;font-weight:800;color:#10b981;">✓ Follow-up Reply Sent (${escapeHtml(n.scenarioLabel || n.scenarioKey)})</span>`
-            : `<button type="button" class="btn-green" style="padding:5px 12px;font-size:0.74rem;" onclick="closeNotificationsModal();openFollowUpComposer('${escapeHtml(n.leadId)}','${escapeHtml(n.scenarioKey || 'viewed_no_reply')}', ${Number(n.id)})">✉️ Review &amp; Send Follow-Up</button>`
-          }
-          ${n.isUrgent && phoneDigits.length >= 7 ? `<a href="tel:${escapeHtml(phoneDigits)}" class="btn-ghost sm" style="text-decoration:none;border-color:#10b981;color:#10b981;font-weight:800;">📞 Call ${escapeHtml(leadObj.phone)}</a>` : ''}
-        </div>
-      </div>
-    `;
-  }).join('');
+
+  body.innerHTML = `
+    <div style="overflow-x:auto;border:1px solid var(--border);border-radius:12px;">
+      <table class="studio-table" style="margin:0;width:100%;border-collapse:collapse;">
+        <thead>
+          <tr>
+            <th style="width:42px;text-align:center;">No.</th>
+            <th>Business Name</th>
+            <th>Viewed?</th>
+            <th>Viewed Date &amp; Time</th>
+            <th>Replied?</th>
+            <th>Next Follow-Up</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${orderedRows.map((r, idx) => {
+            const phoneDigits = String(r.phone || '').replace(/[^\d+]/g, '');
+            const rowBg = r.isUrgent ? 'background:rgba(239,68,68,0.05);' : (r.isUnread ? 'background:rgba(124,58,237,0.04);' : '');
+            const viewedCell = r.viewed
+              ? '<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:rgba(16,185,129,0.12);color:#059669;font-weight:700;font-size:0.74rem;white-space:nowrap;">👁️ Viewed</span>'
+              : '<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:rgba(245,158,11,0.12);color:#d97706;font-weight:700;font-size:0.74rem;white-space:nowrap;">⏳ Not Viewed</span>';
+            const replyCell = r.replied
+              ? `<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:rgba(16,185,129,0.14);color:#047857;font-weight:700;font-size:0.74rem;white-space:nowrap;">✓ Yes</span>${r.clientReply ? `<div style="font-size:0.69rem;color:var(--ink-sec);margin-top:3px;max-width:170px;">“${escapeHtml(r.clientReply.slice(0, 70))}”</div>` : ''}`
+              : '<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:rgba(100,116,139,0.12);color:#475569;font-weight:700;font-size:0.74rem;white-space:nowrap;">No</span>';
+            const nextMailCell = r.replySent
+              ? '<span style="color:#059669;font-weight:700;font-size:0.74rem;">✓ Follow-Up Sent</span>'
+              : `<div style="display:flex;flex-direction:column;gap:2px;">
+                   <span style="font-weight:800;color:#b45309;font-size:0.75rem;white-space:nowrap;">⏰ ${escapeHtml(r.followUpWhen || 'In 3 days')}</span>
+                   ${r.followUpDateTime ? `<span style="font-size:0.71rem;color:var(--ink-sec);white-space:nowrap;">${escapeHtml(r.followUpDateTime)}</span>` : ''}
+                 </div>`;
+            return `
+              <tr style="${rowBg}">
+                <td style="text-align:center;font-weight:800;color:#6d28d9;">${idx + 1}</td>
+                <td>
+                  <strong style="font-size:0.82rem;color:var(--ink);">${escapeHtml(r.businessName)}</strong>
+                  ${r.email ? `<div style="font-size:0.7rem;color:var(--ink-muted);">${escapeHtml(r.email)}</div>` : ''}
+                </td>
+                <td>${viewedCell}</td>
+                <td style="font-size:0.74rem;font-weight:600;color:var(--ink);white-space:nowrap;">${escapeHtml(r.viewedTime)}</td>
+                <td>${replyCell}</td>
+                <td>${nextMailCell}</td>
+                <td>
+                  <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
+                    ${r.replySent
+                      ? `<span style="font-size:0.71rem;font-weight:800;color:#059669;">✓ Done</span>`
+                      : `<button type="button" class="btn-green" style="padding:5px 10px;font-size:0.72rem;white-space:nowrap;" onclick="closeNotificationsModal();openFollowUpComposer('${escapeHtml(r.leadId)}','${escapeHtml(r.scenarioKey)}', ${Number(r.notifId)})">✉️ Send Follow-Up</button>`
+                    }
+                    ${phoneDigits.length >= 7 && r.isUrgent ? `<a href="tel:${escapeHtml(phoneDigits)}" class="btn-ghost sm" style="text-decoration:none;border-color:#10b981;color:#059669;font-weight:800;font-size:0.71rem;">📞 Call</a>` : ''}
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
 }
 
 async function testPrivateZulipDm(btnEl) {

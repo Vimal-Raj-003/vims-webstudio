@@ -1417,16 +1417,17 @@
 
   <!-- LIVE NOTIFICATIONS MODAL (VIEWED, REPLIED #1-#10, HOT OK LEADS) -->
   <div id="notifications-modal" class="studio-modal-backdrop hidden" onclick="if(event.target===this) closeNotificationsModal()">
-    <div class="studio-modal-card" style="max-width:760px;width:95vw;max-height:86vh;overflow-y:auto;">
+    <div class="studio-modal-card" style="max-width:1020px;width:96vw;max-height:88vh;overflow-y:auto;">
       <div class="studio-modal-head" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
         <div>
-          <h3 style="font-size:1rem;font-weight:800;color:var(--ink);margin:0;">🔔 Client Views, Replies &amp; Follow-up Alerts</h3>
-          <p style="font-size:0.74rem;color:var(--ink-muted);margin:2px 0 0;">Live email opens, link visits, 10-scenario client replies &amp; hot leads ready to call.</p>
+          <h3 style="font-size:1.02rem;font-weight:800;color:var(--ink);margin:0;">🔔 Client Views, Replies &amp; Follow-Up Tracker</h3>
+          <p style="font-size:0.74rem;color:var(--ink-muted);margin:2px 0 0;">Row-by-row client sheet: Who viewed, when they viewed, replied or not, and next follow-up time.</p>
         </div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <button type="button" id="btn-run-due-rems" class="btn-ghost sm" onclick="runDueRemindersNow(this)">▶ Send Due Now</button>
           <button type="button" class="btn-ghost sm" onclick="triggerCheckInboxReplies(this)">↻ Check Replies</button>
           <button type="button" class="btn-ghost sm" onclick="markAllNotificationsRead()">✓ Mark Read</button>
-          <button type="button" class="btn-ghost sm" onclick="closeNotificationsModal()">✕</button>
+          <button type="button" class="btn-ghost sm" onclick="closeNotificationsModal()">✕ Close</button>
         </div>
       </div>
       <div id="notifications-list-body" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;"></div>
@@ -1562,6 +1563,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261219_simple_sent_modal_v10"></script>
+  <script src="app.js?v=20261219_excel_notif_v11"></script>
 </body>
 </html>
