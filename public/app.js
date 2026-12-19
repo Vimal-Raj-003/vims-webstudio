@@ -417,14 +417,15 @@ async function loadCountrySendReport() {
       countryReportData = data;
       const dateSel = document.getElementById('cr-date-filter');
       if (dateSel && Array.isArray(data.availableDates)) {
-        const curVal = dateSel.value || 'ALL';
+        const curVal = dateSel.value || 'LAST_2_DAYS';
         const opts = [
-          `<option value="ALL">All Dates</option>`,
+          `<option value="LAST_2_DAYS">Last 2 Days (${escapeHtml(data.yesterday || '')} to ${escapeHtml(data.today)})</option>`,
           `<option value="TODAY">Today (${escapeHtml(data.today)})</option>`,
+          `<option value="ALL">All Dates</option>`,
           ...data.availableDates.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`)
         ];
         dateSel.innerHTML = opts.join('');
-        dateSel.value = [...dateSel.options].some(o => o.value === curVal) ? curVal : 'ALL';
+        dateSel.value = [...dateSel.options].some(o => o.value === curVal) ? curVal : 'LAST_2_DAYS';
       }
       renderCountryReportCards();
       renderCountryReportTable();
@@ -434,25 +435,99 @@ async function loadCountrySendReport() {
   }
 }
 
+window.onCountryDateSearchChange = function onCountryDateSearchChange(dateVal) {
+  const clearBtn = document.getElementById('cr-date-clear-btn');
+  const sel = document.getElementById('cr-date-filter');
+  if (dateVal) {
+    if (clearBtn) clearBtn.classList.remove('hidden');
+    if (sel) {
+      const hasOpt = [...sel.options].some(o => o.value === dateVal);
+      if (!hasOpt) {
+        const o = document.createElement('option');
+        o.value = dateVal;
+        o.textContent = dateVal;
+        sel.appendChild(o);
+      }
+      sel.value = dateVal;
+    }
+  } else if (clearBtn) {
+    clearBtn.classList.add('hidden');
+  }
+  renderCountryReportCards();
+  renderCountryReportTable();
+};
+
+window.clearCountryDateSearch = function clearCountryDateSearch() {
+  const inp = document.getElementById('cr-date-search');
+  const clearBtn = document.getElementById('cr-date-clear-btn');
+  const sel = document.getElementById('cr-date-filter');
+  if (inp) inp.value = '';
+  if (clearBtn) clearBtn.classList.add('hidden');
+  if (sel) sel.value = 'LAST_2_DAYS';
+  renderCountryReportCards();
+  renderCountryReportTable();
+};
+
+window.onCountryPresetDateChange = function onCountryPresetDateChange(val) {
+  const inp = document.getElementById('cr-date-search');
+  const clearBtn = document.getElementById('cr-date-clear-btn');
+  if (/^\d{4}-\d{2}-\d{2}$/.test(val || '')) {
+    if (inp) inp.value = val;
+    if (clearBtn) clearBtn.classList.remove('hidden');
+  } else {
+    if (inp) inp.value = '';
+    if (clearBtn) clearBtn.classList.add('hidden');
+  }
+  renderCountryReportCards();
+  renderCountryReportTable();
+};
+
+window.pickCountryBreakdownDate = function pickCountryBreakdownDate(dateStr) {
+  const inp = document.getElementById('cr-date-search');
+  if (inp && /^\d{4}-\d{2}-\d{2}$/.test(dateStr || '')) {
+    inp.value = dateStr;
+    onCountryDateSearchChange(dateStr);
+  }
+};
+
 function selectCountryReportRegion(reg) {
   selectedCountryReportReg = reg || 'ALL';
   renderCountryReportCards();
   renderCountryReportTable();
 }
 
+function getCountryReportActiveDateMode() {
+  const searchVal = (document.getElementById('cr-date-search')?.value || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(searchVal)) return searchVal;
+  return (document.getElementById('cr-date-filter')?.value || 'LAST_2_DAYS').trim();
+}
+
+function matchesCountryReportDate(rowDate, mode, todayStr, yesterdayStr) {
+  if (mode === 'ALL') return true;
+  if (mode === 'TODAY') return rowDate === todayStr;
+  if (mode === 'LAST_2_DAYS') return rowDate === todayStr || rowDate === yesterdayStr;
+  return rowDate === mode;
+}
+
 function renderCountryReportCards() {
   const cardsEl = document.getElementById('cr-summary-cards');
   if (!cardsEl || !countryReportData) return;
   const s = countryReportData.summary || {};
-  const totalTodayAll = ['TN', 'DUBAI', 'AU', 'US'].reduce((acc, k) => acc + ((s[k] && s[k].todayTotal) || 0), 0);
+  const rows = countryReportData.rows || [];
+  const todayStr = countryReportData.today || '';
+  const yesterdayStr = countryReportData.yesterday || '';
+  const mode = getCountryReportActiveDateMode();
+
+  const countFor = (regKey) => rows.filter(r => (regKey === 'ALL' || r.region === regKey) && matchesCountryReportDate(r.sentDate, mode, todayStr, yesterdayStr)).length;
   const totalAll = ['TN', 'DUBAI', 'AU', 'US'].reduce((acc, k) => acc + ((s[k] && s[k].total) || 0), 0);
+  const modeLabel = mode === 'LAST_2_DAYS' ? 'Last 2 Days' : (mode === 'TODAY' ? 'Today' : (mode === 'ALL' ? 'Today' : mode));
 
   const items = [
-    { key: 'ALL', title: 'All', today: totalTodayAll, total: totalAll },
-    { key: 'TN', title: 'TN', today: s.TN?.todayTotal || 0, total: s.TN?.total || 0 },
-    { key: 'DUBAI', title: 'Dubai', today: s.DUBAI?.todayTotal || 0, total: s.DUBAI?.total || 0 },
-    { key: 'AU', title: 'AU', today: s.AU?.todayTotal || 0, total: s.AU?.total || 0 },
-    { key: 'US', title: 'US', today: s.US?.todayTotal || 0, total: s.US?.total || 0 }
+    { key: 'ALL', title: 'All', winCount: mode === 'ALL' ? ['TN', 'DUBAI', 'AU', 'US'].reduce((a, k) => a + ((s[k] && s[k].todayTotal) || 0), 0) : countFor('ALL'), total: totalAll },
+    { key: 'TN', title: 'TN', winCount: mode === 'ALL' ? (s.TN?.todayTotal || 0) : countFor('TN'), total: s.TN?.total || 0 },
+    { key: 'DUBAI', title: 'Dubai', winCount: mode === 'ALL' ? (s.DUBAI?.todayTotal || 0) : countFor('DUBAI'), total: s.DUBAI?.total || 0 },
+    { key: 'AU', title: 'AU', winCount: mode === 'ALL' ? (s.AU?.todayTotal || 0) : countFor('AU'), total: s.AU?.total || 0 },
+    { key: 'US', title: 'US', winCount: mode === 'ALL' ? (s.US?.todayTotal || 0) : countFor('US'), total: s.US?.total || 0 }
   ];
 
   cardsEl.innerHTML = items.map(it => {
@@ -460,7 +535,7 @@ function renderCountryReportCards() {
     return `
       <button type="button" onclick="selectCountryReportRegion('${it.key}')" style="text-align:left;padding:12px 14px;border-radius:12px;border:1.5px solid ${active ? 'var(--green)' : 'var(--line)'};background:${active ? 'var(--green-soft)' : 'var(--bg-soft)'};cursor:pointer;transition:all .15s;">
         <div style="font-size:0.86rem;font-weight:800;color:var(--ink);margin-bottom:4px;white-space:nowrap;">${escapeHtml(it.title)}</div>
-        <div style="font-size:1.1rem;font-weight:800;color:var(--ink);white-space:nowrap;">${it.today} Today <span style="font-size:0.75rem;font-weight:600;color:var(--ink-muted);">• ${it.total} Total</span></div>
+        <div style="font-size:1.05rem;font-weight:800;color:var(--ink);white-space:nowrap;">${it.winCount} <span style="font-size:0.78rem;font-weight:700;">${escapeHtml(modeLabel)}</span> <span style="font-size:0.73rem;font-weight:600;color:var(--ink-muted);">• ${it.total} Total</span></div>
       </button>
     `;
   }).join('');
@@ -468,18 +543,53 @@ function renderCountryReportCards() {
 
 function renderCountryReportTable() {
   const wrap = document.getElementById('cr-table-wrap');
+  const bdWrap = document.getElementById('cr-date-breakdown');
   if (!wrap || !countryReportData) return;
-  const dateVal = (document.getElementById('cr-date-filter')?.value || 'ALL').trim();
-  const todayStr = countryReportData.today;
-  const filtered = (countryReportData.rows || []).filter(r => {
-    if (selectedCountryReportReg !== 'ALL' && r.region !== selectedCountryReportReg) return false;
-    if (dateVal === 'TODAY' && r.sentDate !== todayStr) return false;
-    if (dateVal !== 'ALL' && dateVal !== 'TODAY' && r.sentDate !== dateVal) return false;
-    return true;
-  });
+  const dateVal = getCountryReportActiveDateMode();
+  const todayStr = countryReportData.today || '';
+  const yesterdayStr = countryReportData.yesterday || '';
+  const allRows = countryReportData.rows || [];
+  const regRowsAllDates = allRows.filter(r => selectedCountryReportReg === 'ALL' || r.region === selectedCountryReportReg);
+  const filtered = regRowsAllDates.filter(r => matchesCountryReportDate(r.sentDate, dateVal, todayStr, yesterdayStr));
+
+  // Build date-wise breakdown strip for selected country (All -> shows per-date country counts; TN/Dubai/AU/US -> shows per-date counts for that country)
+  if (bdWrap) {
+    const byDate = new Map();
+    for (const r of regRowsAllDates) {
+      const dt = r.sentDate || 'Earlier';
+      if (!byDate.has(dt)) byDate.set(dt, { total: 0, regs: {} });
+      const e = byDate.get(dt);
+      e.total += 1;
+      e.regs[r.region] = (e.regs[r.region] || 0) + 1;
+    }
+    const sortedDates = Array.from(byDate.keys()).sort().reverse();
+    const selLabel = selectedCountryReportReg === 'ALL' ? 'All Countries' : selectedCountryReportReg;
+    const isExactDate = /^\d{4}-\d{2}-\d{2}$/.test(dateVal);
+    const pillsHtml = sortedDates.map(dt => {
+      const info = byDate.get(dt);
+      const splitStr = selectedCountryReportReg === 'ALL'
+        ? ' (' + Object.entries(info.regs).map(([k, v]) => `${k}: ${v}`).join(', ') + ')'
+        : '';
+      const activePill = dateVal === dt || (dateVal === 'LAST_2_DAYS' && (dt === todayStr || dt === yesterdayStr));
+      return `<button type="button" onclick="pickCountryBreakdownDate('${escapeHtml(dt)}')" style="padding:4px 10px;border-radius:999px;border:1px solid ${activePill ? 'var(--green)' : 'var(--border)'};background:${activePill ? 'var(--green-soft)' : 'var(--card)'};font-size:0.72rem;font-weight:700;color:var(--ink);cursor:pointer;white-space:nowrap;">📅 ${escapeHtml(dt)}: <strong style="color:var(--green);">${info.total}</strong>${escapeHtml(splitStr)}</button>`;
+    }).join('');
+
+    const activeSummary = isExactDate
+      ? `<span style="font-size:0.76rem;font-weight:800;color:var(--ink);">📅 Searched Date <u>${escapeHtml(dateVal)}</u> (${escapeHtml(selLabel)}): <strong style="color:var(--green);">${filtered.length} sent</strong></span>`
+      : (dateVal === 'LAST_2_DAYS'
+          ? `<span style="font-size:0.76rem;font-weight:800;color:var(--ink);">📆 Showing <strong>Last 2 Days</strong> (${escapeHtml(yesterdayStr)} &amp; ${escapeHtml(todayStr)}) · ${escapeHtml(selLabel)}: <strong style="color:var(--green);">${filtered.length} sent</strong> <button type="button" onclick="document.getElementById('cr-date-filter').value='ALL';onCountryPresetDateChange('ALL');" style="margin-left:6px;padding:1px 8px;border-radius:999px;border:1px solid var(--border);background:var(--bg);font-size:0.69rem;font-weight:700;color:var(--green);cursor:pointer;">Show All Dates (${regRowsAllDates.length})</button></span>`
+          : `<span style="font-size:0.76rem;font-weight:800;color:var(--ink);">📆 Showing <strong>All Dates</strong> · ${escapeHtml(selLabel)}: <strong style="color:var(--green);">${filtered.length} sent</strong></span>`);
+
+    bdWrap.innerHTML = `
+      <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg-soft);display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">${activeSummary}</div>
+        ${pillsHtml ? `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;"><span style="font-size:0.7rem;color:var(--ink-muted);font-weight:700;">Date History:</span>${pillsHtml}</div>` : ''}
+      </div>
+    `;
+  }
 
   if (!filtered.length) {
-    wrap.innerHTML = `<div style="padding:24px;text-align:center;border:1px dashed var(--line);border-radius:10px;color:var(--ink-muted);font-size:0.84rem;">No websites emailed yet for ${escapeHtml(selectedCountryReportReg)} (${escapeHtml(dateVal)}).</div>`;
+    wrap.innerHTML = `<div style="padding:24px;text-align:center;border:1px dashed var(--line);border-radius:10px;color:var(--ink-muted);font-size:0.84rem;">No websites emailed yet for <strong>${escapeHtml(selectedCountryReportReg)}</strong> (${escapeHtml(dateVal === 'LAST_2_DAYS' ? `${yesterdayStr} to ${todayStr}` : dateVal)}). Try picking another date or clicking <strong>All Dates</strong>.</div>`;
     return;
   }
 

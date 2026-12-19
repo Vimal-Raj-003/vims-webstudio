@@ -4374,8 +4374,9 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && pathname === '/api/country-send-report') {
     const filterReg = String(parsedUrl.searchParams.get('region') || 'ALL').toUpperCase();
     const filterDate = String(parsedUrl.searchParams.get('date') || 'ALL').trim();
-    const nowLocal = new Date();
-    const todayStr = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, '0')}-${String(nowLocal.getDate()).padStart(2, '0')}`;
+    const nowUtcMs = Date.now();
+    const todayStr = new Date(nowUtcMs).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const yesterdayStr = new Date(nowUtcMs - 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
     const lockMap = engineDb.getSentDayMapByLeadId();
     const byRegionToday = engineDb.getAutoSentCountsByRegionToday();
     const perRegionCap = Math.max(5, Math.min(500, parseInt(engineDb.getSetting('autoDailyCap', '5'), 10) || 5));
@@ -4386,7 +4387,7 @@ const server = http.createServer(async (req, res) => {
       AU: { todayTotal: 0, todayAuto: byRegionToday.AU || 0, total: 0, cap: perRegionCap },
       US: { todayTotal: 0, todayAuto: byRegionToday.US || 0, total: 0, cap: perRegionCap }
     };
-    const datesSet = new Set([todayStr]);
+    const datesSet = new Set([todayStr, yesterdayStr]);
     const rows = [];
 
     for (const lead of ALL_CATALOG_MAP.values()) {
@@ -4431,6 +4432,7 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, {
       ok: true,
       today: todayStr,
+      yesterday: yesterdayStr,
       perRegionCap,
       summary,
       availableDates: Array.from(datesSet).sort().reverse(),
