@@ -864,6 +864,31 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
     fixesApplied.push('Normalized location to specific regional metro hub.');
     needsRebuild = true;
   }
+
+  // CHECK 3b: Banned Wrong-Dish / Watermarked Recipe-Blog Asset Audit (Zero Samosa/Watermark Tolerance)
+  if (repoDir && fs.existsSync(path.join(repoDir, 'assets', '.asset_manifest.json'))) {
+    try {
+      const mPath = path.join(repoDir, 'assets', '.asset_manifest.json');
+      const curManifest = JSON.parse(fs.readFileSync(mPath, 'utf8') || '{}');
+      const badDishRe = /1601050690597|1589119908995|1517433670267|hebbarskitchen|vegrecipesofindia|indianhealthyrecipes|tarladalal|archanaskitchen/i;
+      let purgedMismatch = 0;
+      for (const [assetFile, srcUrl] of Object.entries(curManifest)) {
+        if (badDishRe.test(String(srcUrl || ''))) {
+          const fullAsset = path.join(repoDir, 'assets', assetFile);
+          if (fs.existsSync(fullAsset)) fs.unlinkSync(fullAsset);
+          delete curManifest[assetFile];
+          purgedMismatch++;
+        }
+      }
+      if (purgedMismatch > 0) {
+        fs.writeFileSync(mPath, JSON.stringify(curManifest, null, 2), 'utf8');
+        issuesDetected.push(`Detected ${purgedMismatch} mismatched or blog-watermarked image(s) (e.g. wrong dish / recipe text) — auto-replacing with clean curated photos.`);
+        if (typeof persistLocalSiteAssets === 'function') await persistLocalSiteAssets(lead, repoDir);
+        fixesApplied.push(`Replaced ${purgedMismatch} mismatched/watermarked image(s) with verified clean vertical photos.`);
+        needsRebuild = true;
+      }
+    } catch (e) {}
+  }
   const fontLinkMatch = html.match(/fonts\.googleapis\.com\/css2\?([^"']+)/i);
   const loadedFontFamiliesCount = fontLinkMatch ? (fontLinkMatch[1].match(/family=/g) || []).length : 0;
   if (loadedFontFamiliesCount > 4) {

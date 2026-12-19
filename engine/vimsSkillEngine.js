@@ -236,18 +236,19 @@ const VERTICAL_FRONTEND_RECIPES = {
     bg: '#fffbf5', surface: '#ffffff', dark: '#270e10', primary: '#9f1239', accent: '#d97706', text: '#1c120e', muted: '#5f4940',
     navServiceWord: 'Sweets & Gifting', schemaType: 'Store',
     heroFallbackUrls: [
-      'https://theindianeye.com/wp-content/uploads/2023/07/Mysore-Pak.jpg',
-      'https://www.seema.com/wp-content/uploads/2022/06/Kaju-Katli2.jpg'
+      'https://images.pexels.com/photos/5878321/pexels-photo-5878321.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop',
+      'https://images.pexels.com/photos/8887052/pexels-photo-8887052.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop',
+      'https://images.pexels.com/photos/15014918/pexels-photo-15014918.jpeg?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop'
     ],
     marqueeItems: ['Pure Cow Ghee Signature Mithai', 'Fresh Daily Batch Preparation', 'Traditional Mysurpa, Halwa & Laddus', 'Crisp Handcrafted Karas & Savories', 'Wedding, Corporate & Festive Gift Boxes'],
     selectedSkills: ['Tailwind CSS (v3/v4)', 'Playfair + Plus Jakarta Heritage Typography', 'UI-45 Saffron & Royal Maroon Ivory Palette', 'UI-46 Authentic Mithai & Zero Stock Lock', 'DaisyUI Weight Pills (250g / 500g / 1kg)', 'Magic UI Festive Mithai Marquee', 'Mantine Instant Sweet Search', 'Swiper.js + GLightbox'],
     itemSpecs: [
       { title: 'Signature Pure Ghee Mysurpa & Heritage Mithai', tag: 'Signature', packSizes: ['250g', '500g', '1kg Box'], query: 'mysore pak indian sweet', fallbackUrl: 'https://theindianeye.com/wp-content/uploads/2023/07/Mysore-Pak.jpg' },
       { title: 'Kaju Katli, Badam & Premium Nut Confections', tag: 'Signature', packSizes: ['250g', '500g', '1kg Gift'], query: 'kaju katli indian sweet', fallbackUrl: 'https://recipes.net/wp-content/uploads/2022/07/kaju-katli.jpg' },
-      { title: 'Traditional Ghee Laddus, Pedas & Halwa', tag: 'Popular', packSizes: ['250g', '500g', '1kg'], query: 'motichoor laddu indian sweet', fallbackUrl: 'https://hebbarskitchen.com/wp-content/uploads/mainPhotos/motichoor-ladoo-recipe-motichoor-laddu-motichur-ladoo-2.jpeg' },
-      { title: 'Crisp Mixtures, Butter Murukku & Savory Karas', tag: 'Popular', packSizes: ['200g', '500g', 'Family Pack'], query: 'murukku south indian mixture snack', fallbackUrl: 'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=960&q=80' },
-      { title: 'Festive Assorted Mithai & Dry-Fruit Gift Boxes', tag: 'Signature', packSizes: ['500g Assorted', '1kg Royal Box'], query: 'diwali indian mithai gift box', fallbackUrl: 'https://recipes.net/wp-content/uploads/2022/07/kaju-katli.jpg' },
-      { title: 'Wedding Seer, Corporate Hampers & Bulk Orders', tag: 'Custom', packSizes: ['10+ Boxes', '50+ Hampers', 'Custom Tin'], query: 'indian sweets assortment platter mithai', fallbackUrl: 'https://www.seema.com/wp-content/uploads/2022/06/Kaju-Katli2.jpg' }
+      { title: 'Traditional Ghee Laddus, Pedas & Halwa', tag: 'Popular', packSizes: ['250g', '500g', '1kg'], query: 'motichoor laddu indian sweet box', fallbackUrl: 'https://images.pexels.com/photos/19151506/pexels-photo-19151506.jpeg?auto=compress&cs=tinysrgb&w=1200&h=800&fit=crop' },
+      { title: 'Crisp Mixtures, Butter Murukku & Savory Karas', tag: 'Popular', packSizes: ['200g', '500g', 'Family Pack'], query: 'south indian butter murukku chakli snack', fallbackUrl: 'https://images.pexels.com/photos/5992272/pexels-photo-5992272.jpeg?auto=compress&cs=tinysrgb&w=1200&h=800&fit=crop' },
+      { title: 'Festive Assorted Mithai & Dry-Fruit Gift Boxes', tag: 'Signature', packSizes: ['500g Assorted', '1kg Royal Box'], query: 'assorted indian sweets barfi mithai', fallbackUrl: 'https://images.pexels.com/photos/8887052/pexels-photo-8887052.jpeg?auto=compress&cs=tinysrgb&w=1200&h=800&fit=crop' },
+      { title: 'Wedding Seer, Corporate Hampers & Bulk Orders', tag: 'Custom', packSizes: ['10+ Boxes', '50+ Hampers', 'Custom Tin'], query: 'diwali sweets platter gift hamper', fallbackUrl: 'https://images.pexels.com/photos/5878321/pexels-photo-5878321.jpeg?auto=compress&cs=tinysrgb&w=1200&h=800&fit=crop' }
     ]
   },
 
@@ -1842,7 +1843,12 @@ Return ONLY valid JSON:
 // 4. Skill 11 + MS5: 2-Layer Local Asset Persistence (Official Business Photos FIRST + Dynamic Exact Item Backfill!)
 function enforceLandscapeCropUrl(rawUrl = '') {
   const u = String(rawUrl || '').trim();
-  if (!u || !/images\.unsplash\.com/i.test(u)) return u;
+  if (!u) return u;
+  if (/images\.pexels\.com/i.test(u)) {
+    const cleanPx = u.split('?')[0];
+    return `${cleanPx}?auto=compress&cs=tinysrgb&w=1200&h=800&fit=crop`;
+  }
+  if (!/images\.unsplash\.com/i.test(u)) return u;
   // Force clean 1200x800 (3:2 HD) with face/entropy-aware crop so Unsplash NEVER serves portrait 0.67 photos or crops heads!
   const clean = u.replace(/&?(w|h|fit|crop|q|auto)=[^&]*/gi, '').replace(/[?&]+$/, '');
   const sep = clean.includes('?') ? '&' : '?';
@@ -1850,7 +1856,12 @@ function enforceLandscapeCropUrl(rawUrl = '') {
 }
 function enforceHeroBannerCropUrl(rawUrl) {
   const u = String(rawUrl || '').trim();
-  if (!u || !/images\.unsplash\.com/i.test(u)) return u;
+  if (!u) return u;
+  if (/images\.pexels\.com/i.test(u)) {
+    const cleanPx = u.split('?')[0];
+    return `${cleanPx}?auto=compress&cs=tinysrgb&w=1600&h=900&fit=crop`;
+  }
+  if (!/images\.unsplash\.com/i.test(u)) return u;
   // Force true Full-Bleed 1600x900 (16:9 UHD) with face/entropy-aware crop for edge-to-edge Hero Background Sliders!
   const clean = u.replace(/&?(w|h|fit|crop|q|auto)=[^&]*/gi, '').replace(/[?&]+$/, '');
   const sep = clean.includes('?') ? '&' : '?';
@@ -1884,8 +1895,11 @@ async function searchCleanItemImageUrls(query = '', vertical = '') {
         let m;
         while ((m = re.exec(body)) !== null) {
           const u = m[1].replace(/\\u002f/g, '/');
-          if (/\.svg(\?|$)|shutterstock|istock|getty|alamy|depositphotos|123rf|dreamstime|vecteezy|canva|pinterest|wikimedia|wikipedia|fbcdn|instagram|nabh|iso[-_ ]?\d*|certif|accredit|badge|seal|award|emblem|stamp|ribbon|partner|client[-_]?logo|footer[-_]?logo|sponsor|cartoon|illustration|clipart|vector|mascot|doodle|sketch|3d[-_]?render/i.test(u)) continue;
-          if (vertical === 'indian_sweets_mithai' && /cheesecake|strawberry|cupcake|donut|croissant|muffin|brownie|pastry/i.test(u)) continue;
+          if (/\.svg(\?|$)|shutterstock|istock|getty|alamy|depositphotos|123rf|dreamstime|vecteezy|canva|pinterest|wikimedia|wikipedia|fbcdn|instagram|ytimg|youtube|nabh|iso[-_ ]?\d*|certif|accredit|badge|seal|award|emblem|stamp|ribbon|partner|client[-_]?logo|footer[-_]?logo|sponsor|cartoon|illustration|clipart|vector|mascot|doodle|sketch|3d[-_]?render|hebbarskitchen|vegrecipesofindia|indianhealthyrecipes|tarladalal|archanaskitchen|rakskitchen|padhuskitchen|yummytummyaarthi|subbuskitchen|sharmispassions|dassanasvegrecipes|cookclickndevour|jeyashriskitchen|vidhyashomecooking|chitrasfoodbook|whiskaffair|spiceupthecurry|myfoodstory|foodviva|funfoodfrolic|manjulaskitchen|recipes\.timesofindia|thespruceeats|allrecipes|simplyrecipes|delish|tasteofhome|bbcgoodfood|watermark|overlay|poster|flyer/i.test(u)) continue;
+          if (vertical === 'indian_sweets_mithai' && /samosa|kachori|pakora|bhaji|vada|chutney|biryani|curry|naan|roti|dosa|idli|cheesecake|strawberry|cupcake|donut|croissant|muffin|brownie|pastry|fish|chicken|meat|mutton|prawn|shrimp|steak|pizza|burger|pasta|sushi|noodle|taco/i.test(u)) continue;
+          if (vertical === 'bakery' && /samosa|biryani|curry|fish|meat|mutton/i.test(u)) continue;
+          if (vertical === 'seafood_agro_food' && /samosa|cake|cupcake|pastry|pizza|burger/i.test(u)) continue;
+          if (['healthcare', 'dental_optical'].includes(vertical) && /\b(toy|toys|doll|samosa|cake|pizza|burger|fashion)\b/i.test(u)) continue;
           if (!out.includes(u)) out.push(u);
           if (out.length >= 4) break;
         }
@@ -1949,7 +1963,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
   const markerFile = path.join(assetsDir, '.vertical_lock');
   const manifestFile = path.join(assetsDir, '.asset_manifest.json');
   const prevVertical = fs.existsSync(markerFile) ? fs.readFileSync(markerFile, 'utf8').trim() : '';
-  const verticalOrVersionChanged = prevVertical !== `${recipe.vertical}:v11_hd_face_safe`;
+  const verticalOrVersionChanged = prevVertical !== `${recipe.vertical}:v12_clean_zero_mismatch`;
   let prevManifest = {};
   try {
     if (!verticalOrVersionChanged && fs.existsSync(manifestFile)) {
@@ -1966,7 +1980,7 @@ async function persistLocalSiteAssets(lead, repoDir) {
     if (verticalOrVersionChanged && fs.existsSync(manifestFile)) {
       fs.unlinkSync(manifestFile);
     }
-    fs.writeFileSync(markerFile, `${recipe.vertical}:v11_hd_face_safe`, 'utf8');
+    fs.writeFileSync(markerFile, `${recipe.vertical}:v12_clean_zero_mismatch`, 'utf8');
   } catch (e) {}
 
   for (let i = 0; i < realPhotos.length; i++) {
@@ -2019,52 +2033,66 @@ async function persistLocalSiteAssets(lead, repoDir) {
       })
     );
     const specs = recipe.itemSpecs || [];
-    await Promise.all(
-      specs.map(async (spec, idx) => {
-        const fname = `item-${idx + 1}.jpg`;
-        const existingJpg = path.join(assetsDir, fname);
-        const cleanSpecUrl = spec.fallbackUrl ? enforceLandscapeCropUrl(spec.fallbackUrl) : '';
-        if (fs.existsSync(existingJpg) && cleanSpecUrl && prevManifest[fname] === cleanSpecUrl) {
-          try {
-            const eBuf = fs.readFileSync(existingJpg);
-            if (isQualityProductOrShowcaseBuffer(eBuf)) {
-              itemSlotPhotos[idx] = {
-                url: `/hosted/${lead.slug}/assets/${fname}?v=${assetVer}`,
-                alt: spec.title,
-                source: 'item-curated'
-              };
-              nextManifest[fname] = cleanSpecUrl;
-              return;
-            }
-          } catch (e) {}
-        }
-
-        const forceCuratedOnly = Array.isArray(lead._forceCuratedItemSlots) && lead._forceCuratedItemSlots.includes(idx + 1);
-        const candidateUrls = [];
-        const hasBannedDishUrl = /1589119908995|1517433670267/i.test(cleanSpecUrl);
-        if (spec.query && !forceCuratedOnly) {
-          const liveMatches = await searchCleanItemImageUrls(spec.query, recipe.vertical).catch(() => []);
-          for (const lu of liveMatches) candidateUrls.push(lu);
-        }
-        if (cleanSpecUrl && !hasBannedDishUrl) candidateUrls.push(cleanSpecUrl);
-
-        for (const cUrl of candidateUrls) {
-          let refOrigin = '';
-          try { refOrigin = new URL(cUrl).origin + '/'; } catch (e) {}
-          const downloaded = await proxyBusinessAsset(cUrl, refOrigin).catch(() => null);
-          if (downloaded && downloaded.buffer && isLandscapeHdBuffer(downloaded.buffer)) {
-            fs.writeFileSync(path.join(assetsDir, fname), downloaded.buffer);
-            nextManifest[fname] = cUrl;
+    const usedItemUrls = new Set();
+    for (let idx = 0; idx < specs.length; idx++) {
+      const spec = specs[idx];
+      const fname = `item-${idx + 1}.jpg`;
+      const existingJpg = path.join(assetsDir, fname);
+      const cleanSpecUrl = spec.fallbackUrl ? enforceLandscapeCropUrl(spec.fallbackUrl) : '';
+      const baseSpecKey = cleanSpecUrl ? cleanSpecUrl.split('?')[0] : '';
+      const hasBannedDishUrl = /1589119908995|1517433670267|1601050690597|hebbarskitchen|vegrecipesofindia|tarladalal|archanaskitchen|seema\.com/i.test(cleanSpecUrl);
+      if (fs.existsSync(existingJpg) && cleanSpecUrl && !hasBannedDishUrl && prevManifest[fname] === cleanSpecUrl && !usedItemUrls.has(baseSpecKey)) {
+        try {
+          const eBuf = fs.readFileSync(existingJpg);
+          if (isQualityProductOrShowcaseBuffer(eBuf)) {
+            usedItemUrls.add(baseSpecKey);
             itemSlotPhotos[idx] = {
               url: `/hosted/${lead.slug}/assets/${fname}?v=${assetVer}`,
               alt: spec.title,
               source: 'item-curated'
             };
-            break;
+            nextManifest[fname] = cleanSpecUrl;
+            continue;
           }
+        } catch (e) {}
+      }
+
+      const candidateUrls = [];
+      const isVerifiedCuratedUrl = Boolean(cleanSpecUrl && !hasBannedDishUrl && !usedItemUrls.has(baseSpecKey) && /images\.(unsplash|pexels)\.com|theindianeye\.com|recipes\.net/i.test(cleanSpecUrl));
+      // Put visually verified curated HD photos FIRST so random watermarked food-blog images NEVER replace them!
+      if (isVerifiedCuratedUrl) {
+        candidateUrls.push(cleanSpecUrl);
+      }
+      if (spec.query) {
+        const liveMatches = await searchCleanItemImageUrls(spec.query, recipe.vertical).catch(() => []);
+        for (const lu of liveMatches) {
+          const lBase = String(lu || '').split('?')[0];
+          if (lBase && !usedItemUrls.has(lBase)) candidateUrls.push(lu);
         }
-      })
-    );
+      }
+      if (cleanSpecUrl && !hasBannedDishUrl && !candidateUrls.includes(cleanSpecUrl)) {
+        candidateUrls.push(cleanSpecUrl);
+      }
+
+      for (const cUrl of candidateUrls) {
+        const cBase = String(cUrl || '').split('?')[0];
+        if (!cBase || usedItemUrls.has(cBase)) continue;
+        let refOrigin = '';
+        try { refOrigin = new URL(cUrl).origin + '/'; } catch (e) {}
+        const downloaded = await proxyBusinessAsset(cUrl, refOrigin).catch(() => null);
+        if (downloaded && downloaded.buffer && isLandscapeHdBuffer(downloaded.buffer)) {
+          fs.writeFileSync(path.join(assetsDir, fname), downloaded.buffer);
+          usedItemUrls.add(cBase);
+          nextManifest[fname] = cUrl;
+          itemSlotPhotos[idx] = {
+            url: `/hosted/${lead.slug}/assets/${fname}?v=${assetVer}`,
+            alt: spec.title,
+            source: 'item-curated'
+          };
+          break;
+        }
+      }
+    }
     try { fs.writeFileSync(manifestFile, JSON.stringify(nextManifest, null, 2), 'utf8'); } catch (e) {}
 
     for (let i = 0; i < itemSlotPhotos.length; i++) {
