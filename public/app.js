@@ -4617,8 +4617,6 @@ async function openEngineSettingsModal() {
       if (zb) zb.value = data.engine.zulipBotEmail || '';
       const zj = document.getElementById('cfg-zulip-jayasri-email');
       if (zj) zj.value = data.engine.zulipJayasriEmail || '';
-      const zst = document.getElementById('cfg-zulip-stream');
-      if (zst) zst.value = data.engine.zulipStream || '';
       const zk = document.getElementById('cfg-zulip-bot-key');
       if (zk && data.engine.hasZulipBotKey) zk.placeholder = '✓ Bot API Key Saved (paste new to replace)';
     }
@@ -4683,7 +4681,7 @@ function renderEngineStatusBadges(eng) {
     { label: 'Mail', on: !!eng.smtpReady, val: '✓' },
     { label: 'Places', on: !!eng.hasGooglePlacesKey, val: eng.hasGooglePlacesKey ? '✓' : 'Opt' },
     { label: 'AI', on: !!(eng.hasGeminiKey || eng.hasOpenaiKey || eng.hasClaudeKey), val: (eng.hasGeminiKey || eng.hasOpenaiKey || eng.hasClaudeKey) ? '✓' : '2026' },
-    { label: 'Zulip', on: !!(eng.zulipSiteUrl && eng.hasZulipBotKey && (eng.zulipJayasriEmail || eng.zulipStream)), val: (eng.zulipSiteUrl && eng.hasZulipBotKey && (eng.zulipJayasriEmail || eng.zulipStream)) ? '✓' : 'Opt' },
+    { label: 'Zulip', on: !!(eng.zulipSiteUrl && eng.hasZulipBotKey && eng.zulipJayasriEmail), val: (eng.zulipSiteUrl && eng.hasZulipBotKey && eng.zulipJayasriEmail) ? '✓' : 'Opt' },
     { label: 'DNS', on: !!eng.hasVercelToken, val: eng.hasVercelToken ? '✓' : 'Ready' }
   ];
   wrap.innerHTML = items.map(it => `
@@ -4711,10 +4709,9 @@ async function saveEngineSettings() {
     ['cfg-zulip-bot-email', 'zulipBotEmail'],
     ['cfg-zulip-bot-key', 'zulipBotApiKey'],
     ['cfg-zulip-jayasri-email', 'zulipJayasriEmail'],
-    ['cfg-zulip-stream', 'zulipStream'],
     ['cfg-vercel-token', 'vercelToken']
   ];
-  const clearable = new Set(['vimsSupportPhone', 'vimsTnPhone', 'followUpMode', 'zulipSiteUrl', 'zulipBotEmail', 'zulipJayasriEmail', 'zulipStream']);
+  const clearable = new Set(['vimsSupportPhone', 'vimsTnPhone', 'followUpMode', 'zulipSiteUrl', 'zulipBotEmail', 'zulipJayasriEmail']);
   for (const [elId, key] of map) {
     const el = document.getElementById(elId);
     if (!el) continue;
@@ -5517,12 +5514,11 @@ async function testPrivateZulipDm(btnEl) {
         botEmail: (document.getElementById('cfg-zulip-bot-email')?.value || '').trim(),
         botApiKey: (document.getElementById('cfg-zulip-bot-key')?.value || '').trim(),
         jayasriEmail: (document.getElementById('cfg-zulip-jayasri-email')?.value || '').trim(),
-        streamName: (document.getElementById('cfg-zulip-stream')?.value || '').trim(),
         region: 'DUBAI'
       })
     });
     const data = await res.json();
-    showToast(data && data.ok ? `✓ Zulip test alert sent (${data.recipient || data.stream})! Check your Zulip.` : `⚠️ Zulip error: ${(data && data.error) || 'Check URL, Bot Email/Key & Your Email'}`);
+    showToast(data && data.ok ? `✓ Private Zulip DM sent ONLY to ${data.recipient}! Check your Zulip.` : `⚠️ Zulip error: ${(data && data.error) || 'Check URL, Bot Email/Key & Your Email'}`);
   } catch (e) {
     showToast('⚠️ Network error testing Zulip DM.');
   } finally {

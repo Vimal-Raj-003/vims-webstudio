@@ -1575,26 +1575,25 @@
           </div>
           <div class="field-block">
             <label class="mini-label">ZULIP URL</label>
-            <input type="text" id="cfg-zulip-site" class="field-input" placeholder="https://..." />
+            <input type="text" id="cfg-zulip-site" class="field-input" placeholder="https://team.jilljill.in" />
           </div>
           <div class="field-block">
-            <label class="mini-label">JAYASRI EMAIL</label>
-            <input type="email" id="cfg-zulip-jayasri-email" class="field-input" placeholder="Email" />
+            <label class="mini-label">JAYASRI EMAIL ONLY (PRIVATE DM)</label>
+            <input type="email" id="cfg-zulip-jayasri-email" class="field-input" placeholder="jayasri email..." />
           </div>
           <div class="field-block">
-            <label class="mini-label">ZULIP BOT</label>
-            <input type="text" id="cfg-zulip-bot-email" class="field-input" placeholder="Bot email" />
+            <label class="mini-label">ZULIP BOT EMAIL</label>
+            <input type="text" id="cfg-zulip-bot-email" class="field-input" placeholder="Lead Alert Bot email" />
           </div>
           <div class="field-block">
             <label class="mini-label">ZULIP KEY</label>
-            <input type="password" id="cfg-zulip-bot-key" class="field-input" placeholder="Key" />
-          </div>
-          <div class="field-block">
-            <label class="mini-label">ZULIP CHANNEL (OPTIONAL)</label>
-            <input type="text" id="cfg-zulip-stream" class="field-input" placeholder="webstudio (blank = DM only)" />
+            <input type="password" id="cfg-zulip-bot-key" class="field-input" placeholder="Bot API Key" />
           </div>
           <div class="field-block" style="display:flex;align-items:flex-end;">
-            <button type="button" class="btn-ghost sm" style="width:100%;height:30px;font-size:0.68rem;" onclick="testPrivateZulipDm(this)">🧪 Test Zulip</button>
+            <button type="button" class="btn-ghost sm" style="width:100%;height:30px;font-size:0.68rem;" onclick="testPrivateZulipDm(this)">🧪 Test Private DM</button>
+          </div>
+          <div class="field-block" style="grid-column:1 / -1;">
+            <div style="font-size:0.66rem;color:var(--green);font-weight:700;">🔒 Strictly Private 1-on-1 Zulip DM to Jayasri ONLY — zero messages sent to public/team channels.</div>
           </div>
         </div>
       </details>
@@ -1606,6 +1605,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261221_zulip_auto_v24"></script>
+  <script src="app.js?v=20261221_zulip_dm_only_v25"></script>
 </body>
 </html>

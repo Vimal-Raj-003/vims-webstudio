@@ -790,52 +790,31 @@ function getContactConfig(region = '') {
 function getZulipConfig() {
   const s = engineDb.getAllSettings();
   return {
-    siteUrl: (s.zulipSiteUrl || process.env.ZULIP_SITE || '').trim(),
+    siteUrl: (s.zulipSiteUrl || process.env.ZULIP_SITE || 'https://team.jilljill.in').trim(),
     botEmail: (s.zulipBotEmail || process.env.ZULIP_BOT_EMAIL || '').trim(),
     botApiKey: (s.zulipBotApiKey || process.env.ZULIP_BOT_API_KEY || '').trim(),
-    jayasriEmail: (s.zulipJayasriEmail || process.env.ZULIP_JAYASRI_EMAIL || '').trim(),
-    streamName: (s.zulipStream || process.env.ZULIP_STREAM || '').trim()
+    jayasriEmail: (s.zulipJayasriEmail || process.env.ZULIP_JAYASRI_EMAIL || '').trim()
   };
 }
 
 async function notifyJayasriOnZulip(opts = {}) {
   const z = getZulipConfig();
-  if (!z.siteUrl || !z.botEmail || !z.botApiKey || (!z.jayasriEmail && !z.streamName)) {
-    return { ok: false, skipped: true, error: 'Zulip not configured yet' };
+  if (!z.siteUrl || !z.botEmail || !z.botApiKey || !z.jayasriEmail) {
+    return { ok: false, skipped: true, error: 'Zulip Bot API Key or Jayasri Email not configured yet' };
   }
   const isAutoEvt = ['automation_started', 'automation_completed', 'automation_stopped'].includes(opts.eventType);
   const content = isAutoEvt
     ? zulipNotifier.formatAutomationStatusZulip({ ...opts, portalUrl: INSTABOX_PUBLIC_URL })
     : zulipNotifier.formatLeadZulipDm({ ...opts, publicOrigin: INSTABOX_PUBLIC_URL });
-  const topic = isAutoEvt ? 'Automation Batch Status' : 'Client Reply & View Alerts';
 
-  let dmRes = { ok: false, skipped: true };
-  if (z.jayasriEmail) {
-    dmRes = await zulipNotifier.sendPrivateZulipDm({
-      siteUrl: z.siteUrl,
-      botEmail: z.botEmail,
-      botApiKey: z.botApiKey,
-      toEmail: z.jayasriEmail,
-      content
-    }).catch(() => ({ ok: false }));
-  }
-  let streamRes = { ok: false, skipped: true };
-  if (z.streamName) {
-    streamRes = await zulipNotifier.sendZulipStreamMessage({
-      siteUrl: z.siteUrl,
-      botEmail: z.botEmail,
-      botApiKey: z.botApiKey,
-      stream: z.streamName,
-      topic,
-      content
-    }).catch(() => ({ ok: false }));
-  }
-  return {
-    ok: !!(dmRes.ok || streamRes.ok),
-    recipient: dmRes.recipient || '',
-    stream: streamRes.stream || '',
-    error: (dmRes.ok || streamRes.ok) ? '' : (dmRes.error || streamRes.error || 'Zulip send failed')
-  };
+  // Strictly Private 1-on-1 Direct Message ONLY to Jayasri (never broadcast to any team stream/channel)
+  return zulipNotifier.sendPrivateZulipDm({
+    siteUrl: z.siteUrl,
+    botEmail: z.botEmail,
+    botApiKey: z.botApiKey,
+    toEmail: z.jayasriEmail,
+    content
+  }).catch(() => ({ ok: false }));
 }
 
 let __lastAutoEvtKey = '';
@@ -3077,11 +3056,10 @@ function getEngineStatusSummary() {
     vimsSupportPhone: (() => { const v = (s.vimsSupportPhone || process.env.VIMS_SUPPORT_PHONE || '').trim(); return !v || /98400/.test(v) ? '+91 99406 60868' : v; })(),
     vimsTnPhone: (() => { const v = (s.vimsTnPhone || process.env.VIMS_TN_PHONE || '').trim(); return !v || /98400/.test(v) ? '+91 99432 00746' : v; })(),
     followUpMode: (s.followUpMode || 'approve').trim() === 'auto' ? 'auto' : 'approve',
-    zulipSiteUrl: (s.zulipSiteUrl || process.env.ZULIP_SITE || '').trim(),
+    zulipSiteUrl: (s.zulipSiteUrl || process.env.ZULIP_SITE || 'https://team.jilljill.in').trim(),
     zulipBotEmail: (s.zulipBotEmail || process.env.ZULIP_BOT_EMAIL || '').trim(),
     hasZulipBotKey: !!(s.zulipBotApiKey || process.env.ZULIP_BOT_API_KEY || '').trim(),
     zulipJayasriEmail: (s.zulipJayasriEmail || process.env.ZULIP_JAYASRI_EMAIL || '').trim(),
-    zulipStream: (s.zulipStream || process.env.ZULIP_STREAM || '').trim(),
     unreadNotifications: engineDb.getUnreadNotificationCount(),
     dbStats: engineDb.getDbStats()
   };
@@ -3494,8 +3472,8 @@ const server = http.createServer(async (req, res) => {
   // Option 1: POST /api/engine/settings — Persist API keys safely into SQLite
   if (req.method === 'POST' && pathname === '/api/engine/settings') {
     const body = await readJsonBody(req);
-    const allowed = ['googlePlacesKey', 'serperApiKey', 'geminiApiKey', 'openaiApiKey', 'claudeApiKey', 'vercelToken', 'billionMailApiKey', 'autoDailyCap', 'vimsSupportPhone', 'vimsTnPhone', 'followUpMode', 'zulipSiteUrl', 'zulipBotEmail', 'zulipBotApiKey', 'zulipJayasriEmail', 'zulipStream'];
-    const clearable = new Set(['vimsSupportPhone', 'vimsTnPhone', 'followUpMode', 'zulipSiteUrl', 'zulipBotEmail', 'zulipJayasriEmail', 'zulipStream']);
+    const allowed = ['googlePlacesKey', 'serperApiKey', 'geminiApiKey', 'openaiApiKey', 'claudeApiKey', 'vercelToken', 'billionMailApiKey', 'autoDailyCap', 'vimsSupportPhone', 'vimsTnPhone', 'followUpMode', 'zulipSiteUrl', 'zulipBotEmail', 'zulipBotApiKey', 'zulipJayasriEmail'];
+    const clearable = new Set(['vimsSupportPhone', 'vimsTnPhone', 'followUpMode', 'zulipSiteUrl', 'zulipBotEmail', 'zulipJayasriEmail']);
     for (const k of allowed) {
       if (typeof body[k] === 'string') {
         const val = body[k].trim();
@@ -4358,7 +4336,7 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, out);
   }
 
-  // POST /api/zulip/test — Send a private test DM ONLY to Jayasri (and optional WebStudio stream) on Zulip
+  // POST /api/zulip/test — Send a private test DM ONLY to Jayasri on Zulip (never team channels)
   if (req.method === 'POST' && pathname === '/api/zulip/test') {
     const body = await readJsonBody(req);
     const saved = getZulipConfig();
@@ -4366,7 +4344,6 @@ const server = http.createServer(async (req, res) => {
     const botEmail = String(body.botEmail || saved.botEmail || '').trim();
     const botApiKey = String(body.botApiKey || saved.botApiKey || '').trim();
     const jayasriEmail = String(body.jayasriEmail || saved.jayasriEmail || '').trim();
-    const streamName = String(body.streamName !== undefined ? body.streamName : (saved.streamName || '')).trim();
     const sampleRegion = String(body.region || 'DUBAI').toUpperCase();
     const content = zulipNotifier.formatLeadZulipDm({
       eventType: 'client_replied',
@@ -4378,26 +4355,21 @@ const server = http.createServer(async (req, res) => {
         email: 'client@example.com',
         phone: '+971 50 000 0000'
       },
-      scenarioLabel: 'Private Zulip DM & Automation Finish Alert Test',
+      scenarioLabel: 'Private Zulip DM Test (ONLY Jayasri — Hidden from Others)',
       clientReply: 'Hi, please message me after 3 days — looks great!',
       timingLabel: 'in 3 days',
       dueAtLabel: 'Auto-Scheduled',
       autoSent: true,
       publicOrigin: INSTABOX_PUBLIC_URL
     });
-    const resZ = jayasriEmail
-      ? await zulipNotifier.sendPrivateZulipDm({ siteUrl, botEmail, botApiKey, toEmail: jayasriEmail, content })
-      : { ok: false, error: 'Missing Jayasri Email' };
-    const resStream = streamName
-      ? await zulipNotifier.sendZulipStreamMessage({ siteUrl, botEmail, botApiKey, stream: streamName, topic: 'WebStudio Alerts', content })
-      : { ok: false, skipped: true };
-    const finalOk = !!(resZ.ok || resStream.ok);
-    return sendJson(res, finalOk ? 200 : 400, {
-      ok: finalOk,
-      recipient: resZ.recipient || '',
-      stream: resStream.stream || '',
-      error: finalOk ? '' : (resZ.error || resStream.error || 'Zulip test failed')
+    const resZ = await zulipNotifier.sendPrivateZulipDm({
+      siteUrl,
+      botEmail,
+      botApiKey,
+      toEmail: jayasriEmail,
+      content
     });
+    return sendJson(res, resZ.ok ? 200 : 400, resZ);
   }
 
   // POST /api/notifications/read — Mark 1 or all notifications read
