@@ -793,21 +793,112 @@ function getZulipConfig() {
     siteUrl: (s.zulipSiteUrl || process.env.ZULIP_SITE || '').trim(),
     botEmail: (s.zulipBotEmail || process.env.ZULIP_BOT_EMAIL || '').trim(),
     botApiKey: (s.zulipBotApiKey || process.env.ZULIP_BOT_API_KEY || '').trim(),
-    jayasriEmail: (s.zulipJayasriEmail || process.env.ZULIP_JAYASRI_EMAIL || '').trim()
+    jayasriEmail: (s.zulipJayasriEmail || process.env.ZULIP_JAYASRI_EMAIL || '').trim(),
+    streamName: (s.zulipStream || process.env.ZULIP_STREAM || '').trim()
   };
 }
 
-function notifyJayasriOnZulip(opts = {}) {
+async function notifyJayasriOnZulip(opts = {}) {
   const z = getZulipConfig();
-  if (!z.siteUrl || !z.botEmail || !z.botApiKey || !z.jayasriEmail) return Promise.resolve({ ok: false, skipped: true });
-  const content = zulipNotifier.formatLeadZulipDm({ ...opts, publicOrigin: INSTABOX_PUBLIC_URL });
-  return zulipNotifier.sendPrivateZulipDm({
-    siteUrl: z.siteUrl,
-    botEmail: z.botEmail,
-    botApiKey: z.botApiKey,
-    toEmail: z.jayasriEmail,
-    content
-  }).catch(() => ({ ok: false }));
+  if (!z.siteUrl || !z.botEmail || !z.botApiKey || (!z.jayasriEmail && !z.streamName)) {
+    return { ok: false, skipped: true, error: 'Zulip not configured yet' };
+  }
+  const isAutoEvt = ['automation_started', 'automation_completed', 'automation_stopped'].includes(opts.eventType);
+  const content = isAutoEvt
+    ? zulipNotifier.formatAutomationStatusZulip({ ...opts, portalUrl: INSTABOX_PUBLIC_URL })
+    : zulipNotifier.formatLeadZulipDm({ ...opts, publicOrigin: INSTABOX_PUBLIC_URL });
+  const topic = isAutoEvt ? 'Automation Batch Status' : 'Client Reply & View Alerts';
+
+  let dmRes = { ok: false, skipped: true };
+  if (z.jayasriEmail) {
+    dmRes = await zulipNotifier.sendPrivateZulipDm({
+      siteUrl: z.siteUrl,
+      botEmail: z.botEmail,
+      botApiKey: z.botApiKey,
+      toEmail: z.jayasriEmail,
+      content
+    }).catch(() => ({ ok: false }));
+  }
+  let streamRes = { ok: false, skipped: true };
+  if (z.streamName) {
+    streamRes = await zulipNotifier.sendZulipStreamMessage({
+      siteUrl: z.siteUrl,
+      botEmail: z.botEmail,
+      botApiKey: z.botApiKey,
+      stream: z.streamName,
+      topic,
+      content
+    }).catch(() => ({ ok: false }));
+  }
+  return {
+    ok: !!(dmRes.ok || streamRes.ok),
+    recipient: dmRes.recipient || '',
+    stream: streamRes.stream || '',
+    error: (dmRes.ok || streamRes.ok) ? '' : (dmRes.error || streamRes.error || 'Zulip send failed')
+  };
+}
+
+let __lastAutoEvtKey = '';
+let __lastAutoEvtAt = 0;
+
+async function recordAndNotifyAutomationEvent(opts = {}) {
+  const phase = String(opts.phase || 'completed').toLowerCase();
+  const perRegionCap = Math.max(5, Math.min(500, parseInt(opts.perRegionCap || engineDb.getSetting('autoDailyCap', '5'), 10) || 5));
+  const byRegion = engineDb.getAutoSentCountsByRegionToday();
+  const totalAutoToday = Number(byRegion.total || ((byRegion.TN || 0) + (byRegion.DUBAI || 0) + (byRegion.AU || 0) + (byRegion.US || 0)));
+  const sessionBuiltCount = Number(opts.sessionBuiltCount || 0);
+  const sentBusinesses = Array.isArray(opts.sentBusinesses) ? opts.sentBusinesses : [];
+  const durationText = String(opts.durationText || '').trim();
+  const reason = String(opts.reason || '').trim();
+  const timestampLabel = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+
+  const dedupKey = `${phase}:${totalAutoToday}:${perRegionCap}:${sessionBuiltCount}`;
+  if (dedupKey === __lastAutoEvtKey && (Date.now() - __lastAutoEvtAt) < 45000) {
+    return { ok: true, deduped: true, timestampLabel, byRegion, totalAutoToday };
+  }
+  __lastAutoEvtKey = dedupKey;
+  __lastAutoEvtAt = Date.now();
+
+  const eventType = phase === 'started'
+    ? 'automation_started'
+    : (phase === 'stopped' ? 'automation_stopped' : 'automation_completed');
+  const title = phase === 'started'
+    ? `⚡ Automation Started (${totalAutoToday}/${perRegionCap * 4} target)`
+    : (phase === 'stopped'
+        ? `⏸️ Automation Stopped (${sessionBuiltCount || totalAutoToday} sent)`
+        : `🎉 Automation Completed! (${totalAutoToday}/${perRegionCap * 4} websites & emails sent)`);
+  const detail = `${timestampLabel}${durationText ? ` • Duration: ${durationText}` : ''} • TN:${byRegion.TN || 0}/${perRegionCap} DUBAI:${byRegion.DUBAI || 0}/${perRegionCap} AU:${byRegion.AU || 0}/${perRegionCap} US:${byRegion.US || 0}/${perRegionCap}${reason ? ` • ${reason}` : ''}`;
+
+  try {
+    engineDb.addNotification({
+      leadId: `auto-${phase}-${Date.now()}`,
+      businessName: 'Auto Batch Summary',
+      eventType,
+      scenarioKey: eventType,
+      scenarioLabel: phase === 'started' ? 'Automation Started' : (phase === 'stopped' ? 'Automation Stopped' : 'Automation Completed'),
+      title,
+      detail,
+      suggestedSubject: title,
+      suggestedReply: reason || detail,
+      recipientEmail: '',
+      replySent: 1,
+      isUrgent: phase === 'completed' ? 1 : 0
+    });
+  } catch (e) {}
+
+  const zulip = await notifyJayasriOnZulip({
+    eventType,
+    phase,
+    perRegionCap,
+    byRegion,
+    totalAutoToday,
+    sessionBuiltCount,
+    sentBusinesses,
+    durationText,
+    timestampLabel,
+    reason
+  });
+  return { ok: true, eventType, timestampLabel, byRegion, totalAutoToday, perRegionCap, zulip };
 }
 
 function recordClientViewNotification(lead, viaLabel = 'email') {
@@ -2990,6 +3081,7 @@ function getEngineStatusSummary() {
     zulipBotEmail: (s.zulipBotEmail || process.env.ZULIP_BOT_EMAIL || '').trim(),
     hasZulipBotKey: !!(s.zulipBotApiKey || process.env.ZULIP_BOT_API_KEY || '').trim(),
     zulipJayasriEmail: (s.zulipJayasriEmail || process.env.ZULIP_JAYASRI_EMAIL || '').trim(),
+    zulipStream: (s.zulipStream || process.env.ZULIP_STREAM || '').trim(),
     unreadNotifications: engineDb.getUnreadNotificationCount(),
     dbStats: engineDb.getDbStats()
   };
@@ -3402,8 +3494,8 @@ const server = http.createServer(async (req, res) => {
   // Option 1: POST /api/engine/settings — Persist API keys safely into SQLite
   if (req.method === 'POST' && pathname === '/api/engine/settings') {
     const body = await readJsonBody(req);
-    const allowed = ['googlePlacesKey', 'serperApiKey', 'geminiApiKey', 'openaiApiKey', 'claudeApiKey', 'vercelToken', 'billionMailApiKey', 'autoDailyCap', 'vimsSupportPhone', 'vimsTnPhone', 'followUpMode', 'zulipSiteUrl', 'zulipBotEmail', 'zulipBotApiKey', 'zulipJayasriEmail'];
-    const clearable = new Set(['vimsSupportPhone', 'vimsTnPhone', 'followUpMode', 'zulipSiteUrl', 'zulipBotEmail', 'zulipJayasriEmail']);
+    const allowed = ['googlePlacesKey', 'serperApiKey', 'geminiApiKey', 'openaiApiKey', 'claudeApiKey', 'vercelToken', 'billionMailApiKey', 'autoDailyCap', 'vimsSupportPhone', 'vimsTnPhone', 'followUpMode', 'zulipSiteUrl', 'zulipBotEmail', 'zulipBotApiKey', 'zulipJayasriEmail', 'zulipStream'];
+    const clearable = new Set(['vimsSupportPhone', 'vimsTnPhone', 'followUpMode', 'zulipSiteUrl', 'zulipBotEmail', 'zulipJayasriEmail', 'zulipStream']);
     for (const k of allowed) {
       if (typeof body[k] === 'string') {
         const val = body[k].trim();
@@ -4259,7 +4351,14 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
-  // POST /api/zulip/test — Send a private test DM ONLY to Jayasri on Zulip
+  // POST /api/automation/notify-status — Notify Portal Bell + Zulip when Auto batch starts, completes, or stops
+  if (req.method === 'POST' && pathname === '/api/automation/notify-status') {
+    const body = await readJsonBody(req);
+    const out = await recordAndNotifyAutomationEvent(body || {});
+    return sendJson(res, 200, out);
+  }
+
+  // POST /api/zulip/test — Send a private test DM ONLY to Jayasri (and optional WebStudio stream) on Zulip
   if (req.method === 'POST' && pathname === '/api/zulip/test') {
     const body = await readJsonBody(req);
     const saved = getZulipConfig();
@@ -4267,6 +4366,7 @@ const server = http.createServer(async (req, res) => {
     const botEmail = String(body.botEmail || saved.botEmail || '').trim();
     const botApiKey = String(body.botApiKey || saved.botApiKey || '').trim();
     const jayasriEmail = String(body.jayasriEmail || saved.jayasriEmail || '').trim();
+    const streamName = String(body.streamName !== undefined ? body.streamName : (saved.streamName || '')).trim();
     const sampleRegion = String(body.region || 'DUBAI').toUpperCase();
     const content = zulipNotifier.formatLeadZulipDm({
       eventType: 'client_replied',
@@ -4278,21 +4378,26 @@ const server = http.createServer(async (req, res) => {
         email: 'client@example.com',
         phone: '+971 50 000 0000'
       },
-      scenarioLabel: 'Private Zulip DM Test (Only Jayasri)',
+      scenarioLabel: 'Private Zulip DM & Automation Finish Alert Test',
       clientReply: 'Hi, please message me after 3 days — looks great!',
       timingLabel: 'in 3 days',
       dueAtLabel: 'Auto-Scheduled',
       autoSent: true,
       publicOrigin: INSTABOX_PUBLIC_URL
     });
-    const resZ = await zulipNotifier.sendPrivateZulipDm({
-      siteUrl,
-      botEmail,
-      botApiKey,
-      toEmail: jayasriEmail,
-      content
+    const resZ = jayasriEmail
+      ? await zulipNotifier.sendPrivateZulipDm({ siteUrl, botEmail, botApiKey, toEmail: jayasriEmail, content })
+      : { ok: false, error: 'Missing Jayasri Email' };
+    const resStream = streamName
+      ? await zulipNotifier.sendZulipStreamMessage({ siteUrl, botEmail, botApiKey, stream: streamName, topic: 'WebStudio Alerts', content })
+      : { ok: false, skipped: true };
+    const finalOk = !!(resZ.ok || resStream.ok);
+    return sendJson(res, finalOk ? 200 : 400, {
+      ok: finalOk,
+      recipient: resZ.recipient || '',
+      stream: resStream.stream || '',
+      error: finalOk ? '' : (resZ.error || resStream.error || 'Zulip test failed')
     });
-    return sendJson(res, resZ.ok ? 200 : 400, resZ);
   }
 
   // POST /api/notifications/read — Mark 1 or all notifications read
@@ -5127,6 +5232,17 @@ const server = http.createServer(async (req, res) => {
         dueAtMs: tNoReply.dueAtMs,
         dueAtLabel: tNoReply.dueAtLabel
       });
+      if (isAutoMode) {
+        const capNow = Math.max(5, Math.min(500, parseInt(engineDb.getSetting('autoDailyCap', '5'), 10) || 5));
+        const byRegNow = engineDb.getAutoSentCountsByRegionToday();
+        if (['TN', 'DUBAI', 'AU', 'US'].every((r) => (Number(byRegNow[r]) || 0) >= capNow)) {
+          recordAndNotifyAutomationEvent({
+            phase: 'completed',
+            perRegionCap: capNow,
+            reason: `All 4 countries reached ${capNow}/${capNow} (${capNow * 4} total) today!`
+          }).catch(() => {});
+        }
+      }
     }
     engineDb.upsertBusiness(lead);
     engineDb.logTrackingEvent(lead.id, 'email_sent', {

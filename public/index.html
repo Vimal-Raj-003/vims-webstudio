@@ -1589,6 +1589,10 @@
             <label class="mini-label">ZULIP KEY</label>
             <input type="password" id="cfg-zulip-bot-key" class="field-input" placeholder="Key" />
           </div>
+          <div class="field-block">
+            <label class="mini-label">ZULIP CHANNEL (OPTIONAL)</label>
+            <input type="text" id="cfg-zulip-stream" class="field-input" placeholder="webstudio (blank = DM only)" />
+          </div>
           <div class="field-block" style="display:flex;align-items:flex-end;">
             <button type="button" class="btn-ghost sm" style="width:100%;height:30px;font-size:0.68rem;" onclick="testPrivateZulipDm(this)">🧪 Test Zulip</button>
           </div>
@@ -1602,6 +1606,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261219_country_clean_v23"></script>
+  <script src="app.js?v=20261221_zulip_auto_v24"></script>
 </body>
 </html>

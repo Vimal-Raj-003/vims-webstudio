@@ -1241,10 +1241,55 @@ function setDirectRegion(reg) {
 }
 
 let autoSessionBuiltCount = 0;
+let autoSessionStartedAt = 0;
+let autoSessionSentList = [];
+let autoCompletionNotified = false;
 let autoRegionCursor = 0;
 const AUTO_REGIONS_ORDER = ['TN', 'DUBAI', 'AU', 'US'];
 const AUTO_DAILY_SAFE_CAP = 5;
 const autoSkippedIds = new Set();
+
+function formatAutoElapsedLabel(ms) {
+  if (!ms || ms < 1000) return '1s';
+  const totalSec = Math.round(ms / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
+}
+
+async function notifyAutomationStatusToBackend(phase = 'completed', reason = '') {
+  if (phase === 'completed' && autoCompletionNotified) return null;
+  if (phase === 'completed') autoCompletionNotified = true;
+  const perRegionCap = (appState && appState.counts && Number(appState.counts.autoDailyCap)) || AUTO_DAILY_SAFE_CAP;
+  const durationText = autoSessionStartedAt ? formatAutoElapsedLabel(Date.now() - autoSessionStartedAt) : '';
+  try {
+    const res = await fetch('/api/automation/notify-status', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        phase,
+        perRegionCap,
+        sessionBuiltCount: autoSessionBuiltCount,
+        sentBusinesses: autoSessionSentList,
+        durationText,
+        reason
+      })
+    });
+    const out = await res.json().catch(() => null);
+    if (out && phase === 'completed') {
+      const zMsg = out.zulip && out.zulip.ok
+        ? ' • Zulip notification sent!'
+        : (out.zulip && out.zulip.skipped ? ' • Save Zulip keys in Settings for Zulip alerts' : '');
+      showToast(`🎉 Automation finished (${out.totalAutoToday}/${perRegionCap * 4} today) at ${out.timestampLabel}${zMsg}`);
+    }
+    return out;
+  } catch (e) {
+    return null;
+  }
+}
 
 function isValidAutoOwnerEmail(em = '') {
   const s = String(em || '').trim();
@@ -1280,9 +1325,14 @@ async function setWorkflowMode(mode) {
 
   if (mode === 'auto') {
     autoSessionBuiltCount = 0;
+    autoSessionStartedAt = Date.now();
+    autoSessionSentList = [];
+    autoCompletionNotified = false;
     showToast('⚡ Auto Mode ON: Builds with Customer Data + Logo + 18-Point Senior Auditor (100/100 Gate) BEFORE sending any email!');
+    notifyAutomationStatusToBackend('started', 'Auto Pilot ON — Building & sending batch');
     await runNextAutoBusiness();
   } else {
+    const hadSessionWork = autoSessionBuiltCount > 0 && !autoCompletionNotified;
     if (liveBuildTimer) {
       clearTimeout(liveBuildTimer);
       liveBuildTimer = null;
@@ -1293,6 +1343,9 @@ async function setWorkflowMode(mode) {
     }
     setTimerStatus('IDLE');
     showToast('Manual Mode ON (Auto OFF)');
+    if (hadSessionWork) {
+      notifyAutomationStatusToBackend('stopped', `Stopped manually after sending ${autoSessionBuiltCount} website(s)`);
+    }
     if (!appState || !appState.activeAnalyzedRegion) {
       await analyzeRegionRadar('TN');
     }
@@ -1307,6 +1360,7 @@ async function runNextAutoBusiness() {
   const remainingRegions = AUTO_REGIONS_ORDER.filter(r => (Number(byReg[r]) || 0) < perRegionCap);
 
   if (remainingRegions.length === 0) {
+    await notifyAutomationStatusToBackend('completed', `Completed ${perRegionCap}/country (${perRegionCap * 4} total) across TN, Dubai, AU, US!`);
     setWorkflowMode('human');
     showToast(`✓ Completed ${perRegionCap} Auto websites & emails for ALL 4 countries (TN, Dubai, AU, US)!`);
     return;
@@ -1355,6 +1409,7 @@ async function runNextAutoBusiness() {
     if (otherLeft.length > 0) {
       setTimeout(() => runNextAutoBusiness(), 900);
     } else {
+      await notifyAutomationStatusToBackend('completed', 'All available unique businesses across TN, Dubai, AU, US completed (0 repeats)');
       setWorkflowMode('human');
       showToast('✓ All available unique businesses across TN, Dubai, AU, US have been built & emailed (0 repeats)!');
     }
@@ -2036,6 +2091,7 @@ async function approveAndSendActiveEmail(explicitEmail = '', isAutoSend = false)
     });
     const data = await res.json();
     if (data.dailyCapReached) {
+      await notifyAutomationStatusToBackend('completed', data.error || 'Daily Automation cap completed across all countries!');
       setWorkflowMode('human');
       showToast(data.error || '✓ Daily Automation cap completed across all countries!');
       return;
@@ -2048,7 +2104,10 @@ async function approveAndSendActiveEmail(explicitEmail = '', isAutoSend = false)
       autoSkippedIds.add(lead.id);
       showToast(data.error || 'Skipped this business.');
     } else if (data.ok) {
-      if (isAutoSend) autoSessionBuiltCount++;
+      if (isAutoSend) {
+        autoSessionBuiltCount++;
+        autoSessionSentList.push({ businessName: lead.businessName, region: lead.region || '', email: recipientEmail });
+      }
       autoSkippedIds.add(lead.id);
       showToast(data.notification);
       await fetchState();
@@ -4558,6 +4617,8 @@ async function openEngineSettingsModal() {
       if (zb) zb.value = data.engine.zulipBotEmail || '';
       const zj = document.getElementById('cfg-zulip-jayasri-email');
       if (zj) zj.value = data.engine.zulipJayasriEmail || '';
+      const zst = document.getElementById('cfg-zulip-stream');
+      if (zst) zst.value = data.engine.zulipStream || '';
       const zk = document.getElementById('cfg-zulip-bot-key');
       if (zk && data.engine.hasZulipBotKey) zk.placeholder = '✓ Bot API Key Saved (paste new to replace)';
     }
@@ -4622,7 +4683,7 @@ function renderEngineStatusBadges(eng) {
     { label: 'Mail', on: !!eng.smtpReady, val: '✓' },
     { label: 'Places', on: !!eng.hasGooglePlacesKey, val: eng.hasGooglePlacesKey ? '✓' : 'Opt' },
     { label: 'AI', on: !!(eng.hasGeminiKey || eng.hasOpenaiKey || eng.hasClaudeKey), val: (eng.hasGeminiKey || eng.hasOpenaiKey || eng.hasClaudeKey) ? '✓' : '2026' },
-    { label: 'Zulip', on: !!(eng.zulipSiteUrl && eng.hasZulipBotKey && eng.zulipJayasriEmail), val: (eng.zulipSiteUrl && eng.hasZulipBotKey && eng.zulipJayasriEmail) ? '✓' : 'Opt' },
+    { label: 'Zulip', on: !!(eng.zulipSiteUrl && eng.hasZulipBotKey && (eng.zulipJayasriEmail || eng.zulipStream)), val: (eng.zulipSiteUrl && eng.hasZulipBotKey && (eng.zulipJayasriEmail || eng.zulipStream)) ? '✓' : 'Opt' },
     { label: 'DNS', on: !!eng.hasVercelToken, val: eng.hasVercelToken ? '✓' : 'Ready' }
   ];
   wrap.innerHTML = items.map(it => `
@@ -4650,9 +4711,10 @@ async function saveEngineSettings() {
     ['cfg-zulip-bot-email', 'zulipBotEmail'],
     ['cfg-zulip-bot-key', 'zulipBotApiKey'],
     ['cfg-zulip-jayasri-email', 'zulipJayasriEmail'],
+    ['cfg-zulip-stream', 'zulipStream'],
     ['cfg-vercel-token', 'vercelToken']
   ];
-  const clearable = new Set(['vimsSupportPhone', 'vimsTnPhone', 'followUpMode', 'zulipSiteUrl', 'zulipBotEmail', 'zulipJayasriEmail']);
+  const clearable = new Set(['vimsSupportPhone', 'vimsTnPhone', 'followUpMode', 'zulipSiteUrl', 'zulipBotEmail', 'zulipJayasriEmail', 'zulipStream']);
   for (const [elId, key] of map) {
     const el = document.getElementById(elId);
     if (!el) continue;
@@ -5455,11 +5517,12 @@ async function testPrivateZulipDm(btnEl) {
         botEmail: (document.getElementById('cfg-zulip-bot-email')?.value || '').trim(),
         botApiKey: (document.getElementById('cfg-zulip-bot-key')?.value || '').trim(),
         jayasriEmail: (document.getElementById('cfg-zulip-jayasri-email')?.value || '').trim(),
+        streamName: (document.getElementById('cfg-zulip-stream')?.value || '').trim(),
         region: 'DUBAI'
       })
     });
     const data = await res.json();
-    showToast(data && data.ok ? `✓ Private Zulip DM sent ONLY to ${data.recipient}! Check your Zulip.` : `⚠️ Zulip error: ${(data && data.error) || 'Check URL, Bot Email/Key & Your Email'}`);
+    showToast(data && data.ok ? `✓ Zulip test alert sent (${data.recipient || data.stream})! Check your Zulip.` : `⚠️ Zulip error: ${(data && data.error) || 'Check URL, Bot Email/Key & Your Email'}`);
   } catch (e) {
     showToast('⚠️ Network error testing Zulip DM.');
   } finally {
