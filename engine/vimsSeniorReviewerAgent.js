@@ -913,8 +913,10 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
     needsRebuild = true;
   }
 
-  // CHECK 3c: Mandatory "unslop" Anti-Slop Design Audit (AI Buzzwords, Emoji CTA Clutter, Spectral/Dimensional Tokens)
+  // CHECK 3c: Mandatory "unslop" Anti-Slop + Region Localization + Scraped CTA Garbage Audit
   const visibleNoScript = html.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '');
+  const regUpperAudit = String(lead.region || 'TN').toUpperCase().trim();
+  const isIndiaAuditReg = regUpperAudit === 'TN' || regUpperAudit === 'IN';
   const ANTI_SLOP_REPLACEMENTS = [
     { re: /\bunleash\b/gi, find: 'unleash', replace: 'discover' },
     { re: /\belevate your\b/gi, find: 'elevate your', replace: 'refine your' },
@@ -922,7 +924,8 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
     { re: /\brevolutionize\b/gi, find: 'revolutionize', replace: 'transform' },
     { re: /\bcutting-edge\b/gi, find: 'cutting-edge', replace: 'modern' },
     { re: /\bgame-changer\b/gi, find: 'game-changer', replace: 'trusted standard' },
-    { re: /\bseamless solutions\b/gi, find: 'seamless solutions', replace: 'integrated service' }
+    { re: /\bseamless solutions\b/gi, find: 'seamless solutions', replace: 'integrated service' },
+    { re: /Live Rendered Slider/gi, find: 'Live Rendered Slider', replace: 'Showcase Gallery' }
   ];
   let slopFixed = 0;
   for (const rule of ANTI_SLOP_REPLACEMENTS) {
@@ -933,6 +936,16 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
         slopFixed++;
       }
     }
+  }
+  if (/Call The\s+(?:Bakery|Salon|Clinic|Restaurant|Store)|Live Rendered Slider|\bHD View\b/i.test(visibleNoScript)) {
+    issuesDetected.push('Detected scraped CTA / placeholder slider / HD badge string in rendered copy — regenerating clean offering titles.');
+    fixesApplied.push('Replaced scraped CTA headings and placeholder captions with clean vertical offerings.');
+    needsRebuild = true;
+  }
+  if (!isIndiaAuditReg && /Submit\s*&\s*Open WhatsApp|Mobile\s*\/\s*WhatsApp|UPI\s*\/\s*NetBanking/i.test(visibleNoScript)) {
+    issuesDetected.push(`India-only label (WhatsApp / UPI) leaked onto ${regUpperAudit} regional website — localizing CTA & checkout labels.`);
+    fixesApplied.push(`Enforced ${regUpperAudit} localization for phone inputs, form buttons, and checkout wording.`);
+    needsRebuild = true;
   }
   if (slopFixed > 0) {
     issuesDetected.push(`Anti-Slop Audit detected ${slopFixed} generic AI buzzword(s) in copy — replacing with crisp human craft language.`);
@@ -1280,13 +1293,16 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
       {
         id: 'FE-14',
         area: 'Anti-Slop Craft',
-        label: `unslop + Spectral Pigment + Dimensional Radii + Clean SVG CTAs (${curDom ? `${curDom.consoleErrors || 0} JS console errs` : 'Clean'})`,
+        label: `unslop + Spectral Pigment + Dimensional Radii + Clean Regional CTAs (${curDom ? `${curDom.consoleErrors || 0} JS errs, ${curDom.clippedButtonsOrHeadings || 0} clipped` : 'Clean'})`,
         pass: !/\b(unleash|elevate your|synergy|revolutionize|cutting-edge|game-changer|seamless solutions)\b/i.test(postVisible) &&
           !/<button\b[^>]*>[\s\S]{0,120}[🔓💳🚀🔥]/i.test(curHtml) &&
+          !/Live Rendered Slider|\bHD View\b/i.test(postVisible) &&
+          !/(?:collage|screen[-_]?shot|mockup|wireframe|template[-_]?preview)\.(?:png|jpe?g|webp)/i.test(curHtml) &&
+          (/^(TN|IN)$/i.test(String(lead.region || 'TN').trim()) || !/Submit\s*&\s*Open WhatsApp|Mobile\s*\/\s*WhatsApp|UPI\s*\/\s*NetBanking/i.test(postVisible)) &&
           curHtml.includes('--r-outer:') &&
           curHtml.includes('--primary-tint:') &&
           /vims-tex-(grid|weave|dots)/.test(curHtml) &&
-          (!curDom || (curDom.consoleErrors || 0) === 0)
+          (!curDom || ((curDom.consoleErrors || 0) === 0 && (curDom.clippedButtonsOrHeadings || 0) === 0))
       }
     ];
   };

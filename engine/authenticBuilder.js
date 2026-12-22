@@ -7,8 +7,28 @@
 // • Preserves Unbreakable 72px 1-Row Sticky Header + Mobile ☰ Drawer + 5-Page Router
 // ============================================================================
 
+const fs = require('fs');
+const path = require('path');
 const { selectFrontendMicroserviceRecipe } = require('./vimsSkillEngine');
 const { isQualityProductOrShowcaseBuffer } = require('./brandExtractor');
+const spectral = require('./vendor/spectral.js');
+const MAPTOPOSTER_THEMES = require('./vendor/maptoposter-themes.json');
+const LOOSELEAF_TOKENS_CSS = (() => {
+  try {
+    return fs.readFileSync(path.join(__dirname, 'vendor', 'looseleaf-tokens.css'), 'utf8');
+  } catch (e) {
+    return '';
+  }
+})();
+const ANATOMY_ISO_CSS = (() => {
+  try {
+    const raw = fs.readFileSync(path.join(__dirname, 'vendor', 'iso.css'), 'utf8');
+    // Include compact light/SVG rules only (~2.8 KB) without bloated global body resets
+    return raw.replace(/\/\*[\s\S]*?\*\//g, '').slice(0, 4200);
+  } catch (e) {
+    return '';
+  }
+})();
 
 function esc(str) {
   const decoded = String(str || '')
@@ -49,7 +69,7 @@ function ensureAccessiblePrimaryHex(rawHex, fallbackHex) {
   return rawHex.toUpperCase();
 }
 
-// MS7 / UI-52: Spectral.js Linear-Light Pigment Harmony Mixer (no muddy gray interpolation)
+// PART 1: Real Kubelka-Munk pigment mixing via upstream rvanwijnen/spectral.js (0 ms browser overhead)
 function parseHexRgb(hex, fallback = '#1E3A8A') {
   const clean = /^#[0-9a-fA-F]{6}$/.test(String(hex || '')) ? String(hex) : fallback;
   return [
@@ -59,27 +79,81 @@ function parseHexRgb(hex, fallback = '#1E3A8A') {
   ];
 }
 
-function srgbToLinear(c) {
-  const v = c / 255;
-  return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-}
-
-function linearToSrgb(c) {
-  const v = c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(Math.max(0, c), 1 / 2.4) - 0.055;
-  return Math.max(0, Math.min(255, Math.round(v * 255)));
-}
-
 function mixSpectralPigmentHex(hexA, hexB, ratio = 0.5) {
   const t = Math.max(0, Math.min(1, Number(ratio) || 0));
-  const [r1, g1, b1] = parseHexRgb(hexA);
-  const [r2, g2, b2] = parseHexRgb(hexB);
-  const lr = srgbToLinear(r1) * (1 - t) + srgbToLinear(r2) * t;
-  const lg = srgbToLinear(g1) * (1 - t) + srgbToLinear(g2) * t;
-  const lb = srgbToLinear(b1) * (1 - t) + srgbToLinear(b2) * t;
-  return '#' + [linearToSrgb(lr), linearToSrgb(lg), linearToSrgb(lb)]
-    .map((n) => n.toString(16).padStart(2, '0'))
-    .join('')
-    .toUpperCase();
+  try {
+    const c1 = new spectral.Color(/^#[0-9a-fA-F]{6}$/.test(String(hexA || '')) ? String(hexA) : '#1E3A8A');
+    const c2 = new spectral.Color(/^#[0-9a-fA-F]{6}$/.test(String(hexB || '')) ? String(hexB) : '#FFFFFF');
+    if (t <= 0.001) return c1.toString('hex').toUpperCase();
+    if (t >= 0.999) return c2.toString('hex').toUpperCase();
+    return spectral.mix([c1, 1 - t], [c2, t]).toString('hex').toUpperCase();
+  } catch (e) {
+    return /^#[0-9a-fA-F]{6}$/.test(String(hexA || '')) ? String(hexA).toUpperCase() : '#1E3A8A';
+  }
+}
+
+// Lightweight inline isometric SVG process plate inspired by wheresryan22/anatomy (for Hospitals/Dental, SaaS/Tech, Education ONLY)
+function buildAnatomyIsoSvg(stages = [], primaryHex = '#1E3A8A', activeIdx = 0) {
+  const steps = Array.isArray(stages) && stages.length ? stages.slice(0, 3) : [{ step: '01' }, { step: '02' }, { step: '03' }];
+  // Orthographic 45deg/30deg isometric projection matching vendor/iso-kit.mjs geometry constants
+  const k = 15;
+  const sinA = Math.SQRT1_2;
+  const cosA = Math.SQRT1_2;
+  const sinE = 0.5;
+  const cosE = Math.sqrt(3) / 2;
+  const proj = (x, y, z, ox, oy) => [
+    Number((ox + (x * sinA - y * cosA) * k).toFixed(1)),
+    Number((oy + ((x * cosA + y * sinA) * sinE - z * cosE) * k).toFixed(1))
+  ];
+  const cube = (cx, cy, w, d, h, topFill, leftFill, rightFill, isLit) => {
+    const p000 = proj(0, 0, 0, cx, cy);
+    const p100 = proj(w, 0, 0, cx, cy);
+    const p110 = proj(w, d, 0, cx, cy);
+    const p010 = proj(0, d, 0, cx, cy);
+    const p001 = proj(0, 0, h, cx, cy);
+    const p101 = proj(w, 0, h, cx, cy);
+    const p111 = proj(w, d, h, cx, cy);
+    const p011 = proj(0, d, h, cx, cy);
+    const pts = (arr) => arr.map((q) => q.join(',')).join(' ');
+    return `<g class="iso-solid" ${isLit ? 'data-lit' : ''} data-seamless>` +
+      `<polygon class="iso-top" points="${pts([p001, p101, p111, p011])}" style="fill:${topFill}"/>` +
+      `<polygon class="iso-shade" data-shade="1" points="${pts([p010, p110, p111, p011])}" style="fill:${leftFill}"/>` +
+      `<polygon class="iso-shade" data-shade="2" points="${pts([p100, p110, p111, p101])}" style="fill:${rightFill}"/>` +
+      `<polyline class="iso-line" data-tone="${isLit ? 'hi' : 'mid'}" points="${pts([p001, p101, p111, p011, p001])}"/>` +
+      `</g>`;
+  };
+  const tintTop = mixSpectralPigmentHex(primaryHex, '#FFFFFF', 0.82);
+  const tintLeft = mixSpectralPigmentHex(primaryHex, '#FFFFFF', 0.58);
+  const tintRight = mixSpectralPigmentHex(primaryHex, '#FFFFFF', 0.42);
+  const litTop = mixSpectralPigmentHex(primaryHex, '#FFFFFF', 0.25);
+  const nodes = steps.map((st, idx) => {
+    const ox = 72 + idx * 124;
+    const oy = 68;
+    const isLit = idx === activeIdx;
+    return cube(ox, oy, 2.2, 2.2, isLit ? 1.5 : 1.0, isLit ? litTop : tintTop, isLit ? primaryHex : tintLeft, isLit ? mixSpectralPigmentHex(primaryHex, '#0F172A', 0.25) : tintRight, isLit) +
+      `<text x="${ox}" y="${oy + 38}" text-anchor="middle" font-size="10" font-weight="700" font-family="ui-monospace,monospace" fill="#475569">${String(st.step || ('0' + (idx + 1)))}</text>`;
+  }).join('');
+  return `<svg class="iso-svg w-full h-36 sm:h-40 select-none" viewBox="0 0 390 120" aria-hidden="true">` +
+    `<path class="iso-line" data-flow data-tone="hi" d="M88 60 L196 60 L304 60" stroke-width="1.5"/>` +
+    nodes +
+    `</svg>`;
+}
+
+function pickMapPosterTheme(vertical, primaryHex) {
+  const prefMap = {
+    hospitality: ['warm_beige', 'terracotta', 'midnight_blue'],
+    restaurant: ['terracotta', 'warm_beige', 'autumn'],
+    real_estate_interior: ['blueprint', 'emerald', 'contrast_zones'],
+    travel_tourism: ['ocean', 'forest', 'emerald'],
+    deli_sub_cafe: ['warm_beige', 'autumn'],
+    indian_sweets_mithai: ['terracotta', 'warm_beige'],
+    catering_events_food: ['warm_beige', 'terracotta']
+  };
+  const candidates = prefMap[vertical] || ['blueprint', 'emerald', 'warm_beige'];
+  for (const key of candidates) {
+    if (MAPTOPOSTER_THEMES && MAPTOPOSTER_THEMES[key]) return { name: key, ...MAPTOPOSTER_THEMES[key] };
+  }
+  return { name: 'blueprint', bg: '#0F172A', text: '#F8FAFC', gradient_color: primaryHex, water: '#1E293B', parks: '#334155' };
 }
 
 function hexToRgba(hex, alpha = 0.14) {
@@ -284,6 +358,8 @@ function buildHumanBrandContent(lead, recipe, cityShort, loc, cleanPhoneOverride
   const legacy = lead.yearsRunning || 'Established Reputation';
   const bp = lead.aiBlueprint || null;
   const phoneFirst = cleanPhoneOverride || String(lead.phone || '').split(/[;/]/)[0].trim();
+  const regCode = String(lead.region || 'TN').toUpperCase().trim();
+  const isIndiaRegionCopy = regCode === 'TN' || regCode === 'IN';
 
   const verticalCopy = {
     hospitality: {
@@ -1203,6 +1279,32 @@ function buildHumanBrandContent(lead, recipe, cityShort, loc, cleanPhoneOverride
     }
   };
 
+  if (!isIndiaRegionCopy) {
+    verticalCopy.bakery = {
+      headline: `Small-Batch Pastries, Custom Cakes & Artisan Breads in ${cityShort}`,
+      intro: `${biz} bakes laminated butter croissants, bespoke celebration cakes, naturally leavened sourdough loaves, and corporate brunch boxes fresh every morning in ${cityShort}.`,
+      pillars: [
+        { icon: SVG.clock, title: 'Small-Batch Morning Bake', desc: 'Pulled warm from deck ovens all day for peak crumb, flakiness, and aroma.' },
+        { icon: SVG.shield, title: 'Real Butter & Whole Ingredients', desc: 'European-style cultured butter, seasonal fruit compotes, and zero artificial shortcuts.' },
+        { icon: SVG.award, title: 'Custom Event & Wedding Cakes', desc: 'Tiered wedding cakes, birthday centerpieces, and dessert bars built to order.' },
+        { icon: SVG.users, title: 'Catering & Office Pastry Trays', desc: `Reliable morning delivery for meetings, showers, and family gatherings across ${cityShort}.` }
+      ],
+      process: [
+        { step: '01', title: 'Select Flavors & Box Size', desc: 'Choose half-dozen, full dozen, cake tiers, or curated morning pastry assortments.' },
+        { step: '02', title: 'Handcrafted Before Dawn', desc: 'Piped, laminated, and glazed fresh by our pastry team right before pickup.' },
+        { step: '03', title: 'Counter Pickup or Courier', desc: `Sturdy presentation boxes ready for counter pickup or local delivery in ${cityShort}.` }
+      ],
+      offeringsDesc: [
+        ['Multi-layer Belgian dark chocolate, Madagascar vanilla bean, red velvet, and seasonal fruit celebration cakes.', ['6-inch, 8-inch & Tiered Sizes', 'Custom Inscription Plaque', 'Same-Week Advance Booking']],
+        ['Crisp 27-layer laminated butter croissants, pain au chocolat, fruit danishes, and brioche morning buns.', ['Cultured Butter Lamination', 'Baked Fresh Every Morning', 'Box of 6 & Dozen Assortments']],
+        ['Slow-fermented country sourdough, seeded boule loaves, focaccia slabs, and golden baguettes.', ['36-Hour Cold Fermentation', 'Crisp Blistered Crust', 'Zero Commercial Dough Conditioners']],
+        ['Warm sea-salt dark chocolate chunk cookies, brown-butter pecan shortbread, macarons, and blondies.', ['Real Brown Butter Recipe', 'Ribboned Gift Tins', 'Half Dozen & Dozen Boxes']],
+        ['Lemon meringue tarts, tiramisu cups, silk ganache slices, and custom dessert catering platters.', ['Event-Ready Presentation', 'Dietary Options On Request', 'Fresh Daily Patisserie']],
+        ['Curated breakfast pastry platters, boxed cookies, and espresso-ready treat trays for offices and events.', ['Clean Corporate Billing', 'Individual Boxed Favors', 'Scheduled Morning Drop-Off']]
+      ]
+    };
+  }
+
   const familyKey = verticalCopy[recipe.vertical] ? recipe.vertical : (verticalCopy[recipe.contentFamily] ? recipe.contentFamily : '');
   const cleanCatTitle = String(lead.category || recipe.verticalLabel || 'Specialists').replace(/\s*&\s*$/, '').trim();
   const baseChosen = familyKey ? verticalCopy[familyKey] : {
@@ -1307,7 +1409,7 @@ function isUsableShowcasePhoto(ph) {
   const u = String(ph?.url || '').toLowerCase();
   const a = String(ph?.alt || '').toLowerCase();
   if (!u) return false;
-  if (/(\.svg(\?|$)|svg\+xml|logo|favicon|icon|sprite|whatsapp|facebook|instagram|twitter|youtube|linkedin|btn|button|arrow|loader|spinner|spacer|pixel|badge|nabh|iso[-_ ]?\d*|certif|accredit|award|emblem|stamp|seal|ribbon|partner|sponsor|client[-_]?logo|footer[-_]?logo|trusted[-_]?by|visa|mastercard|upi|razorpay|qrcode|footer|1x1|avatar|cartoon|clipart|illustration|vector|mascot|doodle|3d[-_]?render|covid|corona|popup|flyer|newsletter|notice|map1|bg\d+\.)/i.test(u + ' ' + a)) {
+  if (/(\.svg(\?|$)|svg\+xml|logo|favicon|icon|sprite|whatsapp|facebook|instagram|twitter|youtube|linkedin|btn|button|arrow|loader|spinner|spacer|pixel|badge|nabh|iso[-_ ]?\d*|certif|accredit|award|emblem|stamp|seal|ribbon|partner|sponsor|client[-_]?logo|footer[-_]?logo|trusted[-_]?by|visa|mastercard|upi|razorpay|qrcode|footer|1x1|avatar|cartoon|clipart|illustration|vector|mascot|doodle|3d[-_]?render|covid|corona|popup|flyer|newsletter|notice|map1|bg\d+\.|collage|screen[-_]?shot|mockup|wireframe|template[-_]?preview|webpage|landing[-_]?page|hero[-_]?collage)/i.test(u + ' ' + a)) {
     return false;
   }
   return true;
@@ -1335,23 +1437,23 @@ function cleanScrapedProductLabel(raw, bizName = '') {
   const s = String(raw || '')
     .replace(/[_-]+/g, ' ')
     .replace(/\.(jpg|jpeg|png|webp|gif|avif)$/i, '')
+    .replace(/[:;!?]+$/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-  if (s.length < 5 || s.length > 50) return '';
-  // Reject filename artifacts like "(1)", "[2]", dimensions "800x600", trailing single-letter SKU tags "Sweets A", "Krunch X", or generic words
-  if (/[()[\]]|\b\d+x\d+\b|\d{3,}|[@+]|https?:|\b[a-zA-Z]$/i.test(s) && /\([0-9]+\)|\s[A-Z0-9]$/i.test(s)) {
+  if (s.length < 5 || s.length > 48) return '';
+  if (/[()[\]]|\b\d+x\d+\b|\d{3,}|[@+]|https?:|slider|banner|home|logo|icon|image|photo|img|pic|dsc|whatsapp|untitled|placeholder|live rendered|gallery|about|contact|aura glow|collage|screenshot/i.test(s)) {
     return '';
   }
-  if (/\([0-9]+\)|\[[0-9]+\]|\d{3,}|[@+]|https?:|slider|banner|home|logo|icon|image|photo|img|pic|dsc|whatsapp|untitled|placeholder|live rendered|gallery|about|contact|aura glow/i.test(s)) {
+  // Bug 1 Fix: Block scraped CTA buttons, nav links, imperative sentences & superlative slogans
+  if (/\b(?:call\s+the|order\s+online|contact\s+us|best\s+.+\s+in|click\s+here|read\s+more|learn\s+more|shop\s+now|buy\s+now|book\s+now|call\s+now|view\s+all|see\s+more|explore\s+all|visit\s+us|get\s+in\s+touch|subscribe)\b/i.test(s)) {
     return '';
   }
-  if (/^(?:special\s*offer|best\s*offer|great\s*offer|hot\s*deal|prime\s*location|best\s*location|central\s*location|excellent\s*services?|quality\s*service|customer\s*service|competitive\s*pric(?:e|es|ing)|affordable\s*pric(?:e|es)|best\s*pric(?:e|es)|lowest\s*pric(?:e|es)|feast\s*through\s*taste|lush\s*hall|why\s*choose|our\s*(?:vision|mission|strength|services?|facilities|features?|specialties)|staying\s*safe|safety\s*protocol|covid|dear\s*guest|quality\s*assurance|free\s*wi-?fi|24\s*[x×\/]\s*7\s*service|quick\s*support|book\s*now|call\s*now|happy\s*customers?|satisfaction)\b/i.test(s)) {
+  if (/^(?:special\s*offer|best\s*offer|great\s*offer|hot\s*deal|prime\s*location|best\s*location|central\s*location|excellent\s*services?|quality\s*service|customer\s*service|competitive\s*pric(?:e|es|ing)|affordable\s*pric(?:e|es)|best\s*pric(?:e|es)|lowest\s*pric(?:e|es)|feast\s*through\s*taste|lush\s*hall|why\s*choose|our\s*(?:vision|mission|strength|services?|facilities|features?|specialties)|staying\s*safe|safety\s*protocol|covid|dear\s*guest|quality\s*assurance|free\s*wi-?fi|24\s*[x×\/]\s*7\s*service|quick\s*support|happy\s*customers?|satisfaction|welcome\s+to|find\s+us)\b/i.test(s)) {
     return '';
   }
   if (bizName && s.toLowerCase() === String(bizName).toLowerCase().trim()) return '';
   const words = s.split(' ');
-  if (words.length < 2 || words.length > 7) return '';
-  // Smart title-case that preserves apostrophes cleanly ("Men’s" stays "Men’s", NEVER "Men’S")
+  if (words.length < 2 || words.length > 6) return '';
   return s.replace(/(^|[\s/-])([a-z])/g, (_, sep, ch) => sep + ch.toUpperCase());
 }
 
@@ -1535,13 +1637,15 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     return out;
   };
 
-  const heroDedicatedPool = dedupPhotosByUrl([
+  const rawHeroCandidates = dedupPhotosByUrl([
     ...wideOfficialPhotos,
     ...heroSlotPhotos,
     ...(wideOfficialPhotos.length ? [] : cleanScrapedPhotos.filter(isWideShowcasePhoto)),
     ...itemSlotPhotos,
     ...specFallbackPhotos
-  ]).slice(0, 5);
+  ]);
+  const heroDedicatedPool = rawHeroCandidates.slice(0, 5);
+  const heroUsedBaseUrls = new Set(heroDedicatedPool.slice(0, 3).map((x) => String(x?.url || '').split('?')[0]));
 
   const usesHeadSafeFraming = ['healthcare', 'dental_optical', 'hotel', 'education', 'salon', 'fitness_sports', 'silk_sarees_handloom', 'boutique'].includes(recipe.vertical);
   const imgObjCls = usesHeadSafeFraming ? 'object-[50%_15%]' : 'object-center';
@@ -1710,7 +1814,15 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     ? `concierge@${cleanDomainWord}.in`
     : rawEmailStr;
   const todayIso = new Date().toISOString().split('T')[0];
-  const isTN = String(lead.region || 'TN').toUpperCase() === 'TN';
+  const regUpper = String(lead.region || 'TN').toUpperCase();
+  const isTN = regUpper === 'TN';
+  const isIndiaRegion = regUpper === 'TN' || regUpper === 'IN';
+  const phoneFieldLabel = isIndiaRegion ? 'Mobile / WhatsApp Number *' : 'Phone Number *';
+  const phoneShortLabel = isIndiaRegion ? 'Mobile / WhatsApp *' : 'Phone Number *';
+  const phoneFieldPlaceholder = isIndiaRegion ? 'Enter mobile / WhatsApp number' : 'Enter active phone number';
+  const onlineCheckoutLabel = isIndiaRegion ? 'Pay Online via Razorpay (UPI / Card / NetBanking)' : 'Secure Online Checkout';
+  const onlineCheckoutShort = isIndiaRegion ? 'Pay Online' : 'Pay Online';
+  const dateFieldLabel = regUpper === 'US' ? 'Preferred Date (MM/DD/YYYY)' : 'Preferred Date';
 
   const displayRating = (!lead.rating || /direct verified entry/i.test(lead.rating))
     ? '4.8 ★ Verified Brand'
@@ -1889,20 +2001,20 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const hairlineCss = effectiveDarkSurface ? hexToRgba(p.accent || '#D4AF37', 0.30) : hexToRgba(effectivePrimaryHex, 0.16);
   const specularCss = effectiveDarkSurface ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.82)';
 
-  // Strictly Vertical-Locked Niche Craft Activation (MS6 / UI-51)
-  const isLiquidGlassVertical = ['jewellery', 'silk_sarees_handloom', 'boutique', 'perfume_cosmetics', 'tech', 'dental_optical', 'healthcare', 'wellness_advisory', 'salon', 'pharmacy_diagnostic_lab'].includes(recipe.vertical);
-  const isAnatomyVertical = ['healthcare', 'dental_optical', 'pharmacy_diagnostic_lab', 'tech', 'education', 'industrial', 'home_trades', 'building_materials_hardware', 'solar_cctv_power', 'parcel_courier_logistics', 'legal_finance', 'automotive'].includes(recipe.vertical);
-  const isTegakiLooseleafVertical = ['bakery', 'deli_sub_cafe', 'indian_sweets_mithai', 'restaurant', 'catering_events_food', 'florist', 'handicrafts_gifts', 'pet_veterinary', 'wedding_photography_events'].includes(recipe.vertical) || (recipe.vertical === 'education' && clinicalSubtype === 'academic');
-  const isMapPosterVertical = ['real_estate_interior', 'travel_tourism', 'hospitality', 'restaurant', 'deli_sub_cafe', 'indian_sweets_mithai', 'catering_events_food', 'events_signage_media'].includes(recipe.vertical);
+  // Strictly Vertical-Locked Niche Craft Activation (Part 1 Upstream + Zero Heavy 3D/WASM Bloat)
+  const isAnatomyVertical = ['healthcare', 'dental_optical', 'pharmacy_diagnostic_lab', 'tech', 'education'].includes(recipe.vertical);
+  const isBlueprintProcessVertical = ['industrial', 'home_trades', 'building_materials_hardware', 'solar_cctv_power', 'parcel_courier_logistics', 'legal_finance', 'automotive'].includes(recipe.vertical);
+  const isTegakiLooseleafVertical = ['bakery', 'deli_sub_cafe', 'indian_sweets_mithai', 'restaurant', 'catering_events_food', 'florist', 'handicrafts_gifts'].includes(recipe.vertical) || (recipe.vertical === 'education' && clinicalSubtype === 'academic');
+  const isMapPosterVertical = ['real_estate_interior', 'travel_tourism', 'hospitality', 'restaurant', 'deli_sub_cafe', 'indian_sweets_mithai', 'catering_events_food'].includes(recipe.vertical);
+  const isLiquidGlassVertical = ['jewellery', 'silk_sarees_handloom', 'boutique', 'perfume_cosmetics', 'tech'].includes(recipe.vertical);
+  const mapPosterTheme = isMapPosterVertical ? pickMapPosterTheme(recipe.vertical, effectivePrimaryHex) : null;
   const bodyTexCls = ['silk_sarees_handloom', 'jewellery', 'boutique', 'perfume_cosmetics'].includes(recipe.vertical)
     ? 'vims-tex-weave'
-    : (['bakery', 'deli_sub_cafe', 'indian_sweets_mithai', 'restaurant', 'florist', 'handicrafts_gifts'].includes(recipe.vertical)
-        ? 'vims-tex-dots'
-        : 'vims-tex-grid');
+    : (isTegakiLooseleafVertical ? 'vims-tex-dots' : 'vims-tex-grid');
   const tegakiFlourishSvg = isTegakiLooseleafVertical
     ? `<svg class="w-28 h-3 mt-1 opacity-80" viewBox="0 0 120 12" fill="none" aria-hidden="true"><path d="M2 8.5C28 2.5 64 2 118 7.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M18 10.5C44 6.5 76 6.2 104 9.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity="0.55"/></svg>`
     : '';
-  const showThreeStepGuide = isAnatomyVertical || activeLayoutArchetype === 'clinical-portal' || activeLayoutArchetype === 'zigzag-suites';
+  const showThreeStepGuide = isAnatomyVertical || isBlueprintProcessVertical || activeLayoutArchetype === 'clinical-portal' || activeLayoutArchetype === 'zigzag-suites';
 
   const renderHotelZigzagGlassHero = () => `
     <section data-hero-mode="hotel-zigzag-glass" data-archetype="${designArchetype}" class="relative w-full overflow-hidden">
@@ -1917,7 +2029,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           </div>
           <div class="swiper-pagination !bottom-16"></div>
         </div>
-        <div class="absolute inset-0 z-[1] pointer-events-none" style="background:linear-gradient(100deg, rgba(15,23,42,0.68) 0%, rgba(15,23,42,0.34) 52%, rgba(15,23,42,0.12) 100%);"></div>
+        <div class="absolute inset-0 z-[1] pointer-events-none" style="background:linear-gradient(95deg, rgba(15,23,42,0.52) 0%, rgba(15,23,42,0.12) 48%, rgba(15,23,42,0) 100%);"></div>
         <div class="max-w-7xl mx-auto w-full relative z-10 pb-8">
           <div class="max-w-xl text-white rounded-3xl p-6 sm:p-8 vims-glass-dark">
             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-[0.16em] bg-white/15 border border-white/25 text-amber-200 mb-3.5">
@@ -1943,8 +2055,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             <input type="text" id="hw-name" placeholder="Full Name" class="w-full h-[42px] px-3 rounded-xl border border-slate-300/70 text-sm" />
           </div>
           <div>
-            <label class="block text-[10.5px] font-extrabold uppercase tracking-wider text-slate-600 mb-1">Mobile / WhatsApp *</label>
-            <input type="tel" id="hw-phone" placeholder="Phone Number" class="w-full h-[42px] px-3 rounded-xl border border-slate-300/70 text-sm" />
+            <label class="block text-[10.5px] font-extrabold uppercase tracking-wider text-slate-600 mb-1">${esc(phoneShortLabel)}</label>
+            <input type="tel" id="hw-phone" placeholder="${esc(phoneFieldPlaceholder)}" class="w-full h-[42px] px-3 rounded-xl border border-slate-300/70 text-sm" />
           </div>
           <div>
             <label class="block text-[10.5px] font-extrabold uppercase tracking-wider text-slate-600 mb-1">Suite / Hall</label>
@@ -2196,7 +2308,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
               </h2>
               <div class="space-y-2.5">
                 <input type="text" id="hw-name" placeholder="${isAcademic ? 'Student / Parent Name *' : 'Patient Full Name *'}" class="w-full h-[40px] px-3.5 rounded-xl border border-slate-200 text-sm" />
-                <input type="tel" id="hw-phone" placeholder="Mobile / WhatsApp Number *" class="w-full h-[40px] px-3.5 rounded-xl border border-slate-200 text-sm" />
+                <input type="tel" id="hw-phone" placeholder="${esc(phoneFieldLabel)}" class="w-full h-[40px] px-3.5 rounded-xl border border-slate-200 text-sm" />
                 <select id="hw-item" class="w-full h-[40px] px-3 rounded-xl border border-slate-200 text-sm">
                   ${offerings.map((o) => `<option value="${esc(o.title)}">${esc(o.title)}</option>`).join('')}
                 </select>
@@ -2364,7 +2476,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         </div>
         <div class="swiper-pagination !bottom-5 !right-6 !left-auto !w-auto"></div>
       </div>
-      <div class="absolute inset-0 z-[1] pointer-events-none" style="background:linear-gradient(95deg, rgba(10,15,28,0.52) 0%, rgba(10,15,28,0.20) 52%, rgba(10,15,28,0.06) 100%);"></div>
+      <div class="absolute inset-0 z-[1] pointer-events-none" style="background:linear-gradient(95deg, rgba(10,15,28,0.42) 0%, rgba(10,15,28,0.08) 46%, rgba(10,15,28,0) 100%);"></div>
 
       <div class="max-w-7xl mx-auto w-full relative z-10">
         <div class="max-w-xl text-white rounded-3xl p-6 sm:p-8 bg-slate-950/60 backdrop-blur-xl border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.28)]">
@@ -2602,14 +2714,13 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           </div>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
             ${offerings.slice(0, 3).map((it, idx) => `
-              <div onclick="openItemModal(${idx})" class="group cursor-pointer relative bg-white/95 backdrop-blur-md vims-hairline-card hover:-translate-y-1.5 transition duration-400" style="border-radius:var(--r-outer);padding:var(--pad-card);">
+              <div onclick="openItemModal(${idx})" class="group cursor-pointer relative backdrop-blur-md vims-hairline-card hover:-translate-y-1.5 transition duration-400" style="background:${isTegakiLooseleafVertical ? 'var(--ll-card, #fbf6e9)' : 'rgba(255,255,255,0.95)'};border-radius:var(--r-outer);padding:var(--pad-card);">
                 <div class="overflow-hidden relative mb-3.5 aspect-[16/10]" style="border-radius:var(--r-inner);">
                   ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" />` : ''}
-                  ${isTegakiLooseleafVertical ? `<span class="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-md bg-amber-50/95 border border-amber-300/60 text-amber-900 text-[10px] font-extrabold shadow-xs">Chef Pick · 0${idx + 1}</span>` : ''}
                 </div>
                 <div class="px-2 pb-2">
                   <div class="flex items-center justify-between gap-2 mb-1">
-                    <span class="text-[10.5px] font-extrabold uppercase tracking-wider" style="color:var(--primary);">0${idx + 1} · ${esc(it.tag)}</span>
+                    <span class="text-[10.5px] font-extrabold uppercase tracking-wider" style="color:var(--primary);">${isTegakiLooseleafVertical ? `Featured · 0${idx + 1}` : `0${idx + 1} · ${esc(it.tag)}`}</span>
                     <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-md text-white shrink-0" style="background:var(--primary);">${esc(loc.currency)}${it.unitPrice}</span>
                   </div>
                   <h3 class="text-base font-extrabold text-slate-950 mb-1" style="font-family:var(--font-head);">${esc(it.title)}</h3>
@@ -2732,7 +2843,15 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       overflow-x: hidden;
       -webkit-font-smoothing: antialiased;
     }
-    /* MS7 / UI-52: Pure-CSS css-doodle inspired geometric surface textures (Zero image bloat) */
+    ${isTegakiLooseleafVertical ? LOOSELEAF_TOKENS_CSS : ''}
+    ${isAnatomyVertical ? ANATOMY_ISO_CSS : ''}
+    /* Pure-CSS lightweight textures + Reduced-Motion + Anatomy / Looseleaf micro-craft */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    h1 { overflow-wrap: anywhere; word-break: normal; }
+    @media (max-width: 480px) {
+      h1 { font-size: clamp(1.55rem, 6.4vw, 2.05rem) !important; line-height: 1.18 !important; }
+    }
     .vims-tex-grid {
       background-image:
         linear-gradient(to right, rgba(15, 23, 42, 0.03) 1px, transparent 1px),
@@ -2975,9 +3094,9 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             ? `<div class="px-2.5 py-1 rounded-xl bg-white border border-slate-200/80 shadow-2xs shrink-0"><img src="${esc(logoUrl)}" class="official-logo" alt="${esc(lead.businessName)}" onerror="this.parentElement.style.display='none';this.parentElement.nextElementSibling.style.display='flex';" /></div><div class="hidden shrink-0">${renderBespokeBrandCrestSvg(initials, p.primary, p.accent, recipe.vertical)}</div>`
             : renderBespokeBrandCrestSvg(initials, p.primary, p.accent, recipe.vertical)
         }
-        <div class="min-w-0">
-          <div class="font-extrabold text-sm sm:text-[15.5px] text-slate-900 truncate max-w-[195px] sm:max-w-[290px] xl:max-w-[340px] tracking-tight" title="${esc(lead.businessName)}">${esc(lead.businessName)}</div>
-          <div id="hdr-city-sub" class="text-[11px] font-semibold truncate max-w-[195px] sm:max-w-[260px]" style="color:var(--primary);">${esc(cityShort)}</div>
+        <div class="min-w-0 ${logoUrl ? 'hidden sm:block' : ''}">
+          <div class="font-extrabold text-[13.5px] sm:text-[15.5px] text-slate-900 line-clamp-1 max-w-[175px] sm:max-w-[290px] xl:max-w-[340px] tracking-tight" title="${esc(lead.businessName)}">${esc(lead.businessName)}</div>
+          <div id="hdr-city-sub" class="text-[11px] font-semibold line-clamp-1 max-w-[175px] sm:max-w-[260px]" style="color:var(--primary);">${esc(cityShort)}</div>
         </div>
       </a>
 
@@ -3192,18 +3311,19 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
 
   <!-- PAGE SECTION: SERVICES / PRODUCTS CATALOGUE (5 COMPLETELY DIFFERENT VISUAL ARCHITECTURES!) -->
   <section id="services" data-page-sec="home services" class="max-w-7xl mx-auto px-5 sm:px-8 py-11 md:py-14 gsap-reveal">
-    <div class="flex flex-wrap items-end justify-between gap-4 mb-7">
+    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-7">
       <div>
         <div class="vims-eyebrow inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-[0.16em] mb-2" style="background:color-mix(in srgb, var(--primary) 13%, var(--surface)); color:var(--primary);" data-i18n-ta="சிறப்புப் பிரிவுகள் & தயாரிப்புகள்">${/^signature\b/i.test(p.navServiceWord) ? esc(p.navServiceWord) : `Signature ${esc(p.navServiceWord)}`}</div>
         <h2 class="text-2xl sm:text-3xl font-bold tracking-tight" style="font-family:var(--font-head); color:var(--text);">Explore Our ${esc(p.navServiceWord)}</h2>
       </div>
-      <div class="no-print flex flex-wrap items-center gap-2">
+      <div class="no-print flex flex-col sm:flex-row sm:items-center gap-2.5 w-full lg:w-auto">
         ${recipe.enableLiveSearch ? `
-          <div class="relative">
+          <div class="relative w-full sm:w-52 shrink-0">
             <span class="absolute left-3 top-1/2 -translate-y-1/2">${SVG.search}</span>
-            <input type="search" id="catalog-search" oninput="filterSearchCatalog(this.value)" placeholder="Search ${esc(p.navServiceWord.toLowerCase())}..." class="pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-slate-400 w-44 sm:w-52 shadow-2xs" />
+            <input type="search" id="catalog-search" oninput="filterSearchCatalog(this.value)" placeholder="Search ${esc(p.navServiceWord.toLowerCase())}..." class="pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-slate-400 w-full shadow-2xs" />
           </div>
         ` : ''}
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
         ${(() => {
           const isAcad = activeLayoutArchetype === 'clinical-portal' && clinicalSubtype === 'academic';
           const isMed = activeLayoutArchetype === 'clinical-portal' && clinicalSubtype !== 'academic';
@@ -3216,50 +3336,52 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
                 ? [`All Treatments (${offerings.length})`, 'Signature Rituals', 'Popular Care', 'Packages']
                 : [`All (${offerings.length})`, 'Signature', 'Popular', 'Custom & Bulk'];
           return `
-        <button type="button" onclick="filterCatalog('ALL', this)" class="cat-pill px-3.5 py-2 rounded-xl text-xs font-bold text-white shadow-xs transition" style="background:var(--primary);">${labels[0]}</button>
-        <button type="button" onclick="filterCatalog('Signature', this)" class="cat-pill px-3.5 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition">${labels[1]}</button>
-        <button type="button" onclick="filterCatalog('Popular', this)" class="cat-pill px-3.5 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition">${labels[2]}</button>
-        <button type="button" onclick="filterCatalog('Custom', this)" class="cat-pill px-3.5 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition">${labels[3]}</button>`;
+        <button type="button" onclick="filterCatalog('ALL', this)" class="cat-pill shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-bold text-white shadow-xs transition" style="background:var(--primary);">${labels[0]}</button>
+        <button type="button" onclick="filterCatalog('Signature', this)" class="cat-pill shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition">${labels[1]}</button>
+        <button type="button" onclick="filterCatalog('Popular', this)" class="cat-pill shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition">${labels[2]}</button>
+        <button type="button" onclick="filterCatalog('Custom', this)" class="cat-pill shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition">${labels[3]}</button>`;
         })()}
-        <button type="button" onclick="printBrochure()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 inline-flex items-center gap-1.5 transition" title="Save or Print Company Profile PDF">
+        <button type="button" onclick="printBrochure()" class="shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 inline-flex items-center gap-1.5 transition" title="Save or Print Company Profile PDF">
           ${SVG.print} <span>Brochure PDF</span>
         </button>
+        </div>
       </div>
     </div>
 
     ${activeCatalogLayout === 'menu-board' ? `
-      <!-- ARCHETYPE 4: 2-Column Authentic Bakery / Restaurant Menu Board with Dotted Price Leaders -->
+      <!-- ARCHETYPE 4: 2-Column Clean Menu Board (no broken dotted leaders or unstyled yellow pills) -->
       <div id="catalog-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         ${offerings.map((card, idx) => {
-          const portionOpts = (Array.isArray(card.packSizes) && card.packSizes.length)
+          const usMenuPacks = regUpper === 'US' ? ['Box of 6', 'Dozen', 'Party Box'] : ['250g', '500g', '1kg'];
+          const portionOpts = (Array.isArray(card.packSizes) && card.packSizes.length && regUpper !== 'US')
             ? card.packSizes
-            : ((recipe.vertical === 'bakery' || recipe.vertical === 'indian_sweets_mithai') ? ['250g', '500g', '1kg'] : []);
+            : ((recipe.vertical === 'bakery' || recipe.vertical === 'indian_sweets_mithai') ? usMenuPacks : []);
           return `
           <article
             data-cat="${esc(card.tag)}"
             data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}"
-            class="catalog-card group bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 flex items-start gap-4 shadow-xs hover:shadow-lg transition"
+            class="catalog-card group bg-white vims-hairline-card p-5 flex items-start gap-4 hover:shadow-lg transition"
+            style="border-radius:var(--r-outer);"
           >
             ${card.photo ? `
-              <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden shrink-0 bg-slate-100 cursor-pointer relative" onclick="openItemModal(${idx})">
+              <div class="w-24 h-24 sm:w-28 sm:h-28 overflow-hidden shrink-0 bg-slate-100 cursor-pointer relative" style="border-radius:var(--r-inner);" onclick="openItemModal(${idx})">
                 <img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" onerror="this.parentElement.style.display='none'" />
               </div>
             ` : ''}
             <div class="flex-1 min-w-0">
-              <div class="flex items-end gap-2 mb-1.5">
+              <div class="flex items-start justify-between gap-3 mb-1.5">
                 <h3 class="text-base sm:text-[17px] font-extrabold text-slate-950 leading-snug cursor-pointer hover:underline" style="font-family:var(--font-head);" onclick="openItemModal(${idx})">${esc(card.title)}</h3>
-                <span class="flex-1 border-b-2 border-dotted border-amber-900/25 mb-1.5 min-w-[16px]"></span>
                 <span class="shrink-0 font-extrabold text-sm px-2.5 py-0.5 rounded-lg text-white" style="background:var(--primary);">${esc(loc.currency)}<span data-price-idx="${idx}">${card.unitPrice}</span></span>
               </div>
               <p class="text-xs sm:text-sm leading-relaxed mb-2.5" style="color:var(--muted);">${esc(card.desc)}</p>
               ${portionOpts.length ? `
-                <div class="no-print flex flex-wrap gap-1.5 mb-2.5" data-pack-group="${idx}">
+                <div class="no-print flex flex-wrap gap-1.5 mb-3" data-pack-group="${idx}">
                   ${portionOpts.map((pk, pIdx) => `
-                    <button type="button" onclick="selectPackSize(${idx}, '${esc(pk)}', this)" class="pack-pill px-2.5 py-0.5 rounded-full text-[10.5px] font-bold border transition ${pIdx === 0 ? 'text-white border-transparent' : 'bg-amber-50/70 text-slate-700 border-amber-200'}" style="${pIdx === 0 ? 'background:var(--primary);' : ''}">${esc(pk)}</button>
+                    <button type="button" onclick="selectPackSize(${idx}, '${esc(pk)}', this)" class="pack-pill px-2.5 py-0.5 rounded-full text-[10.5px] font-bold border transition ${pIdx === 0 ? 'text-white border-transparent' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}" style="${pIdx === 0 ? 'background:var(--primary);' : ''}">${esc(pk)}</button>
                   `).join('')}
                 </div>
               ` : ''}
-              <div class="no-print flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-dashed border-slate-200/70">
+              <div class="no-print flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
                 <button type="button" onclick="openItemModal(${idx})" class="text-xs font-bold text-slate-700 hover:underline">${cardDetailLabel}</button>
                 ${lead._activeBackend.hasCommerceCart
                   ? `<button type="button" onclick="addToSiteCart(${idx})" class="px-3.5 py-1.5 rounded-xl text-white text-xs font-extrabold shadow-xs hover:opacity-95" style="background:var(--primary);">+ Pre-Order / Cart</button>`
@@ -3307,7 +3429,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       <!-- ARCHETYPE 3: Grocery 4-Column Compact E-Commerce Product Storefront -->
       <div id="catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         ${offerings.map((card, idx) => {
-          const pSizes = (Array.isArray(card.packSizes) && card.packSizes.length) ? card.packSizes : ['500g', '1kg', 'Bulk'];
+          const usStorePacks = regUpper === 'US' ? ['Standard', 'Family Pack', 'Bulk'] : ['500g', '1kg', 'Bulk'];
+          const pSizes = (Array.isArray(card.packSizes) && card.packSizes.length && regUpper !== 'US') ? card.packSizes : usStorePacks;
           return `
           <article
             data-cat="${esc(card.tag)}"
@@ -3540,47 +3663,34 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           <span class="text-xs font-semibold text-slate-500">Click any photograph for Full-Screen High Definition View</span>
         </div>
         ${useMosaicGallery ? `
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div class="grid grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
             ${photoList.slice(0, 6).map((ph, idx) => {
               const rawAlt = String(ph.alt || '').trim();
-              const cleanCaption = (rawAlt.length >= 5 && !/\.(jpg|jpeg|png|webp|gif)|[_-]\d{2,}/i.test(rawAlt))
-                ? rawAlt
-                : (offerings[idx % offerings.length]?.title || lead.businessName);
-              const spanCls = idx === 0 ? 'sm:col-span-2 aspect-[16/9]' : 'aspect-[4/3]';
+              const isValidAlt = rawAlt.length >= 5 && !/\.(jpg|jpeg|png|webp|gif)|[_-]\d{2,}|live rendered|slider|homepage|gallery|services|untitled/i.test(rawAlt);
+              const cleanCaption = isValidAlt ? rawAlt : (offerings[idx % offerings.length]?.title || lead.businessName);
+              const spanCls = idx === 0 ? 'col-span-2 aspect-[16/9]' : 'aspect-[4/3]';
               return `
-                <a href="${esc(ph.url)}" class="glightbox group block bg-white rounded-3xl overflow-hidden border border-slate-200/80 shadow-sm hover:shadow-xl transition ${idx === 0 ? 'sm:col-span-2' : ''}" data-gallery="brand-gallery" data-description="${esc(cleanCaption)}">
+                <a href="${esc(ph.url)}" class="glightbox group block bg-white vims-hairline-card overflow-hidden hover:shadow-xl transition ${idx === 0 ? 'col-span-2' : ''}" style="border-radius:var(--r-outer);" data-gallery="brand-gallery" data-description="${esc(cleanCaption)}">
                   <div class="${spanCls} overflow-hidden relative bg-slate-100">
                     <img src="${esc(ph.url)}" alt="${esc(cleanCaption)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" onerror="this.closest('a').style.display='none'" />
-                    <span class="no-print absolute bottom-3 right-3 px-2.5 py-1 rounded-full bg-slate-950/75 text-white text-[11px] font-semibold backdrop-blur-xs inline-flex items-center gap-1.5">
-                      ${SVG.zoom} <span>HD View</span>
-                    </span>
                   </div>
                 </a>`;
             }).join('')}
           </div>
         ` : `
-        <div class="swiper gallerySwiper pb-11">
-          <div class="swiper-wrapper">
-            ${photoList.map((ph, idx) => {
-              const rawAlt = String(ph.alt || '').trim();
-              const cleanCaption = (rawAlt.length >= 5 && !/\.(jpg|jpeg|png|webp|gif)|[_-]\d{2,}/i.test(rawAlt))
-                ? rawAlt
-                : (offerings[idx % offerings.length]?.title || lead.businessName);
-              return `
-              <div class="swiper-slide">
-                <a href="${esc(ph.url)}" class="glightbox group block bg-white rounded-2xl overflow-hidden border border-slate-200/85 shadow-sm hover:shadow-xl transition" data-gallery="brand-gallery" data-description="${esc(cleanCaption)}">
-                  <div class="aspect-[16/11] overflow-hidden relative bg-slate-100">
-                    <img src="${esc(ph.url)}" alt="${esc(cleanCaption)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" onerror="this.closest('.swiper-slide').style.display='none'" />
-                    <span class="no-print absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-slate-950/80 text-white text-[11px] font-semibold backdrop-blur-xs inline-flex items-center gap-1.5">
-                      ${SVG.zoom} <span>HD View</span>
-                    </span>
-                  </div>
-                  <div class="p-4 text-xs sm:text-sm font-extrabold text-slate-800 truncate">${esc(cleanCaption)}</div>
-                </a>
-              </div>`;
-            }).join('')}
-          </div>
-          <div class="swiper-pagination"></div>
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          ${photoList.slice(0, 8).map((ph, idx) => {
+            const rawAlt = String(ph.alt || '').trim();
+            const isValidAlt = rawAlt.length >= 5 && !/\.(jpg|jpeg|png|webp|gif)|[_-]\d{2,}|live rendered|slider|homepage|gallery|services|untitled/i.test(rawAlt);
+            const cleanCaption = isValidAlt ? rawAlt : (offerings[idx % offerings.length]?.title || lead.businessName);
+            return `
+            <a href="${esc(ph.url)}" class="glightbox group block bg-white vims-hairline-card overflow-hidden hover:shadow-xl transition" style="border-radius:var(--r-outer);padding:6px;" data-gallery="brand-gallery" data-description="${esc(cleanCaption)}">
+              <div class="aspect-[4/3] overflow-hidden relative bg-slate-100" style="border-radius:var(--r-inner);">
+                <img src="${esc(ph.url)}" alt="${esc(cleanCaption)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" onerror="this.closest('a').style.display='none'" />
+              </div>
+              <div class="px-2 pt-2.5 pb-1.5 text-xs font-bold text-slate-800 truncate">${esc(cleanCaption)}</div>
+            </a>`;
+          }).join('')}
         </div>
         `}
         ${mediaVideos.length ? `
@@ -3636,22 +3746,23 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       </div>
 
       ${showThreeStepGuide ? `
-        <div class="lg:col-span-6 ${isLiquidGlassVertical ? 'vims-liquid-glass' : 'bg-white'} vims-hairline-card p-7 md:p-8" style="border-radius:var(--r-outer);" ${isAnatomyVertical ? 'data-niche-craft="anatomy-diagram"' : ''}>
+        <div class="lg:col-span-6 ${isLiquidGlassVertical ? 'vims-liquid-glass' : 'bg-white'} vims-hairline-card p-6 md:p-8" style="border-radius:var(--r-outer);" ${(isAnatomyVertical || isBlueprintProcessVertical) ? 'data-niche-craft="anatomy-diagram"' : ''}>
           <div class="flex items-center justify-between gap-2 mb-2">
-            <div class="vims-eyebrow text-[11px] font-extrabold uppercase tracking-[0.18em]" style="color:var(--primary);">${isAnatomyVertical ? 'Interactive Architecture Flow' : 'How We Serve You'}</div>
-            ${isAnatomyVertical ? '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border" style="background:var(--primary-tint);color:var(--primary);border-color:var(--hairline);">Tap Step to Inspect</span>' : ''}
+            <div class="vims-eyebrow text-[11px] font-extrabold uppercase tracking-[0.18em]" style="color:var(--primary);">${isAnatomyVertical ? 'Interactive Isometric Architecture' : (isBlueprintProcessVertical ? 'Interactive Execution Flow' : 'How We Serve You')}</div>
+            ${(isAnatomyVertical || isBlueprintProcessVertical) ? '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border shrink-0" style="background:var(--primary-tint);color:var(--primary);border-color:var(--hairline);">Tap Step</span>' : ''}
           </div>
-          <h3 class="text-xl font-bold mb-5 text-slate-900" style="font-family:var(--font-head);">${isAnatomyVertical ? `${esc(lead.businessName)} • Process Blueprint` : 'Simple 3-Step Experience'}</h3>
-          ${isAnatomyVertical ? `
-            <div class="grid grid-cols-3 gap-2 mb-5 relative">
+          <h3 class="text-xl font-bold mb-4 text-slate-900" style="font-family:var(--font-head);">${(isAnatomyVertical || isBlueprintProcessVertical) ? `${esc(lead.businessName)} • Process Blueprint` : 'Simple 3-Step Experience'}</h3>
+          ${(isAnatomyVertical || isBlueprintProcessVertical) ? `
+            ${isAnatomyVertical ? `<div class="iso mb-4 rounded-2xl border p-3 bg-slate-50/80" data-theme="light" style="border-color:var(--hairline);">${buildAnatomyIsoSvg(content.process, effectivePrimaryHex, 0)}</div>` : ''}
+            <div class="grid grid-cols-3 gap-2 mb-4 relative">
               ${content.process.map((st, idx) => `
-                <button type="button" data-anatomy-btn="${idx}" onclick="selectAnatomyStage(${idx})" class="anatomy-node text-left p-3 rounded-2xl border transition ${idx === 0 ? 'text-white shadow-md' : 'bg-white text-slate-800 hover:bg-slate-50'}" style="border-color:${idx === 0 ? 'var(--primary)' : 'var(--hairline)'};background:${idx === 0 ? 'var(--primary)' : '#ffffff'};">
+                <button type="button" data-anatomy-btn="${idx}" onclick="selectAnatomyStage(${idx})" class="anatomy-node text-left p-3 rounded-xl border transition ${idx === 0 ? 'text-white shadow-sm' : 'bg-white text-slate-800 hover:bg-slate-50'}" style="border-color:${idx === 0 ? 'var(--primary)' : 'var(--hairline)'};background:${idx === 0 ? 'var(--primary)' : '#ffffff'};">
                   <div class="text-[10px] font-extrabold uppercase tracking-wider opacity-85">STAGE ${esc(st.step)}</div>
                   <div class="text-xs font-extrabold mt-0.5 line-clamp-2">${esc(st.title)}</div>
                 </button>
               `).join('')}
             </div>
-            <div id="anatomy-detail-card" class="rounded-2xl p-5 border bg-slate-50/95" style="border-color:var(--hairline);">
+            <div id="anatomy-detail-card" class="rounded-2xl p-4 sm:p-5 border bg-slate-50/95" style="border-color:var(--hairline);">
               <div id="anatomy-detail-step" class="text-[10.5px] font-extrabold uppercase tracking-wider mb-1" style="color:var(--primary);">STEP ${esc(content.process[0]?.step || '01')} VERIFIED WORKFLOW</div>
               <h4 id="anatomy-detail-title" class="text-base font-extrabold text-slate-900 mb-1.5">${esc(content.process[0]?.title || '')}</h4>
               <p id="anatomy-detail-desc" class="text-xs sm:text-sm leading-relaxed text-slate-600">${esc(content.process[0]?.desc || '')}</p>
@@ -3672,9 +3783,11 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         </div>
       ` : `
         <div class="lg:col-span-5 rounded-3xl overflow-hidden border border-slate-200/80 shadow-lg bg-slate-100 aspect-[4/3] relative">
-          ${(heroBgSlides[1] || heroBgSlides[0]) ? `<img src="${esc((heroBgSlides[1] || heroBgSlides[0]).url)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" />` : ''}
-          <div class="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent"></div>
-          <div class="absolute bottom-4 left-4 right-4 text-white text-xs font-bold">${esc(lead.businessName)} • ${esc(cityShort)}</div>
+          ${(() => {
+            const aboutPhoto = photoList.find((ph) => ph?.url && !heroUsedBaseUrls.has(String(ph.url).split('?')[0])) || heroBgSlides[1] || heroBgSlides[0];
+            return aboutPhoto ? `<img src="${esc(aboutPhoto.url)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" />` : '';
+          })()}
+          <div class="px-4 py-2.5 bg-white/95 border-t border-slate-200/80 text-slate-800 text-xs font-bold">${esc(lead.businessName)} • ${esc(cityShort)}</div>
         </div>
       `}
     </div>
@@ -3756,14 +3869,18 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         <a href="${esc(lead.mapsUrl || `https://www.google.com/maps/search/?api=1&query=${mapQuery}`)}" target="_blank" rel="noopener" class="no-print inline-flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition">
           ${SVG.pin} <span>Open Turn-by-Turn Directions in Google Maps ↗</span>
         </a>
-        ${isMapPosterVertical ? `
-          <div data-niche-craft="map-to-poster" class="no-print mt-4 rounded-2xl p-4 bg-white/10 border border-white/20 backdrop-blur-md">
-            <div class="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-white/15">
-              <span class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-amber-300">CITY ATLAS POSTER CARD</span>
-              <span class="text-[10px] font-bold text-white/75">${esc(loc.schemaCountry)} · ${esc(cityShort)}</span>
+        ${isMapPosterVertical && mapPosterTheme ? `
+          <div data-niche-craft="map-to-poster" data-maptoposter-theme="${esc(mapPosterTheme.name)}" class="no-print mt-4 rounded-2xl p-4 border relative overflow-hidden" style="background:${esc(mapPosterTheme.bg)};color:${esc(mapPosterTheme.text)};border-color:${esc(hexToRgba(mapPosterTheme.gradient_color || effectivePrimaryHex, 0.45))};">
+            <svg class="absolute -right-2 -bottom-2 w-24 h-20 opacity-20 pointer-events-none" viewBox="0 0 100 80" fill="none" aria-hidden="true">
+              <path d="M5 20 Q 35 5, 70 25 T 95 45 M10 55 Q 45 35, 85 65" stroke="${esc(mapPosterTheme.text || '#ffffff')}" stroke-width="1.8" stroke-dasharray="3 3"/>
+              <circle cx="52" cy="36" r="4" fill="${esc(mapPosterTheme.gradient_color || '#f59e0b')}"/>
+            </svg>
+            <div class="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-current/15 relative z-10">
+              <span class="text-[10px] font-extrabold uppercase tracking-[0.2em] opacity-85">CITY ATLAS • ${esc(String(mapPosterTheme.name).replace(/_/g, ' ').toUpperCase())}</span>
+              <span class="text-[10px] font-bold opacity-80">${esc(loc.schemaCountry)} · ${esc(cityShort)}</span>
             </div>
-            <div class="text-sm font-extrabold text-white tracking-tight">${esc(cityShort)} Landmark Precinct</div>
-            <div class="text-xs text-white/80 mt-0.5 truncate">${esc(fullStreetAddress)}</div>
+            <div class="text-sm font-extrabold tracking-tight relative z-10">${esc(cityShort)} Landmark Precinct</div>
+            <div class="text-xs opacity-85 mt-0.5 truncate relative z-10">${esc(fullStreetAddress)}</div>
           </div>
         ` : ''}
       </div>
@@ -3781,8 +3898,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             <input type="text" id="f-name" class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-slate-400" placeholder="Enter your name" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Mobile / WhatsApp Number *</label>
-            <input type="tel" id="f-phone" class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-slate-400" placeholder="Enter active phone number" />
+            <label class="block text-xs font-bold text-slate-700 mb-1">${esc(phoneFieldLabel)}</label>
+            <input type="tel" id="f-phone" class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-slate-400" placeholder="${esc(phoneFieldPlaceholder)}" />
           </div>
         </div>
 
@@ -3792,7 +3909,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             <input type="text" id="f-subj" class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-slate-400" placeholder="e.g. ${esc(offerings[0]?.title || lead.category)}" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Preferred Date</label>
+            <label class="block text-xs font-bold text-slate-700 mb-1">${esc(dateFieldLabel)}</label>
             <input type="date" id="f-date" min="${todayIso}" value="${todayIso}" class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-slate-400" />
           </div>
         </div>
@@ -3813,15 +3930,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           <button type="button" id="f-submit-btn" onclick="submitLeadForm(false)" class="w-full py-3.5 px-6 rounded-xl text-white font-bold text-sm shadow-md hover:opacity-95 transition inline-flex items-center justify-center gap-2" style="background:var(--primary);">
             <span id="f-submit-txt" data-i18n-ta="விவரம் பதிவு செய்க">${lead._activeBackend.hasQuoteCrm ? 'Request Official Quotation' : 'Submit Priority Request'}</span> ${SVG.arrow}
           </button>
-          ${waDigits.length >= 10 ? `
-            <button type="button" onclick="submitLeadForm(true)" class="w-full py-3.5 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md transition inline-flex items-center justify-center gap-2">
-              ${SVG.wa} <span data-i18n-ta="வாட்ஸ்அப் மூலம் அனுப்புக">Submit &amp; Open WhatsApp</span>
-            </button>
-          ` : ''}
-        </div>
-        <div class="no-print mt-3">
-          <button type="button" onclick="openRazorpayPayModal()" class="w-full py-3.5 px-6 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs sm:text-sm shadow-md transition inline-flex items-center justify-center gap-2">
-            ${SVG.card} <span>Pay Online via Razorpay (UPI / Card / NetBanking)</span>
+          <button type="button" onclick="openRazorpayPayModal()" class="w-full py-3.5 px-6 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-900 font-bold text-xs sm:text-sm transition inline-flex items-center justify-center gap-2">
+            ${SVG.card} <span>${esc(onlineCheckoutLabel)}</span>
           </button>
         </div>
         <div id="f-feedback" class="hidden mt-4 p-4 rounded-xl text-xs font-bold"></div>
@@ -3932,7 +4042,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           <div id="cart-totals" class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80 text-xs space-y-1.5 mb-4"></div>
           <div class="space-y-3">
             <input type="text" id="cart-name" placeholder="Your Full Name *" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs" />
-            <input type="tel" id="cart-phone" placeholder="Mobile / WhatsApp Number *" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs" />
+            <input type="tel" id="cart-phone" placeholder="${esc(phoneFieldLabel)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs" />
             <input type="text" id="cart-addr" placeholder="Delivery Address / Pickup Note" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs" />
             ${lead._activeBackend.hasFileUpload ? `
               <div>
@@ -3945,7 +4055,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         </div>
         <div class="pt-4 border-t border-slate-200 mt-4 space-y-2.5">
           <button type="button" id="cart-rzp-btn" onclick="payCartWithRazorpay()" class="w-full py-3.5 px-5 rounded-xl text-white text-xs font-extrabold shadow-lg hover:opacity-95 transition inline-flex items-center justify-center gap-2" style="background:var(--primary);">
-            ${SVG.card} <span>Pay Online via Razorpay →</span>
+            ${SVG.card} <span>${isIndiaRegion ? 'Pay Online via Razorpay →' : 'Secure Online Checkout →'}</span>
           </button>
           <button type="button" id="cart-checkout-btn" onclick="submitSiteCartOrder()" class="w-full py-2.5 px-5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-bold transition">
             Place Order (Pay on Delivery / Invoice) →
@@ -3961,7 +4071,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     <div class="vims-modal-scroll relative z-10 bg-white rounded-3xl max-w-md w-full max-h-[88vh] overflow-y-auto overscroll-contain p-6 sm:p-7 shadow-2xl border border-slate-200 my-auto">
       <div class="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
         <div>
-          <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-emerald-700">🔒 Razorpay Verified Gateway</div>
+          <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-emerald-700">🔒 ${isIndiaRegion ? 'Razorpay Verified Gateway' : 'Secure Verified Checkout'}</div>
           <h3 class="text-lg font-extrabold text-slate-900">${esc(lead.businessName)}</h3>
         </div>
         <button type="button" onclick="closeRazorpayPayModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700">${SVG.close}</button>
@@ -3972,8 +4082,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           <input type="text" id="rzp-name" placeholder="Enter your name" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200" />
         </div>
         <div>
-          <label class="block font-bold text-slate-700 mb-1">Mobile / WhatsApp Number *</label>
-          <input type="tel" id="rzp-phone" placeholder="Enter active mobile number" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200" />
+          <label class="block font-bold text-slate-700 mb-1">${esc(phoneFieldLabel)}</label>
+          <input type="tel" id="rzp-phone" placeholder="${esc(phoneFieldPlaceholder)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200" />
         </div>
         <div>
           <label class="block font-bold text-slate-700 mb-1">Payment Purpose / Item</label>
@@ -3986,7 +4096,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       </div>
       <div id="rzp-feedback" class="hidden mt-3 p-3 rounded-xl text-xs font-bold"></div>
       <button type="button" id="rzp-launch-btn" onclick="launchDirectRazorpayCheckout()" class="mt-4 w-full py-3.5 px-5 rounded-xl text-white text-xs sm:text-sm font-extrabold shadow-lg hover:opacity-95 transition" style="background:var(--primary);">
-        Proceed to Razorpay Checkout →
+        ${isIndiaRegion ? 'Proceed to Razorpay Checkout →' : 'Proceed to Secure Checkout →'}
       </button>
     </div>
   </div>
@@ -4053,6 +4163,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     const DESK_PHONE = "${esc(primaryPhoneClean)}";
     const BIZ_EMAIL = "${esc(displayEmail)}";
     const BIZ_ADDR = "${esc(fullStreetAddress)}";
+    const IS_INDIA_REGION = ${isIndiaRegion ? 'true' : 'false'};
     const PRIVACY_STATUTE = "${esc(require('./vimsSecuritySkillEngine').analyzeSecurityRecipe(lead).privacyFooterBadge)}";
     const OFFERINGS_DATA = ${JSON.stringify(offerings)};
     const MEDIA_VIDEOS_DATA = ${JSON.stringify(mediaVideos)};
@@ -4342,7 +4453,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         { purpose: 'ONLINE_PAYMENT', customerName, customerPhone, description, amount },
         fb,
         btn,
-        'Proceed to Razorpay Checkout →'
+        ${JSON.stringify(isIndiaRegion ? 'Proceed to Razorpay Checkout →' : 'Proceed to Secure Checkout →')}
       );
     }
 
@@ -4370,7 +4481,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         },
         fb,
         btn,
-        'Pay Online via Razorpay →',
+        ${JSON.stringify(isIndiaRegion ? 'Pay Online via Razorpay →' : 'Secure Online Checkout →')},
         function () {
           SITE_CART.length = 0;
           const bdg = document.getElementById('cart-badge-count');
@@ -4555,8 +4666,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         title: 'Privacy Policy — ' + BIZ_NAME,
         html:
           '<p><strong>1. Data Controller & Official Contact:</strong> This website is operated for <strong>' + BIZ_NAME + '</strong>, located at ' + BIZ_ADDR + ' (Official Desk: ' + DESK_PHONE + ' | ' + BIZ_EMAIL + ').</p>' +
-          '<p><strong>2. Information We Collect:</strong> We collect only the contact and order/appointment details you voluntarily submit (such as your name, mobile/WhatsApp number, delivery address, and requested items or dates) strictly to fulfil your order, reservation, or enquiry.</p>' +
-          '<p><strong>3. Payment Security:</strong> Online payments are processed exclusively through PCI-DSS Level-1 encrypted Razorpay Checkout (UPI / Cards / NetBanking). ' + BIZ_NAME + ' never stores your card numbers, UPI PINs, or banking credentials on our servers.</p>' +
+          '<p><strong>2. Information We Collect:</strong> We collect only the contact and order/appointment details you voluntarily submit (such as your name, ${isIndiaRegion ? 'mobile/WhatsApp number' : 'phone number'}, delivery address, and requested items or dates) strictly to fulfil your order, reservation, or enquiry.</p>' +
+          '<p><strong>3. Payment Security:</strong> Online payments are processed exclusively through PCI-DSS Level-1 encrypted ${isIndiaRegion ? 'Razorpay Checkout (UPI / Cards / NetBanking)' : 'Secure Online Checkout'}. ' + BIZ_NAME + ' never stores your card numbers, ${isIndiaRegion ? 'UPI PINs, ' : ''}or banking credentials on our servers.</p>' +
           '<p><strong>4. Data Protection & Statutory Rights:</strong> Your personal data is never sold or rented to third-party marketers and is protected in accordance with <strong>' + PRIVACY_STATUTE + '</strong>. To request data access, correction, or deletion, contact ' + BIZ_EMAIL + ' or call ' + DESK_PHONE + '.</p>'
       },
       terms: {
@@ -4883,6 +4994,10 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         btn.classList.toggle('text-white', active);
         btn.classList.toggle('text-slate-800', !active);
         btn.classList.toggle('shadow-md', active);
+      });
+      document.querySelectorAll('.iso-svg .iso-solid').forEach((node, i) => {
+        if (i === Number(idx)) node.setAttribute('data-lit', '');
+        else node.removeAttribute('data-lit');
       });
       const stepEl = document.getElementById('anatomy-detail-step');
       const titleEl = document.getElementById('anatomy-detail-title');

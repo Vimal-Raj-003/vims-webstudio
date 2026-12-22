@@ -303,17 +303,27 @@ function extractLogoCandidatesFromHtml(html, baseUrl) {
   return candidates.map(c => c.url);
 }
 
+function cleanScrapedCardTitle(raw = '') {
+  const s = cleanText(raw).replace(/[:|–—]+$/g, '').trim();
+  if (s.length < 4 || s.length > 52) return '';
+  if (/\b(?:call\s+the|order\s+online|contact\s+us|best\s+.+\s+in|click\s+here|read\s+more|learn\s+more|view\s+all|shop\s+now|buy\s+now|book\s+now|get\s+started|sign\s+up|log\s+in|follow\s+us|subscribe)\b/i.test(s)) return '';
+  if (/^(?:home|about|about\s+us|services?|menu|gallery|contact|products?|special\s*offer|live\s+rendered|slider|untitled)$/i.test(s)) return '';
+  if (/@|https?:\/\/|www\.|\d{5,}/i.test(s)) return '';
+  return s;
+}
+
 function extractPhotoCandidatesFromHtml(html, baseUrl, logoUrls = []) {
   const logoSet = new Set(logoUrls);
   const found = [];
   const addPhoto = (rawUrl, altText = '') => {
     const abs = resolveAbsUrl(rawUrl, baseUrl);
     if (!abs || logoSet.has(abs)) return;
-    if (/(logo|favicon|icon|sprite|spacer|blank|pixel|loader|spinner|arrow|btn|button|badge|flag|star|rating|facebook|twitter|instagram|whatsapp|linkedin|youtube|map-pin|captcha|slice|wordmark|text-img|divider|ribbon|payment|upi|fssai|visa|mastercard|wikimedia|wikipedia|nasa\.gov|hubble|galaxy|nebula|anniversary|sedoparking|hugedomains|godaddy|qrcode|qr-code|barcode|ssl-seal|trustpilot|google-review|\.svg(\?|$)|\.ico(\?|$)|\.gif(\?|$))/i.test(abs + ' ' + altText)) {
+    if (/(logo|favicon|icon|sprite|spacer|blank|pixel|loader|spinner|arrow|btn|button|badge|flag|star|rating|facebook|twitter|instagram|whatsapp|linkedin|youtube|map-pin|captcha|slice|wordmark|text-img|divider|ribbon|payment|upi|fssai|visa|mastercard|wikimedia|wikipedia|nasa\.gov|hubble|galaxy|nebula|anniversary|sedoparking|hugedomains|godaddy|qrcode|qr-code|barcode|ssl-seal|trustpilot|google-review|collage|screen[-_]?shot|mockup|wireframe|template[-_]?preview|webpage|landing[-_]?page|hero[-_]?collage|\.svg(\?|$)|\.ico(\?|$)|\.gif(\?|$))/i.test(abs + ' ' + altText)) {
       return;
     }
+    const safeAlt = /live rendered|slider|click here|order online|call the|contact us/i.test(altText) ? '' : cleanText(altText).slice(0, 80);
     if (!found.some(p => p.url === abs)) {
-      found.push({ url: abs, alt: cleanText(altText).slice(0, 80) });
+      found.push({ url: abs, alt: safeAlt });
     }
   };
 
@@ -546,8 +556,9 @@ async function collectFullBrandData(lead, { hostingerIp, baseDomain, useHeadless
   const rawPhotoCandidates = [];
   if (headlessData && Array.isArray(headlessData.photos)) {
     for (const hp of headlessData.photos) {
-      if (hp.url && hp.url !== verifiedLogoRawUrl && !rawPhotoCandidates.some(x => x.url === hp.url)) {
-        rawPhotoCandidates.push({ url: hp.url, alt: hp.alt || '', pageLabel: 'Live Rendered Slider' });
+      if (hp.url && hp.url !== verifiedLogoRawUrl && !/collage|screenshot|screen[-_]?shot|mockup/i.test(hp.url) && !rawPhotoCandidates.some(x => x.url === hp.url)) {
+        const cleanAlt = /live rendered|slider|untitled/i.test(hp.alt || '') ? '' : cleanText(hp.alt || '');
+        rawPhotoCandidates.push({ url: hp.url, alt: cleanAlt, pageLabel: '' });
       }
     }
   }
@@ -605,11 +616,13 @@ async function collectFullBrandData(lead, { hostingerIp, baseDomain, useHeadless
     for (const h of headings) if (!allHeadings.includes(h)) allHeadings.push(h);
   }
 
-  const structuredCards = (headlessData?.structuredCards || []).map(c => ({
-    title: c.title,
-    desc: c.desc,
-    proxyImg: c.img ? `/api/asset-proxy?url=${encodeURIComponent(c.img)}` : ''
-  }));
+  const structuredCards = (headlessData?.structuredCards || [])
+    .map(c => ({
+      title: cleanScrapedCardTitle(c?.title || ''),
+      desc: cleanText(c?.desc || ''),
+      proxyImg: c?.img ? `/api/asset-proxy?url=${encodeURIComponent(c.img)}` : ''
+    }))
+    .filter(c => c.title && !/call the|order online|contact us/i.test(c.desc));
 
   const titleMatch = combinedHtml.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const metaDescMatch =
