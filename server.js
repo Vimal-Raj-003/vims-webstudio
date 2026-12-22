@@ -2640,7 +2640,44 @@ function legacyBuildModernWebsitePreviewHTML_Unused(lead, maxStage = 8) {
 </html>`;
 }
 
+function resolveBlueprintForLead(lead, requestedStyle = 'AUTO_UNIQUE', opts = {}) {
+  const { pickUniqueBlueprint, getBlueprintByCode } = require('./engine/blueprints20');
+  const { selectFrontendMicroserviceRecipe } = require('./engine/vimsSkillEngine');
+  const raw = String(requestedStyle || lead?.blueprintMode || 'AUTO_UNIQUE').trim();
+  const up = raw.toUpperCase();
+  if (up === 'VIMS_CLASSIC' || up === 'CLASSIC' || raw === 'VIMS Classic') {
+    lead.blueprintMode = 'VIMS_CLASSIC';
+    lead.blueprintCode = '';
+    lead.blueprintName = 'VIMS Classic';
+    lead.blueprintDna = 'vims-classic';
+    return null;
+  }
+  const recipe = selectFrontendMicroserviceRecipe(lead || {});
+  const explicitBp = getBlueprintByCode(up);
+  const recentCodes = engineDb.getRecentBlueprintCodes(10);
+  const mode = explicitBp ? explicitBp.code : (up === 'SMART_SHUFFLE' ? 'SMART_SHUFFLE' : 'AUTO_UNIQUE');
+  const bp = pickUniqueBlueprint({
+    vertical: recipe.vertical,
+    mode,
+    explicitCode: explicitBp ? explicitBp.code : '',
+    recentCodes,
+    previousCode: opts.previousCode || lead.blueprintCode || '',
+    shuffleNonce: opts.shuffleNonce || Number(lead.themeVariant || 0)
+  });
+  if (bp) {
+    lead.blueprintMode = mode;
+    lead.blueprintCode = bp.code;
+    lead.blueprintName = bp.name;
+    lead.blueprintDna = bp.dna;
+    lead.frontendRecipe = null;
+  }
+  return bp;
+}
+
 async function writeWebsiteAndStageGitRepo(lead) {
+  if (!lead.blueprintCode && String(lead.blueprintMode || '').toUpperCase() !== 'VIMS_CLASSIC') {
+    resolveBlueprintForLead(lead, lead.blueprintMode || 'AUTO_UNIQUE');
+  }
   const repoDir = path.join(GENERATED_SITES_DIR, lead.slug || lead.id);
   try {
     fs.mkdirSync(repoDir, { recursive: true });
@@ -2669,6 +2706,18 @@ async function writeWebsiteAndStageGitRepo(lead) {
 
     const suite = loadAll20SkillDocuments();
     const pal = pickBrandPalette(lead);
+    if (lead.blueprintCode) {
+      try {
+        engineDb.recordBlueprintHistory({
+          leadId: lead.id,
+          businessName: lead.businessName,
+          vertical: pal.industry || lead.frontendRecipe?.vertical || '',
+          blueprintCode: lead.blueprintCode,
+          region: lead.region || 'TN',
+          mode: lead.blueprintMode || 'AUTO_UNIQUE'
+        });
+      } catch (e) {}
+    }
     const audit = lead.liveAuditData || {};
     const photoCount = (lead.localAssets?.photos || audit.realPhotos || []).length;
     lead.localRepoPath = repoDir;
@@ -2683,12 +2732,14 @@ async function writeWebsiteAndStageGitRepo(lead) {
       siteDir: repoDir
     });
     lead.designSpecs = {
+      blueprintCode: lead.blueprintCode || 'VIMS_CLASSIC',
+      blueprintName: lead.blueprintName || 'VIMS Classic',
       background: pal.bg,
       fontFamily: `${pal.fontHead.split(',')[0].replace(/'/g, '')} + ${(pal.fontBody || 'Plus Jakarta Sans').split(',')[0].replace(/'/g, '')}`,
       primaryColor: pal.primary,
       accentColor: pal.accent,
       headerFooterColor: pal.dark,
-      boxMethod: `[FE: ${(pal.industry || 'custom').toUpperCase()}] • [BE: ${bkProfile.activeSkillCodes.join(', ')}]`,
+      boxMethod: `[${lead.blueprintCode ? `${lead.blueprintCode} ${lead.blueprintName}` : 'VIMS CLASSIC'}] • [FE: ${(pal.industry || 'custom').toUpperCase()}] • [BE: ${bkProfile.activeSkillCodes.join(', ')}]`,
       logoShape: lead.localAssets?.logoUrl ? '✓ Local Persisted Official Logo + Favicon' : 'Custom Brand Crest + SVG Favicon',
       heroHeadline: lead.aiBlueprint?.heroHeadline || audit.pageTitle || lead.businessName,
       industryName: `${pal.verticalLabel || lead.category} • ${photoCount} Photos • Admin: ${bkProfile.needsOwnerAdmin ? `ON (PIN ${bkProfile.ownerPin})` : 'OFF (Not Needed)'}`
@@ -3876,6 +3927,51 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, activeProfile: updated });
   }
 
+  if (req.method === 'GET' && pathname === '/api/blueprints') {
+    const { BLUEPRINTS_20 } = require('./engine/blueprints20');
+    return sendJson(res, 200, {
+      ok: true,
+      blueprints: BLUEPRINTS_20.map((b) => ({ code: b.code, name: b.name, shortName: b.shortName, dna: b.dna, isDark: !!b.palette.isDark })),
+      recentCodes: engineDb.getRecentBlueprintCodes(10)
+    });
+  }
+
+  if (req.method === 'POST' && pathname === '/api/blueprints/shuffle') {
+    const body = await readJsonBody(req);
+    const { pickUniqueBlueprint } = require('./engine/blueprints20');
+    const { selectFrontendMicroserviceRecipe } = require('./engine/vimsSkillEngine');
+    const { analyzeBackendRecipe } = require('./engine/vimsBackendSkillEngine');
+    const { analyzeSecurityRecipe } = require('./engine/vimsSecuritySkillEngine');
+    const targetLead = body.leadId ? ALL_CATALOG_MAP.get(body.leadId) : null;
+    const probeLead = targetLead || {
+      businessName: String(body.businessName || body.urlOrName || 'Business Enterprise'),
+      category: String(body.category || ''),
+      region: normalizeRegion(body.region, 'TN')
+    };
+    const recipe = selectFrontendMicroserviceRecipe(probeLead);
+    const recentCodes = engineDb.getRecentBlueprintCodes(10);
+    const prevCode = String(body.previousCode || targetLead?.blueprintCode || recentCodes[0] || '').toUpperCase();
+    const bp = pickUniqueBlueprint({
+      vertical: recipe.vertical,
+      mode: 'SMART_SHUFFLE',
+      recentCodes,
+      previousCode: prevCode,
+      shuffleNonce: Date.now()
+    });
+    const bk = analyzeBackendRecipe(probeLead, recipe);
+    const sec = analyzeSecurityRecipe(probeLead);
+    return sendJson(res, 200, {
+      ok: true,
+      blueprint: { code: bp.code, name: bp.name, shortName: bp.shortName, dna: bp.dna, heroLayout: bp.heroLayout, cardGeometry: bp.cardGeometry },
+      vertical: recipe.vertical,
+      skillsBundle: {
+        frontendCodes: bp.frontendBundle,
+        backendCodes: bk.activeSkillCodes,
+        securityCodes: sec.activeSecurityCodes || ['SS-01', 'SS-02', 'SS-03', 'SS-04', 'SS-05', 'SS-06', 'SS-07', 'SS-08', 'SS-09', 'SS-10']
+      }
+    });
+  }
+
   // =========================================================================
   // 3-AGENT + JUDGE "WHY SELECTED" API & COMPETITOR-REVENUE SEO REPORT API
   // =========================================================================
@@ -4685,7 +4781,9 @@ const server = http.createServer(async (req, res) => {
       rating: 'Direct Verified Entry',
       youtubeUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(displayName)}`,
       linkedinUrl: `https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(displayName)}`,
-      category: body.designStyle || 'Established Commercial Business',
+      category: (!body.designStyle || /^(AUTO_UNIQUE|SMART_SHUFFLE|VIMS_CLASSIC|BP-\d{2}|Auto-Match)/i.test(String(body.designStyle).trim()))
+        ? 'Established Commercial Business'
+        : String(body.designStyle).trim(),
       businessName: displayName,
       city: defaultCityMap[regionCode] || 'Tamil Nadu, India',
       yearsRunning: 'Established Business',
@@ -4733,6 +4831,7 @@ const server = http.createServer(async (req, res) => {
     record.aiBlueprint = bpRes ? bpRes.blueprint : null;
     record.aiGeneratedHtml = null;
     record.builtWithEngine = bpRes ? bpRes.aiEngineUsed : 'VIMS 20-Skill Human-Craft Engine';
+    resolveBlueprintForLead(record, body.blueprintMode || body.designStyle || 'AUTO_UNIQUE', { shuffleNonce: Number(body.shuffleNonce) || Date.now() });
     await writeWebsiteAndStageGitRepo(record);
     record.visualQaReport = await runPostBuildVisualQA(record.localPreviewUrl);
     record.emailPitch = buildPositiveEmailPitch(record);
@@ -4798,6 +4897,9 @@ const server = http.createServer(async (req, res) => {
     lead.aiGeneratedHtml = null;
     lead.websiteDeveloped = true;
     lead.userReviewedOk = false;
+    const prevBpCode = lead.blueprintCode || '';
+    const requestedBp = body.blueprintMode || body.designStyle || (body.regenerateTheme ? 'SMART_SHUFFLE' : 'AUTO_UNIQUE');
+    resolveBlueprintForLead(lead, requestedBp, { previousCode: prevBpCode, shuffleNonce: Number(body.shuffleNonce) || (lead.themeVariant || 0) });
     await writeWebsiteAndStageGitRepo(lead);
     if (!isFastEditRedesign) {
       lead.visualQaReport = await runPostBuildVisualQA(lead.localPreviewUrl);
@@ -4919,6 +5021,7 @@ const server = http.createServer(async (req, res) => {
     lead.backendRecipe = null;
     lead.aiGeneratedHtml = null;
     lead.websiteDeveloped = true;
+    resolveBlueprintForLead(lead, 'SMART_SHUFFLE', { previousCode: lead.blueprintCode || '', shuffleNonce: Number(lead.themeVariant || 0) + Date.now() });
 
     await writeWebsiteAndStageGitRepo(lead);
 

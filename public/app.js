@@ -1745,6 +1745,48 @@ async function loadMoreRadar() {
 // ============================================================================
 let activeDirectBuildsCount = 0;
 
+let lastShuffledBlueprintCode = '';
+
+async function smartShuffleBlueprintAction(btnEl) {
+  const inputEl = document.getElementById('direct-url-input');
+  const styleEl = document.getElementById('design-style-select');
+  const rawInput = inputEl ? inputEl.value.trim() : '';
+  const lead = (typeof activeLeadId === 'string' && activeLeadId && typeof findLeadAny === 'function')
+    ? findLeadAny(activeLeadId)
+    : null;
+  const origHtml = btnEl ? btnEl.innerHTML : '↻';
+  if (btnEl) { btnEl.disabled = true; btnEl.style.opacity = '0.6'; }
+  try {
+    const res = await fetch('/api/blueprints/shuffle', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        leadId: lead ? lead.id : '',
+        urlOrName: rawInput || (lead ? lead.businessName : ''),
+        businessName: lead ? lead.businessName : rawInput,
+        category: lead ? lead.category : '',
+        region: (lead && lead.region) || (typeof directRegion !== 'undefined' ? directRegion : 'TN'),
+        previousCode: lastShuffledBlueprintCode || (styleEl ? styleEl.value : '')
+      })
+    });
+    const d = await res.json();
+    if (d.ok && d.blueprint && styleEl) {
+      lastShuffledBlueprintCode = d.blueprint.code;
+      styleEl.value = d.blueprint.code;
+      if (btnEl) {
+        btnEl.title = `${d.blueprint.code} ${d.blueprint.shortName} · FE[${(d.skillsBundle?.frontendCodes || []).length}] BE[${(d.skillsBundle?.backendCodes || []).length}] SEC[10]`;
+      }
+      if (typeof showToast === 'function') {
+        showToast(`↻ ${d.blueprint.code} ${d.blueprint.name} (${d.vertical || 'matched'}) + compatible skills ready!`);
+      }
+    }
+  } catch (e) {
+    console.error(e);
+  } finally {
+    if (btnEl) { btnEl.disabled = false; btnEl.style.opacity = ''; btnEl.innerHTML = origHtml; }
+  }
+}
+
 async function createWebsiteFromDirectUrl() {
   const inputEl = document.getElementById('direct-url-input');
   const emailEl = document.getElementById('direct-email-input');
@@ -1777,7 +1819,9 @@ async function createWebsiteFromDirectUrl() {
             urlOrName,
             clientEmail: entries.length === 1 ? clientEmail : '',
             region: directRegion,
-            designStyle: styleEl ? styleEl.value : 'Auto-Match Industry Style'
+            designStyle: styleEl ? styleEl.value : 'AUTO_UNIQUE',
+            blueprintMode: styleEl ? styleEl.value : 'AUTO_UNIQUE',
+            shuffleNonce: Date.now()
           })
         });
         return await res.json();
@@ -1871,7 +1915,8 @@ async function selectAndBuildBusiness(leadId, regenerateTheme = false) {
       body: JSON.stringify({
         id: leadId,
         regenerateTheme,
-        customInstruction: styleEl ? styleEl.value : ''
+        blueprintMode: regenerateTheme ? 'SMART_SHUFFLE' : (styleEl ? styleEl.value : 'AUTO_UNIQUE'),
+        shuffleNonce: Date.now()
       })
     });
     if (res.status === 404 && existingLead && (existingLead.oldWebsiteUrl || existingLead.businessName)) {
@@ -1882,7 +1927,8 @@ async function selectAndBuildBusiness(leadId, regenerateTheme = false) {
           urlOrName: (existingLead.oldWebsiteUrl && /^https?:\/\//i.test(existingLead.oldWebsiteUrl)) ? existingLead.oldWebsiteUrl : existingLead.businessName,
           clientEmail: existingLead.email || '',
           region: existingLead.region || directRegion || 'TN',
-          designStyle: styleEl ? styleEl.value : 'Auto-Match Industry Style'
+          designStyle: styleEl ? styleEl.value : 'AUTO_UNIQUE',
+          blueprintMode: styleEl ? styleEl.value : 'AUTO_UNIQUE'
         })
       });
       const rebuildData = await rebuildRes.json().catch(() => ({}));

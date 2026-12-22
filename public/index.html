@@ -1339,14 +1339,38 @@
               <button type="button" id="direct-reg-au" class="seg-opt" onclick="setDirectRegion('AU')">AU</button>
             </div>
 
-            <button type="button" class="btn-green" onclick="createWebsiteFromDirectUrl()">
-              Develop Website
-            </button>
+            <div style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0;">
+              <select id="design-style-select" class="mini-select" style="height:38px;max-width:175px;font-size:0.74rem;font-weight:600;padding:0 8px;border-radius:8px;border:1px solid var(--border-strong);background:var(--card-inner);" title="Choose Unique World-Class Design Blueprint">
+                <option value="AUTO_UNIQUE" selected>Auto-Match Unique</option>
+                <option value="SMART_SHUFFLE">Smart Shuffle (All Skills)</option>
+                <option value="BP-01">BP-01 Apple</option>
+                <option value="BP-02">BP-02 Stripe</option>
+                <option value="BP-03">BP-03 Basecamp</option>
+                <option value="BP-04">BP-04 Linear (Dark)</option>
+                <option value="BP-05">BP-05 Airbnb</option>
+                <option value="BP-06">BP-06 Aman</option>
+                <option value="BP-07">BP-07 Four Seasons</option>
+                <option value="BP-08">BP-08 Aesop</option>
+                <option value="BP-09">BP-09 Cartier</option>
+                <option value="BP-10">BP-10 Equinox (Dark)</option>
+                <option value="BP-11">BP-11 Oura Clinical</option>
+                <option value="BP-12">BP-12 Sweetgreen</option>
+                <option value="BP-13">BP-13 Nobu (Dark)</option>
+                <option value="BP-14">BP-14 Shopify</option>
+                <option value="BP-15">BP-15 Notion</option>
+                <option value="BP-16">BP-16 Webflow</option>
+                <option value="BP-17">BP-17 Porsche</option>
+                <option value="BP-18">BP-18 Glossier</option>
+                <option value="BP-19">BP-19 A24 Gallery</option>
+                <option value="BP-20">BP-20 Locomotive</option>
+                <option value="VIMS_CLASSIC">VIMS Classic</option>
+              </select>
+              <button type="button" id="shuffle-blueprint-btn" class="btn-ghost" onclick="smartShuffleBlueprintAction(this)" style="height:38px;width:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:0.95rem;line-height:1;border-radius:8px;flex-shrink:0;" title="Smart Shuffle Blueprint &amp; Compatible Skills" aria-label="Smart Shuffle Blueprint">↻</button>
+              <button type="button" class="btn-green" onclick="createWebsiteFromDirectUrl()">
+                Develop Website
+              </button>
+            </div>
           </div>
-
-          <select id="design-style-select" class="hidden">
-            <option value="Auto-Match Industry Style" selected>Auto-Match Design</option>
-          </select>
         </section>
 
         <!-- PIPELINE + LIBRARY + INSPECTOR -->
@@ -1607,6 +1631,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261222_antislop_craft_v26"></script>
+  <script src="app.js?v=20261222_bp20_shuffle_v27"></script>
 </body>
 </html>

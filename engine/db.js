@@ -88,6 +88,17 @@ db.exec(`
     sent_at TEXT DEFAULT '',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE TABLE IF NOT EXISTS blueprint_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    lead_id TEXT DEFAULT '',
+    business_name TEXT DEFAULT '',
+    vertical TEXT DEFAULT '',
+    blueprint_code TEXT NOT NULL,
+    region TEXT DEFAULT 'TN',
+    mode TEXT DEFAULT 'AUTO_UNIQUE',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
 `);
 try { db.exec("ALTER TABLE sent_business_locks ADD COLUMN region TEXT DEFAULT 'TN'"); } catch (e) {}
 
@@ -539,6 +550,26 @@ function listScheduledReminders(limit = 60) {
   `).all(Math.max(1, Math.min(200, Number(limit) || 60)));
 }
 
+function recordBlueprintHistory({ leadId = '', businessName = '', vertical = '', blueprintCode = '', region = 'TN', mode = 'AUTO_UNIQUE' } = {}) {
+  const code = String(blueprintCode || '').trim().toUpperCase();
+  if (!code) return 0;
+  const res = db.prepare(`
+    INSERT INTO blueprint_history (lead_id, business_name, vertical, blueprint_code, region, mode)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `).run(String(leadId || ''), String(businessName || ''), String(vertical || ''), code, String(region || 'TN'), String(mode || 'AUTO_UNIQUE'));
+  return Number(res.lastInsertRowid || 0);
+}
+
+function getRecentBlueprintCodes(limit = 10) {
+  const rows = db.prepare(`
+    SELECT blueprint_code AS blueprintCode
+    FROM blueprint_history
+    ORDER BY id DESC
+    LIMIT ?
+  `).all(Math.max(1, Math.min(50, Number(limit) || 10)));
+  return rows.map((r) => String(r.blueprintCode || '').toUpperCase()).filter(Boolean);
+}
+
 module.exports = {
   db,
   DB_PATH,
@@ -574,5 +605,7 @@ module.exports = {
   scheduleLeadReminder,
   getDueScheduledReminders,
   markScheduledReminderSent,
-  listScheduledReminders
+  listScheduledReminders,
+  recordBlueprintHistory,
+  getRecentBlueprintCodes
 };

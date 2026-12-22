@@ -1256,7 +1256,7 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
         id: 'FE-10',
         area: 'UI Polish',
         label: `2026 Multi-Archetype Layout & Unobstructed Cards (Zero Floating Overlay Collisions: ${curDom ? `${curDom.fixedOverlayCollisions || 0} overlaps` : '0 overlaps'})`,
-        pass: /data-hero-mode="(full-bleed-bg-slider|editorial-split-arch|centered-atelier|magazine-glass-bento|bento-showcase|hotel-zigzag-glass|bento-lookbook|ecommerce-search-store|culinary-menu-hero|dark-luxury-heritage|clinical-portal-hero|academic-portal-hero|cyber-3d-aurora|industrial-precision-counter)"/.test(curHtml) &&
+        pass: /data-hero-mode="(bp-\d{2}-[a-z0-9-]+|full-bleed-bg-slider|editorial-split-arch|centered-atelier|magazine-glass-bento|bento-showcase|hotel-zigzag-glass|bento-lookbook|ecommerce-search-store|culinary-menu-hero|dark-luxury-heritage|clinical-portal-hero|academic-portal-hero|cyber-3d-aurora|industrial-precision-counter)"/.test(curHtml) &&
           !curHtml.includes('data-floating-dock=') &&
           (!curDom || (curDom.fixedOverlayCollisions || 0) === 0) &&
           !/Verified Establishment • Direct Official Desk/i.test(postVisible)

@@ -12,6 +12,7 @@ const path = require('path');
 const { selectFrontendMicroserviceRecipe } = require('./vimsSkillEngine');
 const { isQualityProductOrShowcaseBuffer, isBrowserErrorTitleOrHeading } = require('./brandExtractor');
 const spectral = require('./vendor/spectral.js');
+const { getBlueprintByCode, enrichBlueprintWithSpectral } = require('./blueprints20');
 const MAPTOPOSTER_THEMES = require('./vendor/maptoposter-themes.json');
 const LOOSELEAF_TOKENS_CSS = (() => {
   try {
@@ -1992,22 +1993,46 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     'cyber-3d': 'modern-aurora-tech',
     'industrial-counter': 'bold-precision-grid'
   };
-  const activeSurfaceMode = tv >= 1
-    ? (ARCHETYPE_SURFACE_MAP[activeLayoutArchetype] || 'editorial-lookbook')
-    : (p.surfaceMode || recipe.surfaceMode || 'crisp-ecommerce-clean');
-  const effectiveDarkSurface = activeLayoutArchetype === 'dark-luxury' || (tv === 0 && activeLayoutArchetype !== 'cyber-3d' && !!p.isDarkSurface);
-  const rootBg = activeLayoutArchetype === 'cyber-3d' ? '#F5F7FF' : (activeLayoutArchetype === 'dark-luxury' ? '#0B090D' : (effectiveDarkSurface ? '#0B090D' : p.bg));
-  const rootSurface = activeLayoutArchetype === 'cyber-3d' ? '#FFFFFF' : (activeLayoutArchetype === 'dark-luxury' ? '#141118' : p.surface);
-  const rootText = effectiveDarkSurface ? '#FAF5E8' : (activeLayoutArchetype === 'clinical-portal' || activeLayoutArchetype === 'cyber-3d' ? '#0F172A' : p.text);
+  const activeBpRaw = (lead.blueprintCode && String(lead.blueprintMode || '').toUpperCase() !== 'VIMS_CLASSIC')
+    ? getBlueprintByCode(lead.blueprintCode)
+    : null;
+  const activeBp = activeBpRaw ? enrichBlueprintWithSpectral(activeBpRaw, Number(lead.themeVariant || 0)) : null;
+
+  const activeSurfaceMode = activeBp
+    ? activeBp.code.toLowerCase()
+    : (tv >= 1
+      ? (ARCHETYPE_SURFACE_MAP[activeLayoutArchetype] || 'editorial-lookbook')
+      : (p.surfaceMode || recipe.surfaceMode || 'crisp-ecommerce-clean'));
+  const effectiveDarkSurface = activeBp
+    ? !!activeBp.derivedColors.isDark
+    : (activeLayoutArchetype === 'dark-luxury' || (tv === 0 && activeLayoutArchetype !== 'cyber-3d' && !!p.isDarkSurface));
+  const rootBg = activeBp
+    ? activeBp.derivedColors.bg
+    : (activeLayoutArchetype === 'cyber-3d' ? '#F5F7FF' : (activeLayoutArchetype === 'dark-luxury' ? '#0B090D' : (effectiveDarkSurface ? '#0B090D' : p.bg)));
+  const rootSurface = activeBp
+    ? activeBp.derivedColors.surface
+    : (activeLayoutArchetype === 'cyber-3d' ? '#FFFFFF' : (activeLayoutArchetype === 'dark-luxury' ? '#141118' : p.surface));
+  const rootText = effectiveDarkSurface ? '#FAF5E8' : (activeLayoutArchetype === 'clinical-portal' || activeLayoutArchetype === 'cyber-3d' ? '#0F172A' : (activeBp ? '#0F172A' : p.text));
   const rootMuted = effectiveDarkSurface ? '#CBD5E1' : '#334155';
-  const effectivePrimaryHex = effectiveDarkSurface && p.primary === '#1e3a8a' ? '#b45309' : p.primary;
-  const primaryTintHex = mixSpectralPigmentHex(effectivePrimaryHex, effectiveDarkSurface ? '#0B090D' : '#FFFFFF', effectiveDarkSurface ? 0.78 : 0.90);
-  const primaryDeepHex = mixSpectralPigmentHex(effectivePrimaryHex, '#090D16', 0.36);
-  const hairlineCss = effectiveDarkSurface ? hexToRgba(p.accent || '#D4AF37', 0.30) : hexToRgba(effectivePrimaryHex, 0.16);
+  const bpCustomPrimary = (lead.siteCustomEdits && /^#[0-9a-fA-F]{6}$/.test(lead.siteCustomEdits.primaryColor || ''))
+    ? ensureAccessiblePrimaryHex(lead.siteCustomEdits.primaryColor, activeBp ? activeBp.derivedColors.primary : recipe.primary)
+    : '';
+  const effectivePrimaryHex = bpCustomPrimary || (activeBp ? activeBp.derivedColors.primary : (effectiveDarkSurface && p.primary === '#1e3a8a' ? '#b45309' : p.primary));
+  const activeDarkHex = activeBp ? activeBp.derivedColors.dark : p.dark;
+  const activeAccentHex = activeBp ? activeBp.derivedColors.accent : p.accent;
+  const activeFontHead = activeBp ? activeBp.typography.fontHead : p.fontHead;
+  const activeFontBody = activeBp ? activeBp.typography.fontBody : p.fontBody;
+  const primaryTintHex = bpCustomPrimary
+    ? mixSpectralPigmentHex(effectivePrimaryHex, effectiveDarkSurface ? '#0B090D' : '#FFFFFF', effectiveDarkSurface ? 0.78 : 0.90)
+    : (activeBp ? activeBp.derivedColors.primaryTint : mixSpectralPigmentHex(effectivePrimaryHex, effectiveDarkSurface ? '#0B090D' : '#FFFFFF', effectiveDarkSurface ? 0.78 : 0.90));
+  const primaryDeepHex = bpCustomPrimary
+    ? mixSpectralPigmentHex(effectivePrimaryHex, '#090D16', 0.36)
+    : (activeBp ? activeBp.derivedColors.primaryDeep : mixSpectralPigmentHex(effectivePrimaryHex, '#090D16', 0.36));
+  const hairlineCss = effectiveDarkSurface ? 'rgba(255,255,255,0.14)' : hexToRgba(effectivePrimaryHex, 0.16);
   const specularCss = effectiveDarkSurface ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.82)';
 
   // Strictly Vertical-Locked Niche Craft Activation (Part 1 Upstream + Zero Heavy 3D/WASM Bloat)
-  const isAnatomyVertical = ['healthcare', 'dental_optical', 'pharmacy_diagnostic_lab', 'tech', 'education'].includes(recipe.vertical);
+  const isAnatomyVertical = ['healthcare', 'dental_optical', 'pharmacy_diagnostic_lab', 'tech', 'education'].includes(recipe.vertical) || (activeBp && activeBp.code === 'BP-11');
   const isBlueprintProcessVertical = ['industrial', 'home_trades', 'building_materials_hardware', 'solar_cctv_power', 'parcel_courier_logistics', 'legal_finance', 'automotive'].includes(recipe.vertical);
   const isTegakiLooseleafVertical = ['bakery', 'deli_sub_cafe', 'indian_sweets_mithai', 'restaurant', 'catering_events_food', 'florist', 'handicrafts_gifts'].includes(recipe.vertical) || (recipe.vertical === 'education' && clinicalSubtype === 'academic');
   const isMapPosterVertical = ['real_estate_interior', 'travel_tourism', 'hospitality', 'restaurant', 'deli_sub_cafe', 'indian_sweets_mithai', 'catering_events_food'].includes(recipe.vertical);
@@ -2120,7 +2145,70 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
               <video autoplay muted loop playsinline poster="${esc(sp1)}" class="w-full h-full object-cover ${imgObjCls}">
                 <source src="${esc(directMp4Video)}" type="video/mp4" />
               </video>
-            ` : `
+            ` : effectiveCatalogGridMode === 'lookbook-2col' ? `
+      <!-- BLUEPRINT ARCHETYPE: Cartier / Aman / A24 Large 2-Column Editorial Lookbook Grid -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 gap-7">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white vims-hairline-card overflow-hidden flex flex-col justify-between" style="border-radius:var(--r-outer);">
+            <div class="aspect-[16/10] overflow-hidden bg-slate-100 relative cursor-pointer" onclick="openItemModal(${idx})">
+              ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" onerror="this.parentElement.style.display='none'" />` : ''}
+            </div>
+            <div class="p-6 sm:p-7 flex flex-col justify-between flex-1">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="text-[10.5px] font-extrabold uppercase tracking-[0.2em]" style="color:var(--accent);">NO. 0${idx + 1} · ${esc(card.tag)}</span>
+                  <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full text-white" style="background:var(--primary);">${esc(loc.currency)}<span data-price-idx="${idx}">${card.unitPrice}</span></span>
+                </div>
+                <h3 class="text-xl font-bold text-slate-950 mb-2 leading-snug" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+                <p class="text-sm leading-relaxed mb-4" style="color:var(--muted);">${esc(card.desc)}</p>
+              </div>
+              <div class="no-print pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                <button type="button" onclick="openItemModal(${idx})" class="text-xs font-extrabold text-slate-700 hover:underline">Inspect Piece</button>
+                <button type="button" onclick="enquireItem(${idx})" class="px-4 py-2 rounded-full text-white text-xs font-extrabold inline-flex items-center gap-1.5" style="background:var(--primary);"><span>Enquire</span> ${SVG.arrow}</button>
+              </div>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    ` : effectiveCatalogGridMode === 'horizontal-shelf' ? `
+      <!-- BLUEPRINT ARCHETYPE: Aesop Apothecary Calm Flush Shelf Cards -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6 border-t border-b border-slate-300/80 py-6">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white p-5 rounded-xl border border-slate-200/80 flex flex-col justify-between h-full">
+            <div>
+              <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-widest mb-3" style="color:var(--accent);"><span>Edition 0${idx + 1}</span><span>${esc(loc.currency)}${card.unitPrice}</span></div>
+              ${card.photo ? `<div class="aspect-[4/3] overflow-hidden rounded-lg mb-4 bg-slate-100 cursor-pointer" onclick="openItemModal(${idx})"><img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" /></div>` : ''}
+              <h3 class="text-lg font-bold text-slate-950 mb-2" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+              <p class="text-xs sm:text-sm leading-relaxed mb-4" style="color:var(--muted);">${esc(card.desc)}</p>
+            </div>
+            <div class="no-print pt-3 border-t border-slate-200/70 flex items-center justify-between">
+              <button type="button" onclick="openItemModal(${idx})" class="text-xs font-bold underline text-slate-700">${cardDetailLabel}</button>
+              <button type="button" onclick="${lead._activeBackend.hasCommerceCart ? `addToSiteCart(${idx})` : `enquireItem(${idx})`}" class="px-3.5 py-1.5 rounded-lg text-white text-xs font-bold" style="background:var(--primary);">${lead._activeBackend.hasCommerceCart ? '+ Add' : 'Enquire →'}</button>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    ` : effectiveCatalogGridMode === 'swiss-ruled' ? `
+      <!-- BLUEPRINT ARCHETYPE: Porsche / Locomotive Swiss Ruled Specification Grid -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white rounded-lg border-2 border-slate-900/15 overflow-hidden flex flex-col justify-between">
+            <div>
+              ${card.photo ? `<div class="aspect-[16/9] overflow-hidden border-b border-slate-200 cursor-pointer bg-slate-100" onclick="openItemModal(${idx})"><img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" /></div>` : ''}
+              <div class="p-5">
+                <div class="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-[0.16em] mb-1.5" style="color:var(--accent);"><span>SPEC 0${idx + 1}</span><span>${esc(loc.currency)}${card.unitPrice}</span></div>
+                <h3 class="text-lg font-bold text-slate-950 mb-2" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+                <p class="text-xs leading-relaxed mb-3" style="color:var(--muted);">${esc(card.desc)}</p>
+              </div>
+            </div>
+            <div class="no-print px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+              <button type="button" onclick="openItemModal(${idx})" class="text-xs font-extrabold text-slate-700 hover:underline">View Specs</button>
+              <button type="button" onclick="enquireItem(${idx})" class="px-3.5 py-1.5 rounded-md text-white text-xs font-extrabold" style="background:var(--primary);">Select →</button>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    ` : `
               <div class="swiper heroBentoSwiper w-full h-full">
                 <div class="swiper-wrapper">
                   ${heroBentoSlides.map((slideUrl) => `
@@ -2147,7 +2235,70 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
                   <span class="px-3.5 py-1.5 rounded-full bg-white/95 text-slate-950 text-xs font-extrabold shadow-xl inline-flex items-center gap-1.5 group-hover:scale-105 transition max-w-[90%] truncate">▶ ${esc(!mediaVideos[0]?.title || /Showcase Film|Brand Commercial/i.test(mediaVideos[0].title) ? 'Watch Commercial' : mediaVideos[0].title)}</span>
                 </span>
               </button>
-            ` : `
+            ` : effectiveCatalogGridMode === 'lookbook-2col' ? `
+      <!-- BLUEPRINT ARCHETYPE: Cartier / Aman / A24 Large 2-Column Editorial Lookbook Grid -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 gap-7">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white vims-hairline-card overflow-hidden flex flex-col justify-between" style="border-radius:var(--r-outer);">
+            <div class="aspect-[16/10] overflow-hidden bg-slate-100 relative cursor-pointer" onclick="openItemModal(${idx})">
+              ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" onerror="this.parentElement.style.display='none'" />` : ''}
+            </div>
+            <div class="p-6 sm:p-7 flex flex-col justify-between flex-1">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="text-[10.5px] font-extrabold uppercase tracking-[0.2em]" style="color:var(--accent);">NO. 0${idx + 1} · ${esc(card.tag)}</span>
+                  <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full text-white" style="background:var(--primary);">${esc(loc.currency)}<span data-price-idx="${idx}">${card.unitPrice}</span></span>
+                </div>
+                <h3 class="text-xl font-bold text-slate-950 mb-2 leading-snug" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+                <p class="text-sm leading-relaxed mb-4" style="color:var(--muted);">${esc(card.desc)}</p>
+              </div>
+              <div class="no-print pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                <button type="button" onclick="openItemModal(${idx})" class="text-xs font-extrabold text-slate-700 hover:underline">Inspect Piece</button>
+                <button type="button" onclick="enquireItem(${idx})" class="px-4 py-2 rounded-full text-white text-xs font-extrabold inline-flex items-center gap-1.5" style="background:var(--primary);"><span>Enquire</span> ${SVG.arrow}</button>
+              </div>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    ` : effectiveCatalogGridMode === 'horizontal-shelf' ? `
+      <!-- BLUEPRINT ARCHETYPE: Aesop Apothecary Calm Flush Shelf Cards -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6 border-t border-b border-slate-300/80 py-6">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white p-5 rounded-xl border border-slate-200/80 flex flex-col justify-between h-full">
+            <div>
+              <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-widest mb-3" style="color:var(--accent);"><span>Edition 0${idx + 1}</span><span>${esc(loc.currency)}${card.unitPrice}</span></div>
+              ${card.photo ? `<div class="aspect-[4/3] overflow-hidden rounded-lg mb-4 bg-slate-100 cursor-pointer" onclick="openItemModal(${idx})"><img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" /></div>` : ''}
+              <h3 class="text-lg font-bold text-slate-950 mb-2" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+              <p class="text-xs sm:text-sm leading-relaxed mb-4" style="color:var(--muted);">${esc(card.desc)}</p>
+            </div>
+            <div class="no-print pt-3 border-t border-slate-200/70 flex items-center justify-between">
+              <button type="button" onclick="openItemModal(${idx})" class="text-xs font-bold underline text-slate-700">${cardDetailLabel}</button>
+              <button type="button" onclick="${lead._activeBackend.hasCommerceCart ? `addToSiteCart(${idx})` : `enquireItem(${idx})`}" class="px-3.5 py-1.5 rounded-lg text-white text-xs font-bold" style="background:var(--primary);">${lead._activeBackend.hasCommerceCart ? '+ Add' : 'Enquire →'}</button>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    ` : effectiveCatalogGridMode === 'swiss-ruled' ? `
+      <!-- BLUEPRINT ARCHETYPE: Porsche / Locomotive Swiss Ruled Specification Grid -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white rounded-lg border-2 border-slate-900/15 overflow-hidden flex flex-col justify-between">
+            <div>
+              ${card.photo ? `<div class="aspect-[16/9] overflow-hidden border-b border-slate-200 cursor-pointer bg-slate-100" onclick="openItemModal(${idx})"><img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" /></div>` : ''}
+              <div class="p-5">
+                <div class="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-[0.16em] mb-1.5" style="color:var(--accent);"><span>SPEC 0${idx + 1}</span><span>${esc(loc.currency)}${card.unitPrice}</span></div>
+                <h3 class="text-lg font-bold text-slate-950 mb-2" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+                <p class="text-xs leading-relaxed mb-3" style="color:var(--muted);">${esc(card.desc)}</p>
+              </div>
+            </div>
+            <div class="no-print px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+              <button type="button" onclick="openItemModal(${idx})" class="text-xs font-extrabold text-slate-700 hover:underline">View Specs</button>
+              <button type="button" onclick="enquireItem(${idx})" class="px-3.5 py-1.5 rounded-md text-white text-xs font-extrabold" style="background:var(--primary);">Select →</button>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    ` : `
               <a href="${esc(sp3)}" class="glightbox ${isFloristMode || isSalonMode ? 'rounded-[24px]' : 'rounded-2xl'} overflow-hidden h-[170px] shadow-lg bg-slate-100 block group" data-gallery="brand-gallery">
                 ${sp3 ? `<img src="${esc(sp3)}" alt="${esc(offerings[2]?.title || lead.businessName)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" />` : ''}
               </a>
@@ -2260,7 +2411,70 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
                   </div>
                   <div class="swiper-pagination !bottom-3"></div>
                 </div>
-              ` : `
+              ` : effectiveCatalogGridMode === 'lookbook-2col' ? `
+      <!-- BLUEPRINT ARCHETYPE: Cartier / Aman / A24 Large 2-Column Editorial Lookbook Grid -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 gap-7">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white vims-hairline-card overflow-hidden flex flex-col justify-between" style="border-radius:var(--r-outer);">
+            <div class="aspect-[16/10] overflow-hidden bg-slate-100 relative cursor-pointer" onclick="openItemModal(${idx})">
+              ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" onerror="this.parentElement.style.display='none'" />` : ''}
+            </div>
+            <div class="p-6 sm:p-7 flex flex-col justify-between flex-1">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="text-[10.5px] font-extrabold uppercase tracking-[0.2em]" style="color:var(--accent);">NO. 0${idx + 1} · ${esc(card.tag)}</span>
+                  <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full text-white" style="background:var(--primary);">${esc(loc.currency)}<span data-price-idx="${idx}">${card.unitPrice}</span></span>
+                </div>
+                <h3 class="text-xl font-bold text-slate-950 mb-2 leading-snug" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+                <p class="text-sm leading-relaxed mb-4" style="color:var(--muted);">${esc(card.desc)}</p>
+              </div>
+              <div class="no-print pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                <button type="button" onclick="openItemModal(${idx})" class="text-xs font-extrabold text-slate-700 hover:underline">Inspect Piece</button>
+                <button type="button" onclick="enquireItem(${idx})" class="px-4 py-2 rounded-full text-white text-xs font-extrabold inline-flex items-center gap-1.5" style="background:var(--primary);"><span>Enquire</span> ${SVG.arrow}</button>
+              </div>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    ` : effectiveCatalogGridMode === 'horizontal-shelf' ? `
+      <!-- BLUEPRINT ARCHETYPE: Aesop Apothecary Calm Flush Shelf Cards -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6 border-t border-b border-slate-300/80 py-6">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white p-5 rounded-xl border border-slate-200/80 flex flex-col justify-between h-full">
+            <div>
+              <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-widest mb-3" style="color:var(--accent);"><span>Edition 0${idx + 1}</span><span>${esc(loc.currency)}${card.unitPrice}</span></div>
+              ${card.photo ? `<div class="aspect-[4/3] overflow-hidden rounded-lg mb-4 bg-slate-100 cursor-pointer" onclick="openItemModal(${idx})"><img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" /></div>` : ''}
+              <h3 class="text-lg font-bold text-slate-950 mb-2" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+              <p class="text-xs sm:text-sm leading-relaxed mb-4" style="color:var(--muted);">${esc(card.desc)}</p>
+            </div>
+            <div class="no-print pt-3 border-t border-slate-200/70 flex items-center justify-between">
+              <button type="button" onclick="openItemModal(${idx})" class="text-xs font-bold underline text-slate-700">${cardDetailLabel}</button>
+              <button type="button" onclick="${lead._activeBackend.hasCommerceCart ? `addToSiteCart(${idx})` : `enquireItem(${idx})`}" class="px-3.5 py-1.5 rounded-lg text-white text-xs font-bold" style="background:var(--primary);">${lead._activeBackend.hasCommerceCart ? '+ Add' : 'Enquire →'}</button>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    ` : effectiveCatalogGridMode === 'swiss-ruled' ? `
+      <!-- BLUEPRINT ARCHETYPE: Porsche / Locomotive Swiss Ruled Specification Grid -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white rounded-lg border-2 border-slate-900/15 overflow-hidden flex flex-col justify-between">
+            <div>
+              ${card.photo ? `<div class="aspect-[16/9] overflow-hidden border-b border-slate-200 cursor-pointer bg-slate-100" onclick="openItemModal(${idx})"><img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" /></div>` : ''}
+              <div class="p-5">
+                <div class="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-[0.16em] mb-1.5" style="color:var(--accent);"><span>SPEC 0${idx + 1}</span><span>${esc(loc.currency)}${card.unitPrice}</span></div>
+                <h3 class="text-lg font-bold text-slate-950 mb-2" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+                <p class="text-xs leading-relaxed mb-3" style="color:var(--muted);">${esc(card.desc)}</p>
+              </div>
+            </div>
+            <div class="no-print px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+              <button type="button" onclick="openItemModal(${idx})" class="text-xs font-extrabold text-slate-700 hover:underline">View Specs</button>
+              <button type="button" onclick="enquireItem(${idx})" class="px-3.5 py-1.5 rounded-md text-white text-xs font-extrabold" style="background:var(--primary);">Select →</button>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    ` : `
                 <a href="${esc(sp1)}" class="glightbox block w-full h-full" data-gallery="brand-gallery">
                   ${sp1 ? `<img src="${esc(sp1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" />` : ''}
                 </a>
@@ -2446,11 +2660,228 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       </div>
     </section>`;
 
-  const showTopUtilityBar = ['clinical-portal', 'industrial-counter'].includes(activeLayoutArchetype);
-  const useMosaicGallery = ['zigzag-suites', 'bento-showcase', 'dark-luxury'].includes(activeLayoutArchetype);
+  const showTopUtilityBar = activeBp
+    ? ['BP-11', 'BP-14', 'BP-17'].includes(activeBp.code)
+    : ['clinical-portal', 'industrial-counter'].includes(activeLayoutArchetype);
+  const useMosaicGallery = activeBp
+    ? ['BP-05', 'BP-06', 'BP-09', 'BP-19'].includes(activeBp.code)
+    : ['zigzag-suites', 'bento-showcase', 'dark-luxury'].includes(activeLayoutArchetype);
+
+  const renderBlueprintHeroSection = (bp) => {
+    const mode = bp.heroModeAttr;
+    const tag = bp.code;
+    const hImg1 = heroBgSlides[0]?.url || offerings[0]?.photo || firstHeroImg;
+    const hImg2 = heroBgSlides[1]?.url || offerings[1]?.photo || hImg1;
+    const hImg3 = heroBgSlides[2]?.url || offerings[2]?.photo || hImg2;
+    const ctasClean = `
+      <div class="flex flex-wrap items-center gap-3">
+        <button type="button" onclick="switchSitePage('services')" class="px-6 py-3 rounded-full font-bold text-sm text-white shadow-md hover:opacity-95 transition inline-flex items-center gap-2" style="background:var(--primary);">
+          <span>Explore ${esc(p.navServiceWord)}</span> ${SVG.arrow}
+        </button>
+        <button type="button" onclick="switchSitePage('contact')" class="px-5 py-3 rounded-full font-bold text-sm border transition inline-flex items-center gap-2 ${effectiveDarkSurface ? 'bg-white/10 border-white/25 text-white hover:bg-white/15' : 'bg-white border-slate-300 text-slate-900 hover:bg-slate-50'}">
+          ${SVG.phone} <span>${esc(primaryPhoneClean)}</span>
+        </button>
+      </div>`;
+
+    switch (bp.heroLayout) {
+      case 'full_bleed_centered': // BP-01 Apple Precision
+        return `
+        <section data-hero-mode="${mode}" data-blueprint="${tag}" data-creative-signature="${tag}" class="py-12 sm:py-16 px-5 sm:px-8 text-center border-b border-black/5" style="background:var(--bg);">
+          <div class="max-w-5xl mx-auto">
+            <div class="text-[11px] font-extrabold uppercase tracking-[0.22em] mb-3" style="color:var(--accent);">${esc(cityShort)} · Precision Flagship</div>
+            <h1 class="text-3xl sm:text-5xl font-bold tracking-tight leading-[1.08] mb-4 max-w-3xl mx-auto" style="font-family:var(--font-head);color:var(--text);">${esc(content.headline)}</h1>
+            <p class="text-sm sm:text-base leading-relaxed max-w-2xl mx-auto mb-7" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
+            <div class="flex flex-wrap justify-center gap-3 mb-9">${ctasClean}</div>
+            ${hImg1 ? `<div class="rounded-[28px] overflow-hidden shadow-2xl border border-slate-200/80 aspect-[16/9] max-h-[420px] mx-auto bg-slate-100"><img src="${esc(hImg1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" /></div>` : ''}
+          </div>
+        </section>`;
+      case 'asymmetric_bento': // BP-02 Stripe Asymmetric Bento
+        return `
+        <section data-hero-mode="${mode}" data-blueprint="${tag}" data-creative-signature="${tag}" class="py-11 sm:py-16 px-5 sm:px-8 border-b border-slate-200/80" style="background:linear-gradient(145deg, var(--bg) 0%, var(--primary-tint) 100%);">
+          <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-9 items-center">
+            <div class="lg:col-span-7">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-[0.16em] bg-white border border-slate-200 mb-4" style="color:var(--primary);">${SVG.sparkles} <span>${esc(cityShort)} • ${esc(bp.shortName)} Architecture</span></div>
+              <h1 class="text-3xl sm:text-4xl lg:text-[2.75rem] font-bold leading-[1.12] tracking-tight mb-4" style="font-family:var(--font-head);color:var(--text);">${esc(content.headline)}</h1>
+              <p class="text-sm sm:text-base leading-relaxed mb-6 max-w-xl" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
+              ${ctasClean}
+            </div>
+            <div class="lg:col-span-5 grid grid-cols-2 gap-3.5">
+              ${hImg1 ? `<div class="col-span-2 rounded-2xl overflow-hidden aspect-[16/9] shadow-lg bg-white p-1.5 border border-slate-200/80"><img src="${esc(hImg1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover rounded-xl ${imgObjCls}" /></div>` : ''}
+              <div class="rounded-2xl bg-white p-4 border border-slate-200/80 shadow-xs">
+                <div class="text-xs font-extrabold uppercase tracking-wider" style="color:var(--primary);">Rating</div>
+                <div class="text-lg font-extrabold text-slate-900 mt-1">★ ${esc(ratingNoStar)}</div>
+              </div>
+              <div class="rounded-2xl bg-white p-4 border border-slate-200/80 shadow-xs">
+                <div class="text-xs font-extrabold uppercase tracking-wider" style="color:var(--accent);">Offerings</div>
+                <div class="text-lg font-extrabold text-slate-900 mt-1">${offerings.length}+ Verified</div>
+              </div>
+            </div>
+          </div>
+        </section>`;
+      case 'editorial_paper_letter': // BP-03 Basecamp Direct Copy
+        return `
+        <section data-hero-mode="${mode}" data-blueprint="${tag}" data-creative-signature="${tag}" class="py-11 sm:py-14 px-5 sm:px-8 border-b border-slate-200/80" style="background:var(--bg);">
+          <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-9 items-center">
+            <div class="lg:col-span-7">
+              <div class="text-xs font-extrabold uppercase tracking-[0.2em] mb-3" style="color:var(--accent);">Direct From ${esc(lead.businessName)} · ${esc(cityShort)}</div>
+              <h1 class="text-3xl sm:text-4xl lg:text-[2.8rem] font-bold leading-[1.12] tracking-tight mb-4" style="font-family:var(--font-head);color:var(--text);">${esc(content.headline)}</h1>
+              <p class="text-sm sm:text-base leading-relaxed mb-5 max-w-xl" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
+              <div class="flex flex-wrap gap-2.5 text-xs font-bold mb-6" style="color:var(--text);">
+                <span class="px-3 py-1.5 rounded-lg bg-white border border-slate-200">✓ ${esc(loc.hoursLabel)}</span>
+                <span class="px-3 py-1.5 rounded-lg bg-white border border-slate-200">✓ Direct Desk Quotes</span>
+              </div>
+              ${ctasClean}
+            </div>
+            <div class="lg:col-span-5">
+              ${hImg1 ? `<div class="rounded-2xl overflow-hidden shadow-xl border-2 border-slate-900/10 aspect-[4/3] bg-white p-2"><img src="${esc(hImg1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover rounded-xl ${imgObjCls}" /></div>` : ''}
+            </div>
+          </div>
+        </section>`;
+      case 'obsidian_hairline': // BP-04 Linear Obsidian Dark
+      case 'monochrome_power': // BP-10 Equinox Monochrome Power
+      case 'moody_culinary': // BP-13 Nobu Moody Fine Dining
+        return `
+        <section data-hero-mode="${mode}" data-blueprint="${tag}" data-creative-signature="${tag}" class="py-12 sm:py-16 px-5 sm:px-8 border-b border-white/10" style="background:var(--bg);color:#f8fafc;">
+          <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            <div class="lg:col-span-6">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-[0.2em] border border-white/20 bg-white/[0.06] text-amber-300 mb-4">✦ ${esc(cityShort)} · ${esc(bp.name)}</div>
+              <h1 class="text-3xl sm:text-4xl lg:text-[2.75rem] font-bold leading-[1.12] tracking-tight mb-4 text-white" style="font-family:var(--font-head);">${esc(content.headline)}</h1>
+              <p class="text-sm sm:text-base leading-relaxed text-slate-300 mb-7 max-w-lg">${esc(heroLeadCopy)}</p>
+              ${ctasClean}
+            </div>
+            <div class="lg:col-span-6">
+              <div class="rounded-2xl overflow-hidden border border-white/15 p-1.5 bg-white/[0.04] shadow-2xl">
+                ${hImg1 ? `<img src="${esc(hImg1)}" alt="${esc(lead.businessName)}" class="w-full aspect-[16/10] object-cover rounded-xl ${imgObjCls}" />` : ''}
+              </div>
+            </div>
+          </div>
+        </section>`;
+      case 'discovery_category_strip': // BP-05 Airbnb Visual Discovery
+        return `
+        <section data-hero-mode="${mode}" data-blueprint="${tag}" data-creative-signature="${tag}" class="py-9 sm:py-12 px-5 sm:px-8 border-b border-slate-200/80" style="background:var(--bg);">
+          <div class="max-w-7xl mx-auto">
+            <div class="no-print flex items-center gap-2 overflow-x-auto no-scrollbar pb-4 mb-6 border-b border-slate-200/70">
+              ${offerings.slice(0, 6).map((o, i) => `<button type="button" onclick="openItemModal(${i})" class="px-3.5 py-2 rounded-full border border-slate-200 bg-white hover:border-slate-400 text-xs font-bold text-slate-800 whitespace-nowrap shrink-0 transition">${esc(o.title.split('&')[0].trim())}</button>`).join('')}
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              <div class="lg:col-span-5">
+                <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] mb-2" style="color:var(--primary);">${esc(cityShort)} · Visual Discovery</div>
+                <h1 class="text-3xl sm:text-4xl font-bold leading-[1.12] tracking-tight mb-3.5" style="font-family:var(--font-head);color:var(--text);">${esc(content.headline)}</h1>
+                <p class="text-sm leading-relaxed mb-6" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
+                ${ctasClean}
+              </div>
+              <div class="lg:col-span-7 grid grid-cols-3 gap-3">
+                ${[hImg1, hImg2, hImg3].map((u, idx) => u ? `<a href="${esc(u)}" class="glightbox rounded-2xl overflow-hidden ${idx === 0 ? 'col-span-2 aspect-[16/10]' : 'aspect-[4/5]'} shadow-md bg-slate-100 block" data-gallery="brand-gallery"><img src="${esc(u)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" /></a>` : '').join('')}
+              </div>
+            </div>
+          </div>
+        </section>`;
+      case 'architectural_silence': // BP-06 Aman Architectural Luxury
+      case 'apothecary_column': // BP-08 Aesop Apothecary Editorial
+      case 'ivory_heritage_lookbook': // BP-09 Cartier Heritage Lookbook
+        return `
+        <section data-hero-mode="${mode}" data-blueprint="${tag}" data-creative-signature="${tag}" class="py-12 sm:py-16 px-5 sm:px-8 border-b border-black/10" style="background:var(--bg);">
+          <div class="max-w-7xl mx-auto">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end mb-8">
+              <div class="lg:col-span-7">
+                <div class="text-[11px] font-extrabold uppercase tracking-[0.22em] mb-2.5" style="color:var(--accent);">${esc(cityShort)} · ${esc(bp.name)}</div>
+                <h1 class="text-3xl sm:text-5xl font-semibold leading-[1.1] tracking-tight" style="font-family:var(--font-head);color:var(--text);">${esc(content.headline)}</h1>
+              </div>
+              <div class="lg:col-span-5">
+                <p class="text-sm sm:text-base leading-relaxed mb-5" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
+                ${ctasClean}
+              </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+              ${hImg1 ? `<a href="${esc(hImg1)}" class="glightbox rounded-2xl overflow-hidden aspect-[16/10] shadow-lg border border-black/5 bg-white block" data-gallery="brand-gallery"><img src="${esc(hImg1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" /></a>` : ''}
+              ${hImg2 ? `<a href="${esc(hImg2)}" class="glightbox rounded-2xl overflow-hidden aspect-[16/10] shadow-lg border border-black/5 bg-white block" data-gallery="brand-gallery"><img src="${esc(hImg2)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" /></a>` : ''}
+            </div>
+          </div>
+        </section>`;
+      case 'edge_luxury_concierge': // BP-07 Four Seasons Cinematic
+        return `
+        <section data-hero-mode="${mode}" data-blueprint="${tag}" data-creative-signature="${tag}" class="w-full border-b border-slate-200/80" style="background:var(--bg);">
+          <div class="max-w-7xl mx-auto px-5 sm:px-8 pt-8 pb-10">
+            <div class="rounded-3xl overflow-hidden shadow-2xl border border-slate-200/70 bg-slate-900 aspect-[21/9] max-h-[380px] mb-6 relative">
+              ${hImg1 ? `<img src="${esc(hImg1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" />` : ''}
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200/90 p-6 sm:p-8 shadow-sm grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+              <div class="lg:col-span-7">
+                <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] mb-1.5" style="color:var(--primary);">${esc(cityShort)} · Direct Concierge Desk</div>
+                <h1 class="text-2xl sm:text-4xl font-bold leading-tight mb-2" style="font-family:var(--font-head);color:var(--text);">${esc(content.headline)}</h1>
+                <p class="text-sm leading-relaxed" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
+              </div>
+              <div class="lg:col-span-5 flex flex-wrap lg:justify-end gap-3">${ctasClean}</div>
+            </div>
+          </div>
+        </section>`;
+      case 'warm_clinical_wellness': // BP-11 Oura Warm Clinical Wellness
+        return renderClinicalOrAcademicHero().replace(/data-hero-mode="[^"]*"/, `data-hero-mode="${mode}" data-blueprint="${tag}" data-creative-signature="${tag}"`);
+      case 'conversion_emerald': // BP-14 Shopify Conversion Storefront
+        return renderEcommerceStoreHero().replace(/data-hero-mode="[^"]*"/, `data-hero-mode="${mode}" data-blueprint="${tag}" data-creative-signature="${tag}"`);
+      case 'wide_engineering_strip': // BP-17 Porsche Wide Engineering
+      case 'swiss_agency_grid': // BP-20 Locomotive Swiss Agency
+        return `
+        <section data-hero-mode="${mode}" data-blueprint="${tag}" data-creative-signature="${tag}" class="py-10 sm:py-14 px-5 sm:px-8 border-b border-slate-300/80" style="background:var(--bg);">
+          <div class="max-w-7xl mx-auto">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-7 border-b border-slate-300/80 items-end">
+              <div class="lg:col-span-8">
+                <div class="text-[11px] font-extrabold uppercase tracking-[0.22em] mb-2" style="color:var(--accent);">${esc(tag)} · ${esc(cityShort)}</div>
+                <h1 class="text-3xl sm:text-5xl font-bold leading-[1.08] tracking-tight" style="font-family:var(--font-head);color:var(--text);">${esc(content.headline)}</h1>
+              </div>
+              <div class="lg:col-span-4 space-y-4">
+                <p class="text-sm leading-relaxed" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
+                ${ctasClean}
+              </div>
+            </div>
+            ${hImg1 ? `<div class="mt-7 rounded-2xl overflow-hidden border border-slate-300/80 aspect-[21/9] max-h-[360px] bg-white"><img src="${esc(hImg1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" /></div>` : ''}
+          </div>
+        </section>`;
+      case 'gallery_masonry': // BP-19 A24 Gallery Lookbook
+      case 'blush_tactile_d2c': // BP-18 Glossier Modern D2C
+      case 'origin_story_forest': // BP-12 Sweetgreen Artisan Story
+      case 'modular_blocks': // BP-15 Notion Modular Clarity
+      case 'cobalt_layered': // BP-16 Webflow Dynamic Showcase
+      default:
+        return `
+        <section data-hero-mode="${mode}" data-blueprint="${tag}" data-creative-signature="${tag}" class="py-10 sm:py-14 px-5 sm:px-8 border-b border-black/10" style="background:linear-gradient(135deg, var(--bg) 0%, var(--primary-tint) 100%);">
+          <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-9 items-center">
+            <div class="lg:col-span-6">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-[0.16em] bg-white border border-slate-200 mb-4" style="color:var(--primary);">${SVG.sparkles} <span>${esc(cityShort)} · ${esc(bp.shortName)} Edition</span></div>
+              <h1 class="text-3xl sm:text-4xl lg:text-[2.85rem] font-bold leading-[1.12] tracking-tight mb-4" style="font-family:var(--font-head);color:var(--text);">${esc(content.headline)}</h1>
+              <p class="text-sm sm:text-base leading-relaxed mb-6 max-w-lg" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
+              ${ctasClean}
+            </div>
+            <div class="lg:col-span-6">
+              <div class="grid grid-cols-2 gap-3.5">
+                ${hImg1 ? `<a href="${esc(hImg1)}" class="glightbox col-span-2 rounded-2xl overflow-hidden aspect-[16/9] shadow-lg bg-white block" data-gallery="brand-gallery"><img src="${esc(hImg1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" /></a>` : ''}
+                ${hImg2 ? `<a href="${esc(hImg2)}" class="glightbox rounded-2xl overflow-hidden aspect-[4/3] shadow-md bg-white block" data-gallery="brand-gallery"><img src="${esc(hImg2)}" alt="${esc(offerings[0]?.title || lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" /></a>` : ''}
+                ${hImg3 ? `<a href="${esc(hImg3)}" class="glightbox rounded-2xl overflow-hidden aspect-[4/3] shadow-md bg-white block" data-gallery="brand-gallery"><img src="${esc(hImg3)}" alt="${esc(offerings[1]?.title || lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" /></a>` : ''}
+              </div>
+            </div>
+          </div>
+        </section>`;
+    }
+  };
+
+  const BLUEPRINT_CARD_GEOMETRY_MAP = {
+    'bento-split': 'bento-showcase',
+    'editorial-rows': 'zigzag-suites',
+    'modular-clean': 'clinical-portal',
+    'obsidian-hairline': 'dark-luxury',
+    'compact-4col': 'compact-store-4col',
+    'lookbook-2col': 'lookbook-2col',
+    'horizontal-shelf': 'horizontal-shelf',
+    'swiss-ruled': 'swiss-ruled'
+  };
+  const effectiveCatalogGridMode = activeBp
+    ? (BLUEPRINT_CARD_GEOMETRY_MAP[activeBp.cardGeometry] || 'bento-showcase')
+    : activeCatalogLayout;
 
   let heroSectionHtml = '';
-  if (activeLayoutArchetype === 'zigzag-suites') {
+  if (activeBp) {
+    heroSectionHtml = renderBlueprintHeroSection(activeBp);
+  } else if (activeLayoutArchetype === 'zigzag-suites') {
     heroSectionHtml = renderHotelZigzagGlassHero();
   } else if (activeLayoutArchetype === 'bento-showcase') {
     heroSectionHtml = renderBentoLookbookHero();
@@ -2770,10 +3201,12 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   }
 
   const GOOGLE_FONT_QUERY_MAP = {
+    'Bricolage Grotesque': 'Bricolage+Grotesque:wght@600;700;800',
     'Cinzel': 'Cinzel:wght@600;700',
     'Cormorant Garamond': 'Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500',
     'DM Sans': 'DM+Sans:wght@400;500;600;700',
     'Fraunces': 'Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500',
+    'Instrument Serif': 'Instrument+Serif:ital@0;1',
     'Inter': 'Inter:wght@400;500;600;700',
     'Merriweather': 'Merriweather:wght@700',
     'Noto Sans Tamil': 'Noto+Sans+Tamil:wght@500;600;700',
@@ -2781,10 +3214,11 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     'Playfair Display': 'Playfair+Display:ital,wght@0,600;0,700;0,800;1,500',
     'Plus Jakarta Sans': 'Plus+Jakarta+Sans:wght@400;500;600;700;800',
     'Sora': 'Sora:wght@600;700',
-    'Space Grotesk': 'Space+Grotesk:wght@500;600;700'
+    'Space Grotesk': 'Space+Grotesk:wght@500;600;700',
+    'Syne': 'Syne:wght@600;700;800'
   };
   const neededFontFamilies = new Set();
-  for (const rawFontStr of [p.fontHead, p.fontBody]) {
+  for (const rawFontStr of [activeFontHead, activeFontBody]) {
     const firstMatch = String(rawFontStr || '').split(',').map((t) => t.replace(/['"]/g, '').trim()).find((cleanF) => GOOGLE_FONT_QUERY_MAP[cleanF]);
     if (firstMatch) neededFontFamilies.add(firstMatch);
   }
@@ -2824,11 +3258,11 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     :root {
       --bg: ${rootBg};
       --surface: ${rootSurface};
-      --dark: ${p.dark};
+      --dark: ${activeDarkHex};
       --primary: ${effectivePrimaryHex};
       --primary-tint: ${primaryTintHex};
       --primary-deep: ${primaryDeepHex};
-      --accent: ${p.accent};
+      --accent: ${activeAccentHex};
       --hairline: ${hairlineCss};
       --specular: ${specularCss};
       --space-unit: 8px;
@@ -2837,8 +3271,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       --pad-card: 10px;
       --text: ${rootText};
       --muted: ${rootMuted};
-      --font-head: ${p.fontHead};
-      --font-body: ${p.fontBody};
+      --font-head: ${activeFontHead};
+      --font-body: ${activeFontBody};
     }
     body {
       background-color: var(--bg);
@@ -2979,11 +3413,12 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     #services #catalog-search::placeholder { color: #94a3b8 !important; }
     #about .bg-amber-50 { background: rgba(245,158,11,0.18) !important; color: #FCD34D !important; border-color: rgba(245,158,11,0.35) !important; }
     #about summary .bg-slate-100 { background: rgba(255,255,255,0.14) !important; color: #f8fafc !important; }
-    #home h1, #services h2, #gallery h2, #about h2, #about h3, #about h4, #about summary { color: #f8fafc !important; }
-    .catalog-card, #gallery, #gallery a.glightbox, #about .bg-white, #about details.bg-white, #subpage-banner { background-color: #141118 !important; border-color: rgba(212,175,55,0.34) !important; color: #f8fafc !important; }
-    .catalog-card .text-slate-950, .catalog-card .text-slate-900, #about .text-slate-900, #subpage-banner .text-slate-900 { color: #f8fafc !important; }
-    .catalog-card .text-slate-700, .catalog-card .text-slate-800, #about .text-slate-700, #gallery .text-slate-800 { color: #e2e8f0 !important; }
-    #about .text-slate-500, #gallery .text-slate-500, #subpage-banner .text-slate-700 { color: #cbd5e1 !important; }
+    #home h1, #services h2, #gallery h2, #about h2, #about h3, #about h4, #about summary, #reviews-sec h3, #faq-sec h3, #faq-sec summary { color: #f8fafc !important; }
+    .catalog-card, #gallery, #gallery a.glightbox, #about .bg-white, #about details.bg-white, #reviews-sec .bg-white, #faq-sec details.bg-white, #subpage-banner { background-color: #141418 !important; border-color: rgba(255,255,255,0.16) !important; color: #f8fafc !important; }
+    header nav button.nav-tab.active { background: var(--primary) !important; color: #ffffff !important; }
+    .catalog-card .text-slate-950, .catalog-card .text-slate-900, #about .text-slate-900, #reviews-sec .text-slate-900, #subpage-banner .text-slate-900 { color: #f8fafc !important; }
+    .catalog-card .text-slate-700, .catalog-card .text-slate-800, #about .text-slate-700, #reviews-sec .text-slate-700, #gallery .text-slate-800 { color: #e2e8f0 !important; }
+    #about .text-slate-500, #reviews-sec .text-slate-500, #gallery .text-slate-500, #subpage-banner .text-slate-700 { color: #cbd5e1 !important; }
     .catalog-card .bg-slate-50\\/85 { background: rgba(255,255,255,0.04) !important; border-top-color: rgba(255,255,255,0.08) !important; }
     ` : activeLayoutArchetype === 'cyber-3d' ? `
     /* Modern Aurora Tech Light Frosted Glassmorphism (Executive Studio Polish) */
@@ -3020,6 +3455,69 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     .catalog-card { border-radius: 1rem; border: 1px solid color-mix(in srgb, var(--primary) 18%, #e2e8f0); box-shadow: 0 8px 24px -10px rgba(15,23,42,0.07); }
     ` : activeSurfaceMode === 'bold-precision-grid' ? `
     .catalog-card { border-radius: 0.875rem; border: 1.5px solid color-mix(in srgb, var(--primary) 20%, #cbd5e1); border-top: 3px solid var(--primary); box-shadow: 0 12px 28px -10px rgba(15,23,42,0.08); }
+    ` : effectiveCatalogGridMode === 'lookbook-2col' ? `
+      <!-- BLUEPRINT ARCHETYPE: Cartier / Aman / A24 Large 2-Column Editorial Lookbook Grid -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 gap-7">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white vims-hairline-card overflow-hidden flex flex-col justify-between" style="border-radius:var(--r-outer);">
+            <div class="aspect-[16/10] overflow-hidden bg-slate-100 relative cursor-pointer" onclick="openItemModal(${idx})">
+              ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" onerror="this.parentElement.style.display='none'" />` : ''}
+            </div>
+            <div class="p-6 sm:p-7 flex flex-col justify-between flex-1">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="text-[10.5px] font-extrabold uppercase tracking-[0.2em]" style="color:var(--accent);">NO. 0${idx + 1} · ${esc(card.tag)}</span>
+                  <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full text-white" style="background:var(--primary);">${esc(loc.currency)}<span data-price-idx="${idx}">${card.unitPrice}</span></span>
+                </div>
+                <h3 class="text-xl font-bold text-slate-950 mb-2 leading-snug" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+                <p class="text-sm leading-relaxed mb-4" style="color:var(--muted);">${esc(card.desc)}</p>
+              </div>
+              <div class="no-print pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                <button type="button" onclick="openItemModal(${idx})" class="text-xs font-extrabold text-slate-700 hover:underline">Inspect Piece</button>
+                <button type="button" onclick="enquireItem(${idx})" class="px-4 py-2 rounded-full text-white text-xs font-extrabold inline-flex items-center gap-1.5" style="background:var(--primary);"><span>Enquire</span> ${SVG.arrow}</button>
+              </div>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    ` : effectiveCatalogGridMode === 'horizontal-shelf' ? `
+      <!-- BLUEPRINT ARCHETYPE: Aesop Apothecary Calm Flush Shelf Cards -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6 border-t border-b border-slate-300/80 py-6">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white p-5 rounded-xl border border-slate-200/80 flex flex-col justify-between h-full">
+            <div>
+              <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-widest mb-3" style="color:var(--accent);"><span>Edition 0${idx + 1}</span><span>${esc(loc.currency)}${card.unitPrice}</span></div>
+              ${card.photo ? `<div class="aspect-[4/3] overflow-hidden rounded-lg mb-4 bg-slate-100 cursor-pointer" onclick="openItemModal(${idx})"><img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" /></div>` : ''}
+              <h3 class="text-lg font-bold text-slate-950 mb-2" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+              <p class="text-xs sm:text-sm leading-relaxed mb-4" style="color:var(--muted);">${esc(card.desc)}</p>
+            </div>
+            <div class="no-print pt-3 border-t border-slate-200/70 flex items-center justify-between">
+              <button type="button" onclick="openItemModal(${idx})" class="text-xs font-bold underline text-slate-700">${cardDetailLabel}</button>
+              <button type="button" onclick="${lead._activeBackend.hasCommerceCart ? `addToSiteCart(${idx})` : `enquireItem(${idx})`}" class="px-3.5 py-1.5 rounded-lg text-white text-xs font-bold" style="background:var(--primary);">${lead._activeBackend.hasCommerceCart ? '+ Add' : 'Enquire →'}</button>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    ` : effectiveCatalogGridMode === 'swiss-ruled' ? `
+      <!-- BLUEPRINT ARCHETYPE: Porsche / Locomotive Swiss Ruled Specification Grid -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white rounded-lg border-2 border-slate-900/15 overflow-hidden flex flex-col justify-between">
+            <div>
+              ${card.photo ? `<div class="aspect-[16/9] overflow-hidden border-b border-slate-200 cursor-pointer bg-slate-100" onclick="openItemModal(${idx})"><img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" /></div>` : ''}
+              <div class="p-5">
+                <div class="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-[0.16em] mb-1.5" style="color:var(--accent);"><span>SPEC 0${idx + 1}</span><span>${esc(loc.currency)}${card.unitPrice}</span></div>
+                <h3 class="text-lg font-bold text-slate-950 mb-2" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+                <p class="text-xs leading-relaxed mb-3" style="color:var(--muted);">${esc(card.desc)}</p>
+              </div>
+            </div>
+            <div class="no-print px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+              <button type="button" onclick="openItemModal(${idx})" class="text-xs font-extrabold text-slate-700 hover:underline">View Specs</button>
+              <button type="button" onclick="enquireItem(${idx})" class="px-3.5 py-1.5 rounded-md text-white text-xs font-extrabold" style="background:var(--primary);">Select →</button>
+            </div>
+          </article>
+        `).join('')}
+      </div>
     ` : `
     .catalog-card {
       border-radius: 1.35rem;
@@ -3260,6 +3758,69 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           `).join('')}
         </div>
       </section>
+    ` : effectiveCatalogGridMode === 'lookbook-2col' ? `
+      <!-- BLUEPRINT ARCHETYPE: Cartier / Aman / A24 Large 2-Column Editorial Lookbook Grid -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 gap-7">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white vims-hairline-card overflow-hidden flex flex-col justify-between" style="border-radius:var(--r-outer);">
+            <div class="aspect-[16/10] overflow-hidden bg-slate-100 relative cursor-pointer" onclick="openItemModal(${idx})">
+              ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" onerror="this.parentElement.style.display='none'" />` : ''}
+            </div>
+            <div class="p-6 sm:p-7 flex flex-col justify-between flex-1">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="text-[10.5px] font-extrabold uppercase tracking-[0.2em]" style="color:var(--accent);">NO. 0${idx + 1} · ${esc(card.tag)}</span>
+                  <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full text-white" style="background:var(--primary);">${esc(loc.currency)}<span data-price-idx="${idx}">${card.unitPrice}</span></span>
+                </div>
+                <h3 class="text-xl font-bold text-slate-950 mb-2 leading-snug" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+                <p class="text-sm leading-relaxed mb-4" style="color:var(--muted);">${esc(card.desc)}</p>
+              </div>
+              <div class="no-print pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                <button type="button" onclick="openItemModal(${idx})" class="text-xs font-extrabold text-slate-700 hover:underline">Inspect Piece</button>
+                <button type="button" onclick="enquireItem(${idx})" class="px-4 py-2 rounded-full text-white text-xs font-extrabold inline-flex items-center gap-1.5" style="background:var(--primary);"><span>Enquire</span> ${SVG.arrow}</button>
+              </div>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    ` : effectiveCatalogGridMode === 'horizontal-shelf' ? `
+      <!-- BLUEPRINT ARCHETYPE: Aesop Apothecary Calm Flush Shelf Cards -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6 border-t border-b border-slate-300/80 py-6">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white p-5 rounded-xl border border-slate-200/80 flex flex-col justify-between h-full">
+            <div>
+              <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-widest mb-3" style="color:var(--accent);"><span>Edition 0${idx + 1}</span><span>${esc(loc.currency)}${card.unitPrice}</span></div>
+              ${card.photo ? `<div class="aspect-[4/3] overflow-hidden rounded-lg mb-4 bg-slate-100 cursor-pointer" onclick="openItemModal(${idx})"><img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" /></div>` : ''}
+              <h3 class="text-lg font-bold text-slate-950 mb-2" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+              <p class="text-xs sm:text-sm leading-relaxed mb-4" style="color:var(--muted);">${esc(card.desc)}</p>
+            </div>
+            <div class="no-print pt-3 border-t border-slate-200/70 flex items-center justify-between">
+              <button type="button" onclick="openItemModal(${idx})" class="text-xs font-bold underline text-slate-700">${cardDetailLabel}</button>
+              <button type="button" onclick="${lead._activeBackend.hasCommerceCart ? `addToSiteCart(${idx})` : `enquireItem(${idx})`}" class="px-3.5 py-1.5 rounded-lg text-white text-xs font-bold" style="background:var(--primary);">${lead._activeBackend.hasCommerceCart ? '+ Add' : 'Enquire →'}</button>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    ` : effectiveCatalogGridMode === 'swiss-ruled' ? `
+      <!-- BLUEPRINT ARCHETYPE: Porsche / Locomotive Swiss Ruled Specification Grid -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white rounded-lg border-2 border-slate-900/15 overflow-hidden flex flex-col justify-between">
+            <div>
+              ${card.photo ? `<div class="aspect-[16/9] overflow-hidden border-b border-slate-200 cursor-pointer bg-slate-100" onclick="openItemModal(${idx})"><img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" /></div>` : ''}
+              <div class="p-5">
+                <div class="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-[0.16em] mb-1.5" style="color:var(--accent);"><span>SPEC 0${idx + 1}</span><span>${esc(loc.currency)}${card.unitPrice}</span></div>
+                <h3 class="text-lg font-bold text-slate-950 mb-2" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+                <p class="text-xs leading-relaxed mb-3" style="color:var(--muted);">${esc(card.desc)}</p>
+              </div>
+            </div>
+            <div class="no-print px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+              <button type="button" onclick="openItemModal(${idx})" class="text-xs font-extrabold text-slate-700 hover:underline">View Specs</button>
+              <button type="button" onclick="enquireItem(${idx})" class="px-3.5 py-1.5 rounded-md text-white text-xs font-extrabold" style="background:var(--primary);">Select →</button>
+            </div>
+          </article>
+        `).join('')}
+      </div>
     ` : `
       <section data-creative-signature="${esc(designArchetype)}" class="max-w-7xl mx-auto px-5 sm:px-8 pt-10 md:pt-14 pb-5 gsap-reveal">
         <div class="rounded-[28px] p-7 sm:p-10 md:p-12 text-white shadow-[0_26px_65px_-15px_rgba(15,23,42,0.28)] relative overflow-hidden" style="background:linear-gradient(135deg, var(--dark) 0%, color-mix(in srgb, var(--primary) 52%, #070b14) 100%);">
@@ -3306,6 +3867,13 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
 
     lead._archetypeSlotAfterServices = '';
     lead._archetypeSlotAfterAbout = '';
+    lead._trustBandHtml = trustBandHtml;
+    lead._signatureBandHtml = signatureIndustryBandHtml;
+    lead._instantActionStripHtml = instantActionStripHtml;
+    lead._heroWrappedHtml = `<div data-page-sec="home" data-archetype="${designArchetype}" ${activeBp ? `data-blueprint="${esc(activeBp.code)}"` : ''}>${heroSectionHtml}\n${marqueeHtml}</div>`;
+    if (activeBp) {
+      return '';
+    }
     if (activeLayoutArchetype === 'compact-store-4col' || activeLayoutArchetype === 'menu-board') {
       lead._archetypeSlotAfterServices = `${signatureIndustryBandHtml}\n${instantActionStripHtml}`;
       return `<div data-page-sec="home" data-archetype="${designArchetype}">${heroSectionHtml}\n${marqueeHtml}</div>`;
@@ -3325,7 +3893,9 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     return `<div data-page-sec="home" data-archetype="clinical-portal">${heroSectionHtml}\n${trustBandHtml}</div>`;
   })()}
 
-  <!-- PAGE SECTION: SERVICES / PRODUCTS CATALOGUE (5 COMPLETELY DIFFERENT VISUAL ARCHITECTURES!) -->
+  ${(() => {
+    const SEC_SERVICES = `
+  <!-- PAGE SECTION: SERVICES / PRODUCTS CATALOGUE -->
   <section id="services" data-page-sec="home services" class="max-w-7xl mx-auto px-5 sm:px-8 py-11 md:py-14 gsap-reveal">
     <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-7">
       <div>
@@ -3364,7 +3934,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       </div>
     </div>
 
-    ${activeCatalogLayout === 'menu-board' ? `
+    ${effectiveCatalogGridMode === 'menu-board' ? `
       <!-- ARCHETYPE 4: 2-Column Clean Menu Board (no broken dotted leaders or unstyled yellow pills) -->
       <div id="catalog-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         ${offerings.map((card, idx) => {
@@ -3409,7 +3979,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         `;
         }).join('')}
       </div>
-    ` : activeCatalogLayout === 'zigzag-suites' ? `
+    ` : effectiveCatalogGridMode === 'zigzag-suites' ? `
       <!-- ARCHETYPE 1: Hotel / Resort Alternating Split Zigzag Suite & Banquet Rows -->
       <div id="catalog-grid" class="space-y-8">
         ${offerings.map((card, idx) => `
@@ -3441,7 +4011,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           </article>
         `).join('')}
       </div>
-    ` : activeCatalogLayout === 'compact-store-4col' ? `
+    ` : effectiveCatalogGridMode === 'compact-store-4col' ? `
       <!-- ARCHETYPE 3: Grocery 4-Column Compact E-Commerce Product Storefront -->
       <div id="catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         ${offerings.map((card, idx) => {
@@ -3481,7 +4051,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         `;
         }).join('')}
       </div>
-    ` : activeCatalogLayout === 'clinical-portal' ? `
+    ` : effectiveCatalogGridMode === 'clinical-portal' ? `
       <!-- ARCHETYPE 6: Hospital / Clinic & School / College 2-Column Structured Department / Course Cards -->
       <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
         ${offerings.map((card, idx) => `
@@ -3512,7 +4082,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           </article>
         `).join('')}
       </div>
-    ` : activeCatalogLayout === 'dark-luxury' ? `
+    ` : effectiveCatalogGridMode === 'dark-luxury' ? `
       <!-- ARCHETYPE 5: Jewellery / Gold Heritage Dark Luxury Gold-Hairline Gallery Grid -->
       <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
         ${offerings.map((card, idx) => `
@@ -3552,7 +4122,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           </article>
         `).join('')}
       </div>
-    ` : activeCatalogLayout === 'cyber-3d' ? `
+    ` : effectiveCatalogGridMode === 'cyber-3d' ? `
       <!-- ARCHETYPE 7: Tech / Startup Executive Light Glassmorphism Studio Cards -->
       <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         ${offerings.map((card, idx) => `
@@ -3585,7 +4155,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           </article>
         `).join('')}
       </div>
-    ` : activeCatalogLayout === 'industrial-counter' ? `
+    ` : effectiveCatalogGridMode === 'industrial-counter' ? `
       <!-- ARCHETYPE 8: Industrial / Builders Precision Technical Specification Cards -->
       <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         ${offerings.map((card, idx) => `
@@ -3623,6 +4193,69 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
               <button type="button" onclick="enquireItem(${idx})" class="px-4 py-2 rounded-lg text-white text-xs font-extrabold inline-flex items-center gap-1.5" style="background:var(--primary);">
                 <span>Request RFQ</span> ${SVG.arrow}
               </button>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    ` : effectiveCatalogGridMode === 'lookbook-2col' ? `
+      <!-- BLUEPRINT ARCHETYPE: Cartier / Aman / A24 Large 2-Column Editorial Lookbook Grid -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 gap-7">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white vims-hairline-card overflow-hidden flex flex-col justify-between" style="border-radius:var(--r-outer);">
+            <div class="aspect-[16/10] overflow-hidden bg-slate-100 relative cursor-pointer" onclick="openItemModal(${idx})">
+              ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" onerror="this.parentElement.style.display='none'" />` : ''}
+            </div>
+            <div class="p-6 sm:p-7 flex flex-col justify-between flex-1">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="text-[10.5px] font-extrabold uppercase tracking-[0.2em]" style="color:var(--accent);">NO. 0${idx + 1} · ${esc(card.tag)}</span>
+                  <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full text-white" style="background:var(--primary);">${esc(loc.currency)}<span data-price-idx="${idx}">${card.unitPrice}</span></span>
+                </div>
+                <h3 class="text-xl font-bold text-slate-950 mb-2 leading-snug" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+                <p class="text-sm leading-relaxed mb-4" style="color:var(--muted);">${esc(card.desc)}</p>
+              </div>
+              <div class="no-print pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                <button type="button" onclick="openItemModal(${idx})" class="text-xs font-extrabold text-slate-700 hover:underline">Inspect Piece</button>
+                <button type="button" onclick="enquireItem(${idx})" class="px-4 py-2 rounded-full text-white text-xs font-extrabold inline-flex items-center gap-1.5" style="background:var(--primary);"><span>Enquire</span> ${SVG.arrow}</button>
+              </div>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    ` : effectiveCatalogGridMode === 'horizontal-shelf' ? `
+      <!-- BLUEPRINT ARCHETYPE: Aesop Apothecary Calm Flush Shelf Cards -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6 border-t border-b border-slate-300/80 py-6">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white p-5 rounded-xl border border-slate-200/80 flex flex-col justify-between h-full">
+            <div>
+              <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-widest mb-3" style="color:var(--accent);"><span>Edition 0${idx + 1}</span><span>${esc(loc.currency)}${card.unitPrice}</span></div>
+              ${card.photo ? `<div class="aspect-[4/3] overflow-hidden rounded-lg mb-4 bg-slate-100 cursor-pointer" onclick="openItemModal(${idx})"><img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" /></div>` : ''}
+              <h3 class="text-lg font-bold text-slate-950 mb-2" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+              <p class="text-xs sm:text-sm leading-relaxed mb-4" style="color:var(--muted);">${esc(card.desc)}</p>
+            </div>
+            <div class="no-print pt-3 border-t border-slate-200/70 flex items-center justify-between">
+              <button type="button" onclick="openItemModal(${idx})" class="text-xs font-bold underline text-slate-700">${cardDetailLabel}</button>
+              <button type="button" onclick="${lead._activeBackend.hasCommerceCart ? `addToSiteCart(${idx})` : `enquireItem(${idx})`}" class="px-3.5 py-1.5 rounded-lg text-white text-xs font-bold" style="background:var(--primary);">${lead._activeBackend.hasCommerceCart ? '+ Add' : 'Enquire →'}</button>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    ` : effectiveCatalogGridMode === 'swiss-ruled' ? `
+      <!-- BLUEPRINT ARCHETYPE: Porsche / Locomotive Swiss Ruled Specification Grid -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white rounded-lg border-2 border-slate-900/15 overflow-hidden flex flex-col justify-between">
+            <div>
+              ${card.photo ? `<div class="aspect-[16/9] overflow-hidden border-b border-slate-200 cursor-pointer bg-slate-100" onclick="openItemModal(${idx})"><img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" /></div>` : ''}
+              <div class="p-5">
+                <div class="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-[0.16em] mb-1.5" style="color:var(--accent);"><span>SPEC 0${idx + 1}</span><span>${esc(loc.currency)}${card.unitPrice}</span></div>
+                <h3 class="text-lg font-bold text-slate-950 mb-2" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+                <p class="text-xs leading-relaxed mb-3" style="color:var(--muted);">${esc(card.desc)}</p>
+              </div>
+            </div>
+            <div class="no-print px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+              <button type="button" onclick="openItemModal(${idx})" class="text-xs font-extrabold text-slate-700 hover:underline">View Specs</button>
+              <button type="button" onclick="enquireItem(${idx})" class="px-3.5 py-1.5 rounded-md text-white text-xs font-extrabold" style="background:var(--primary);">Select →</button>
             </div>
           </article>
         `).join('')}
@@ -3665,10 +4298,9 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       </div>
     `}
   </section>
-  ${lead._archetypeSlotAfterServices || ''}
-
+  `;
+    const SEC_GALLERY = photoList.length > 0 ? `
   <!-- PAGE SECTION: PHOTO GALLERY -->
-  ${photoList.length > 0 ? `
     <section id="gallery" data-page-sec="home gallery" class="py-11 md:py-14 bg-white border-y border-slate-200/80 gsap-reveal">
       <div class="max-w-7xl mx-auto px-5 sm:px-8">
         <div class="flex flex-wrap items-end justify-between gap-4 mb-7">
@@ -3693,7 +4325,70 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
                 </a>`;
             }).join('')}
           </div>
-        ` : `
+        ` : effectiveCatalogGridMode === 'lookbook-2col' ? `
+      <!-- BLUEPRINT ARCHETYPE: Cartier / Aman / A24 Large 2-Column Editorial Lookbook Grid -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 gap-7">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white vims-hairline-card overflow-hidden flex flex-col justify-between" style="border-radius:var(--r-outer);">
+            <div class="aspect-[16/10] overflow-hidden bg-slate-100 relative cursor-pointer" onclick="openItemModal(${idx})">
+              ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" onerror="this.parentElement.style.display='none'" />` : ''}
+            </div>
+            <div class="p-6 sm:p-7 flex flex-col justify-between flex-1">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="text-[10.5px] font-extrabold uppercase tracking-[0.2em]" style="color:var(--accent);">NO. 0${idx + 1} · ${esc(card.tag)}</span>
+                  <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full text-white" style="background:var(--primary);">${esc(loc.currency)}<span data-price-idx="${idx}">${card.unitPrice}</span></span>
+                </div>
+                <h3 class="text-xl font-bold text-slate-950 mb-2 leading-snug" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+                <p class="text-sm leading-relaxed mb-4" style="color:var(--muted);">${esc(card.desc)}</p>
+              </div>
+              <div class="no-print pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                <button type="button" onclick="openItemModal(${idx})" class="text-xs font-extrabold text-slate-700 hover:underline">Inspect Piece</button>
+                <button type="button" onclick="enquireItem(${idx})" class="px-4 py-2 rounded-full text-white text-xs font-extrabold inline-flex items-center gap-1.5" style="background:var(--primary);"><span>Enquire</span> ${SVG.arrow}</button>
+              </div>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    ` : effectiveCatalogGridMode === 'horizontal-shelf' ? `
+      <!-- BLUEPRINT ARCHETYPE: Aesop Apothecary Calm Flush Shelf Cards -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6 border-t border-b border-slate-300/80 py-6">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white p-5 rounded-xl border border-slate-200/80 flex flex-col justify-between h-full">
+            <div>
+              <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-widest mb-3" style="color:var(--accent);"><span>Edition 0${idx + 1}</span><span>${esc(loc.currency)}${card.unitPrice}</span></div>
+              ${card.photo ? `<div class="aspect-[4/3] overflow-hidden rounded-lg mb-4 bg-slate-100 cursor-pointer" onclick="openItemModal(${idx})"><img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" /></div>` : ''}
+              <h3 class="text-lg font-bold text-slate-950 mb-2" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+              <p class="text-xs sm:text-sm leading-relaxed mb-4" style="color:var(--muted);">${esc(card.desc)}</p>
+            </div>
+            <div class="no-print pt-3 border-t border-slate-200/70 flex items-center justify-between">
+              <button type="button" onclick="openItemModal(${idx})" class="text-xs font-bold underline text-slate-700">${cardDetailLabel}</button>
+              <button type="button" onclick="${lead._activeBackend.hasCommerceCart ? `addToSiteCart(${idx})` : `enquireItem(${idx})`}" class="px-3.5 py-1.5 rounded-lg text-white text-xs font-bold" style="background:var(--primary);">${lead._activeBackend.hasCommerceCart ? '+ Add' : 'Enquire →'}</button>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    ` : effectiveCatalogGridMode === 'swiss-ruled' ? `
+      <!-- BLUEPRINT ARCHETYPE: Porsche / Locomotive Swiss Ruled Specification Grid -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white rounded-lg border-2 border-slate-900/15 overflow-hidden flex flex-col justify-between">
+            <div>
+              ${card.photo ? `<div class="aspect-[16/9] overflow-hidden border-b border-slate-200 cursor-pointer bg-slate-100" onclick="openItemModal(${idx})"><img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" /></div>` : ''}
+              <div class="p-5">
+                <div class="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-[0.16em] mb-1.5" style="color:var(--accent);"><span>SPEC 0${idx + 1}</span><span>${esc(loc.currency)}${card.unitPrice}</span></div>
+                <h3 class="text-lg font-bold text-slate-950 mb-2" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+                <p class="text-xs leading-relaxed mb-3" style="color:var(--muted);">${esc(card.desc)}</p>
+              </div>
+            </div>
+            <div class="no-print px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+              <button type="button" onclick="openItemModal(${idx})" class="text-xs font-extrabold text-slate-700 hover:underline">View Specs</button>
+              <button type="button" onclick="enquireItem(${idx})" class="px-3.5 py-1.5 rounded-md text-white text-xs font-extrabold" style="background:var(--primary);">Select →</button>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    ` : `
         <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           ${photoList.slice(0, 8).map((ph, idx) => {
             const rawAlt = String(ph.alt || '').trim();
@@ -3741,10 +4436,10 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         ` : ''}
       </div>
     </section>
-  ` : ''}
-
-  <!-- PAGE SECTION: ABOUT US, 3-STEP PROCESS, CUSTOMER REVIEWS & FAQ -->
-  <section id="about" data-page-sec="home about" class="max-w-7xl mx-auto px-5 sm:px-8 py-11 md:py-14 space-y-12 gsap-reveal">
+  ` : '';
+    const SEC_ABOUT = `
+  <!-- PAGE SECTION: ABOUT US & 3-STEP WORKFLOW -->
+  <section id="about" data-page-sec="home about" class="max-w-7xl mx-auto px-5 sm:px-8 py-11 md:py-14 gsap-reveal">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
       <div class="${showThreeStepGuide ? 'lg:col-span-6' : 'lg:col-span-7'}">
         <div class="vims-eyebrow text-[11px] font-extrabold uppercase tracking-[0.18em] mb-1.5" style="color:var(--primary);" data-i18n-ta="எங்கள் வரலாறு & தரம்">About &amp; Quality Promise</div>
@@ -3797,7 +4492,70 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             </div>
           `}
         </div>
-      ` : `
+      ` : effectiveCatalogGridMode === 'lookbook-2col' ? `
+      <!-- BLUEPRINT ARCHETYPE: Cartier / Aman / A24 Large 2-Column Editorial Lookbook Grid -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 gap-7">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white vims-hairline-card overflow-hidden flex flex-col justify-between" style="border-radius:var(--r-outer);">
+            <div class="aspect-[16/10] overflow-hidden bg-slate-100 relative cursor-pointer" onclick="openItemModal(${idx})">
+              ${card.photo ? `<img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" onerror="this.parentElement.style.display='none'" />` : ''}
+            </div>
+            <div class="p-6 sm:p-7 flex flex-col justify-between flex-1">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="text-[10.5px] font-extrabold uppercase tracking-[0.2em]" style="color:var(--accent);">NO. 0${idx + 1} · ${esc(card.tag)}</span>
+                  <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full text-white" style="background:var(--primary);">${esc(loc.currency)}<span data-price-idx="${idx}">${card.unitPrice}</span></span>
+                </div>
+                <h3 class="text-xl font-bold text-slate-950 mb-2 leading-snug" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+                <p class="text-sm leading-relaxed mb-4" style="color:var(--muted);">${esc(card.desc)}</p>
+              </div>
+              <div class="no-print pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                <button type="button" onclick="openItemModal(${idx})" class="text-xs font-extrabold text-slate-700 hover:underline">Inspect Piece</button>
+                <button type="button" onclick="enquireItem(${idx})" class="px-4 py-2 rounded-full text-white text-xs font-extrabold inline-flex items-center gap-1.5" style="background:var(--primary);"><span>Enquire</span> ${SVG.arrow}</button>
+              </div>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    ` : effectiveCatalogGridMode === 'horizontal-shelf' ? `
+      <!-- BLUEPRINT ARCHETYPE: Aesop Apothecary Calm Flush Shelf Cards -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6 border-t border-b border-slate-300/80 py-6">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white p-5 rounded-xl border border-slate-200/80 flex flex-col justify-between h-full">
+            <div>
+              <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-widest mb-3" style="color:var(--accent);"><span>Edition 0${idx + 1}</span><span>${esc(loc.currency)}${card.unitPrice}</span></div>
+              ${card.photo ? `<div class="aspect-[4/3] overflow-hidden rounded-lg mb-4 bg-slate-100 cursor-pointer" onclick="openItemModal(${idx})"><img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" /></div>` : ''}
+              <h3 class="text-lg font-bold text-slate-950 mb-2" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+              <p class="text-xs sm:text-sm leading-relaxed mb-4" style="color:var(--muted);">${esc(card.desc)}</p>
+            </div>
+            <div class="no-print pt-3 border-t border-slate-200/70 flex items-center justify-between">
+              <button type="button" onclick="openItemModal(${idx})" class="text-xs font-bold underline text-slate-700">${cardDetailLabel}</button>
+              <button type="button" onclick="${lead._activeBackend.hasCommerceCart ? `addToSiteCart(${idx})` : `enquireItem(${idx})`}" class="px-3.5 py-1.5 rounded-lg text-white text-xs font-bold" style="background:var(--primary);">${lead._activeBackend.hasCommerceCart ? '+ Add' : 'Enquire →'}</button>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    ` : effectiveCatalogGridMode === 'swiss-ruled' ? `
+      <!-- BLUEPRINT ARCHETYPE: Porsche / Locomotive Swiss Ruled Specification Grid -->
+      <div id="catalog-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        ${offerings.map((card, idx) => `
+          <article data-cat="${esc(card.tag)}" data-search="${esc(`${card.title} ${card.desc} ${(card.specs || []).join(' ')}`.toLowerCase())}" class="catalog-card group bg-white rounded-lg border-2 border-slate-900/15 overflow-hidden flex flex-col justify-between">
+            <div>
+              ${card.photo ? `<div class="aspect-[16/9] overflow-hidden border-b border-slate-200 cursor-pointer bg-slate-100" onclick="openItemModal(${idx})"><img src="${esc(card.photo)}" alt="${esc(card.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-500" /></div>` : ''}
+              <div class="p-5">
+                <div class="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-[0.16em] mb-1.5" style="color:var(--accent);"><span>SPEC 0${idx + 1}</span><span>${esc(loc.currency)}${card.unitPrice}</span></div>
+                <h3 class="text-lg font-bold text-slate-950 mb-2" style="font-family:var(--font-head);">${esc(card.title)}</h3>
+                <p class="text-xs leading-relaxed mb-3" style="color:var(--muted);">${esc(card.desc)}</p>
+              </div>
+            </div>
+            <div class="no-print px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+              <button type="button" onclick="openItemModal(${idx})" class="text-xs font-extrabold text-slate-700 hover:underline">View Specs</button>
+              <button type="button" onclick="enquireItem(${idx})" class="px-3.5 py-1.5 rounded-md text-white text-xs font-extrabold" style="background:var(--primary);">Select →</button>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    ` : `
         <div class="lg:col-span-5 rounded-3xl overflow-hidden border border-slate-200/80 shadow-lg bg-slate-100 aspect-[4/3] relative">
           ${(() => {
             const aboutPhoto = photoList.find((ph) => ph?.url && !heroUsedBaseUrls.has(String(ph.url).split('?')[0])) || heroBgSlides[1] || heroBgSlides[0];
@@ -3807,9 +4565,10 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         </div>
       `}
     </div>
-
-    <!-- Verified Customer Reviews (Compact 2026 Editorial Cards — Zero Dead Whitespace!) -->
-    <div>
+  </section>
+  `;
+    const SEC_REVIEWS = `
+    <section id="reviews-sec" data-page-sec="home about" class="max-w-7xl mx-auto px-5 sm:px-8 py-8 gsap-reveal">
       <div class="flex items-end justify-between gap-4 mb-4">
         <div>
           <div class="vims-eyebrow text-[11px] font-extrabold uppercase tracking-[0.18em] mb-1" style="color:var(--primary);">Client Feedback</div>
@@ -3836,7 +4595,10 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       </div>
     </div>
 
-    <!-- FAQ Accordion -->
+    </section>
+  `;
+    const SEC_FAQ = `
+    <section id="faq-sec" data-page-sec="home about" class="max-w-7xl mx-auto px-5 sm:px-8 pb-10 gsap-reveal">
     <div class="max-w-4xl">
       <div class="vims-eyebrow text-[11px] font-extrabold uppercase tracking-[0.18em] mb-1" style="color:var(--primary);">Helpful Information</div>
       <h3 class="text-xl sm:text-2xl font-bold mb-4" style="font-family:var(--font-head);">Quick Answers</h3>
@@ -3853,8 +4615,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       </div>
     </div>
   </section>
-  ${lead._archetypeSlotAfterAbout || ''}
-
+  `;
+    const SEC_CONTACT = `
   <!-- PAGE SECTION: CONTACT, LIVE EMBEDDED INTERACTIVE MAP & WORKING SQLITE FORM -->
   <section id="contact" data-page-sec="home contact" class="max-w-7xl mx-auto px-5 sm:px-8 pb-14 gsap-reveal">
     <div class="rounded-3xl overflow-hidden shadow-[0_22px_55px_rgba(15,23,42,0.08)] border border-slate-200/85 bg-white grid grid-cols-1 lg:grid-cols-12">
@@ -3954,6 +4716,36 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       </div>
     </div>
   </section>
+  `;
+    if (activeBp) {
+      const SECTION_BLOCKS = {
+        hero: lead._heroWrappedHtml || '',
+        trust: lead._trustBandHtml || '',
+        signature: lead._signatureBandHtml || '',
+        services: SEC_SERVICES,
+        gallery: SEC_GALLERY,
+        about: SEC_ABOUT,
+        reviews: SEC_REVIEWS,
+        faq: SEC_FAQ,
+        contact: SEC_CONTACT
+      };
+      const seq = Array.isArray(activeBp.sectionOrder) ? [...activeBp.sectionOrder] : ['hero', 'services', 'gallery', 'about', 'reviews', 'faq', 'contact'];
+      for (const reqKey of ['hero', 'services', 'gallery', 'about', 'reviews', 'faq', 'contact']) {
+        if (!seq.includes(reqKey)) seq.push(reqKey);
+      }
+      return seq.map((k) => SECTION_BLOCKS[k] || '').filter(Boolean).join('\n');
+    }
+    return [
+      SEC_SERVICES,
+      lead._archetypeSlotAfterServices || '',
+      SEC_GALLERY,
+      SEC_ABOUT,
+      SEC_REVIEWS,
+      SEC_FAQ,
+      lead._archetypeSlotAfterAbout || '',
+      SEC_CONTACT
+    ].filter(Boolean).join('\n');
+  })()}
 
   <!-- Skill 09 + BS-13: 4-Column Executive Footer + Mandatory Legal Policies (Privacy / Terms / Refund) -->
   <footer class="text-white/80 pt-12 pb-20 px-5 sm:px-8 text-xs border-t border-white/10" style="background:var(--dark);">
