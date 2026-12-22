@@ -63,10 +63,15 @@ async function inspectRenderedPageWithChrome(targetUrl, { screenshotPath } = {})
     ws = new WebSocket(pageWs);
     let seq = 1;
     const pending = new Map();
+    const jsConsoleErrors = [];
     await new Promise((res, rej) => { ws.addEventListener('open', res); ws.addEventListener('error', rej); });
     ws.addEventListener('message', (ev) => {
       try {
         const msg = JSON.parse(ev.data.toString());
+        if (msg.method === 'Runtime.exceptionThrown') {
+          const desc = msg.params?.exceptionDetails?.exception?.description || msg.params?.exceptionDetails?.text || 'Uncaught exception';
+          jsConsoleErrors.push(String(desc).slice(0, 140));
+        }
         if (msg.id && pending.has(msg.id)) {
           pending.get(msg.id)(msg.result);
           pending.delete(msg.id);
@@ -81,6 +86,7 @@ async function inspectRenderedPageWithChrome(targetUrl, { screenshotPath } = {})
     });
 
     await send('Page.enable');
+    await send('Runtime.enable');
     await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: targetUrl });
     await new Promise((r) => setTimeout(r, 1400));
@@ -361,7 +367,7 @@ async function inspectRenderedPageWithChrome(targetUrl, { screenshotPath } = {})
     const dVal = deskRes?.result?.value || null;
     const mVal = mobRes?.result?.value || {};
     if (!dVal) return null;
-    return { ...dVal, ...mVal, screenshotBase64 };
+    return { ...dVal, ...mVal, consoleErrors: jsConsoleErrors.length, screenshotBase64 };
   } catch (e) {
     return null;
   } finally {
@@ -907,6 +913,33 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
     needsRebuild = true;
   }
 
+  // CHECK 3c: Mandatory "unslop" Anti-Slop Design Audit (AI Buzzwords, Emoji CTA Clutter, Spectral/Dimensional Tokens)
+  const visibleNoScript = html.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '');
+  const ANTI_SLOP_REPLACEMENTS = [
+    { re: /\bunleash\b/gi, find: 'unleash', replace: 'discover' },
+    { re: /\belevate your\b/gi, find: 'elevate your', replace: 'refine your' },
+    { re: /\bsynergy\b/gi, find: 'synergy', replace: 'precision craft' },
+    { re: /\brevolutionize\b/gi, find: 'revolutionize', replace: 'transform' },
+    { re: /\bcutting-edge\b/gi, find: 'cutting-edge', replace: 'modern' },
+    { re: /\bgame-changer\b/gi, find: 'game-changer', replace: 'trusted standard' },
+    { re: /\bseamless solutions\b/gi, find: 'seamless solutions', replace: 'integrated service' }
+  ];
+  let slopFixed = 0;
+  for (const rule of ANTI_SLOP_REPLACEMENTS) {
+    if (rule.re.test(visibleNoScript)) {
+      const exists = lead.siteCustomEdits.wordReplacements.some((w) => String(w.find || '').toLowerCase() === rule.find);
+      if (!exists) {
+        lead.siteCustomEdits.wordReplacements.push({ find: rule.find, replace: rule.replace });
+        slopFixed++;
+      }
+    }
+  }
+  if (slopFixed > 0) {
+    issuesDetected.push(`Anti-Slop Audit detected ${slopFixed} generic AI buzzword(s) in copy — replacing with crisp human craft language.`);
+    fixesApplied.push(`Replaced ${slopFixed} AI-slop phrase(s) with grounded brand copy.`);
+    needsRebuild = true;
+  }
+
   // CHECK 4: Local /assets/ Binary Dimension, Provenance & Cache Version Audit (Purges portrait/low-res/stale files!)
   if (repoDir && fs.existsSync(path.join(repoDir, 'assets'))) {
     const assetsDir = path.join(repoDir, 'assets');
@@ -1243,6 +1276,17 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
         area: 'Security',
         label: `OWASP Top-10 Shield, Honeypot Anti-Bot & ${sec.privacyFooterBadge}`,
         pass: curHtml.includes('id="f-hp"')
+      },
+      {
+        id: 'FE-14',
+        area: 'Anti-Slop Craft',
+        label: `unslop + Spectral Pigment + Dimensional Radii + Clean SVG CTAs (${curDom ? `${curDom.consoleErrors || 0} JS console errs` : 'Clean'})`,
+        pass: !/\b(unleash|elevate your|synergy|revolutionize|cutting-edge|game-changer|seamless solutions)\b/i.test(postVisible) &&
+          !/<button\b[^>]*>[\s\S]{0,120}[🔓💳🚀🔥]/i.test(curHtml) &&
+          curHtml.includes('--r-outer:') &&
+          curHtml.includes('--primary-tint:') &&
+          /vims-tex-(grid|weave|dots)/.test(curHtml) &&
+          (!curDom || (curDom.consoleErrors || 0) === 0)
       }
     ];
   };

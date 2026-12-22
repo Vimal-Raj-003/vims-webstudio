@@ -227,14 +227,17 @@ window.submitStudioAdminLogin = async function submitStudioAdminLogin() {
       if (inp) inp.value = '';
       fetchState();
       loadSkillsCatalog();
-      showToast('🔓 Welcome! VIMS WebStudio unlocked.');
+      showToast('Welcome! VIMS WebStudio unlocked.');
     } else {
       showStudioAuthGate((data && data.error) || 'Access Denied: Unauthorized email ID.');
     }
   } catch (err) {
     showStudioAuthGate('Network error verifying admin email.');
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '🔓 Open WebStudio →'; }
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg><span>Open WebStudio</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
+    }
   }
 };
 

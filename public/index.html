@@ -906,11 +906,11 @@
     <div class="top-loader-fill"></div>
   </div>
 
-  <!-- SINGLE-ADMIN PASSWORDLESS EMAIL ACCESS GATE -->
-  <div id="studio-auth-gate" style="position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at top,#1f1635 0%,#0b0b12 65%);">
-    <form onsubmit="event.preventDefault();submitStudioAdminLogin();" style="width:100%;max-width:420px;background:#13131f;border:1px solid rgba(124,58,237,0.35);border-radius:18px;padding:30px 26px;box-shadow:0 24px 60px rgba(0,0,0,0.55);color:#f8fafc;">
+  <!-- SINGLE-ADMIN PASSWORDLESS EMAIL ACCESS GATE (Architectural Dark Grid + Specular Hairline Card) -->
+  <div id="studio-auth-gate" style="position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;padding:20px;background-color:#07070d;background-image:radial-gradient(circle at 50% 0%,rgba(124,58,237,0.22) 0%,transparent 58%),linear-gradient(to right,rgba(148,163,184,0.05) 1px,transparent 1px),linear-gradient(to bottom,rgba(148,163,184,0.05) 1px,transparent 1px);background-size:100% 100%,32px 32px,32px 32px;">
+    <form onsubmit="event.preventDefault();submitStudioAdminLogin();" style="width:100%;max-width:420px;background:linear-gradient(180deg,#161624 0%,#10101a 100%);border:1px solid rgba(167,139,250,0.28);border-radius:20px;padding:30px 26px;box-shadow:0 28px 72px rgba(0,0,0,0.68),inset 0 1px 0 rgba(255,255,255,0.14);color:#f8fafc;">
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;">
-        <div style="width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;font-weight:900;font-size:1.15rem;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(124,58,237,0.45);">V</div>
+        <div style="width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;font-weight:900;font-size:1.15rem;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 22px rgba(124,58,237,0.45),inset 0 1px 0 rgba(255,255,255,0.28);">V</div>
         <div>
           <div style="font-size:1.08rem;font-weight:800;letter-spacing:-0.01em;">VIMS WebStudio</div>
           <div style="font-size:0.74rem;color:#94a3b8;">Private Admin Workspace</div>
@@ -926,11 +926,13 @@
         required
         autocomplete="email"
         placeholder="Enter authorized admin email ID..."
-        style="width:100%;box-sizing:border-box;height:44px;padding:0 14px;border-radius:11px;border:1px solid rgba(148,163,184,0.28);background:#0b0b12;color:#ffffff;font-size:0.88rem;outline:none;margin-bottom:12px;"
+        style="width:100%;box-sizing:border-box;height:44px;padding:0 14px;border-radius:12px;border:1px solid rgba(148,163,184,0.24);background:#090910;color:#ffffff;font-size:0.88rem;outline:none;margin-bottom:12px;box-shadow:inset 0 1px 2px rgba(0,0,0,0.4);"
       />
-      <div id="studio-auth-error" class="hidden" style="margin-bottom:12px;padding:9px 12px;border-radius:9px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.45);color:#fca5a5;font-size:0.78rem;font-weight:600;"></div>
-      <button type="submit" id="btn-studio-auth-submit" style="width:100%;height:44px;border:none;border-radius:11px;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:#ffffff;font-size:0.88rem;font-weight:800;cursor:pointer;box-shadow:0 8px 24px rgba(124,58,237,0.4);">
-        🔓 Open WebStudio →
+      <div id="studio-auth-error" class="hidden" style="margin-bottom:12px;padding:9px 12px;border-radius:10px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.45);color:#fca5a5;font-size:0.78rem;font-weight:600;"></div>
+      <button type="submit" id="btn-studio-auth-submit" style="width:100%;height:44px;border:1px solid rgba(255,255,255,0.16);border-radius:12px;background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#ffffff;font-size:0.88rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 10px 26px rgba(124,58,237,0.42),inset 0 1px 0 rgba(255,255,255,0.22);">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+        <span>Open WebStudio</span>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
       </button>
     </form>
   </div>
@@ -1605,6 +1607,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261221_zulip_dm_only_v25"></script>
+  <script src="app.js?v=20261222_antislop_craft_v26"></script>
 </body>
 </html>

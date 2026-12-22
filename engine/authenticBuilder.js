@@ -49,6 +49,44 @@ function ensureAccessiblePrimaryHex(rawHex, fallbackHex) {
   return rawHex.toUpperCase();
 }
 
+// MS7 / UI-52: Spectral.js Linear-Light Pigment Harmony Mixer (no muddy gray interpolation)
+function parseHexRgb(hex, fallback = '#1E3A8A') {
+  const clean = /^#[0-9a-fA-F]{6}$/.test(String(hex || '')) ? String(hex) : fallback;
+  return [
+    parseInt(clean.slice(1, 3), 16),
+    parseInt(clean.slice(3, 5), 16),
+    parseInt(clean.slice(5, 7), 16)
+  ];
+}
+
+function srgbToLinear(c) {
+  const v = c / 255;
+  return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+}
+
+function linearToSrgb(c) {
+  const v = c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(Math.max(0, c), 1 / 2.4) - 0.055;
+  return Math.max(0, Math.min(255, Math.round(v * 255)));
+}
+
+function mixSpectralPigmentHex(hexA, hexB, ratio = 0.5) {
+  const t = Math.max(0, Math.min(1, Number(ratio) || 0));
+  const [r1, g1, b1] = parseHexRgb(hexA);
+  const [r2, g2, b2] = parseHexRgb(hexB);
+  const lr = srgbToLinear(r1) * (1 - t) + srgbToLinear(r2) * t;
+  const lg = srgbToLinear(g1) * (1 - t) + srgbToLinear(g2) * t;
+  const lb = srgbToLinear(b1) * (1 - t) + srgbToLinear(b2) * t;
+  return '#' + [linearToSrgb(lr), linearToSrgb(lg), linearToSrgb(lb)]
+    .map((n) => n.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase();
+}
+
+function hexToRgba(hex, alpha = 0.14) {
+  const [r, g, b] = parseHexRgb(hex);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 const SVG = {
   phone: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`,
   pin: `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>`,
@@ -1845,7 +1883,26 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const rootSurface = activeLayoutArchetype === 'cyber-3d' ? '#FFFFFF' : (activeLayoutArchetype === 'dark-luxury' ? '#141118' : p.surface);
   const rootText = effectiveDarkSurface ? '#FAF5E8' : (activeLayoutArchetype === 'clinical-portal' || activeLayoutArchetype === 'cyber-3d' ? '#0F172A' : p.text);
   const rootMuted = effectiveDarkSurface ? '#CBD5E1' : '#475569';
-  const showThreeStepGuide = activeLayoutArchetype === 'clinical-portal' || activeLayoutArchetype === 'zigzag-suites';
+  const effectivePrimaryHex = effectiveDarkSurface && p.primary === '#1e3a8a' ? '#b45309' : p.primary;
+  const primaryTintHex = mixSpectralPigmentHex(effectivePrimaryHex, effectiveDarkSurface ? '#0B090D' : '#FFFFFF', effectiveDarkSurface ? 0.78 : 0.90);
+  const primaryDeepHex = mixSpectralPigmentHex(effectivePrimaryHex, '#090D16', 0.36);
+  const hairlineCss = effectiveDarkSurface ? hexToRgba(p.accent || '#D4AF37', 0.30) : hexToRgba(effectivePrimaryHex, 0.16);
+  const specularCss = effectiveDarkSurface ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.82)';
+
+  // Strictly Vertical-Locked Niche Craft Activation (MS6 / UI-51)
+  const isLiquidGlassVertical = ['jewellery', 'silk_sarees_handloom', 'boutique', 'perfume_cosmetics', 'tech', 'dental_optical', 'healthcare', 'wellness_advisory', 'salon', 'pharmacy_diagnostic_lab'].includes(recipe.vertical);
+  const isAnatomyVertical = ['healthcare', 'dental_optical', 'pharmacy_diagnostic_lab', 'tech', 'education', 'industrial', 'home_trades', 'building_materials_hardware', 'solar_cctv_power', 'parcel_courier_logistics', 'legal_finance', 'automotive'].includes(recipe.vertical);
+  const isTegakiLooseleafVertical = ['bakery', 'deli_sub_cafe', 'indian_sweets_mithai', 'restaurant', 'catering_events_food', 'florist', 'handicrafts_gifts', 'pet_veterinary', 'wedding_photography_events'].includes(recipe.vertical) || (recipe.vertical === 'education' && clinicalSubtype === 'academic');
+  const isMapPosterVertical = ['real_estate_interior', 'travel_tourism', 'hospitality', 'restaurant', 'deli_sub_cafe', 'indian_sweets_mithai', 'catering_events_food', 'events_signage_media'].includes(recipe.vertical);
+  const bodyTexCls = ['silk_sarees_handloom', 'jewellery', 'boutique', 'perfume_cosmetics'].includes(recipe.vertical)
+    ? 'vims-tex-weave'
+    : (['bakery', 'deli_sub_cafe', 'indian_sweets_mithai', 'restaurant', 'florist', 'handicrafts_gifts'].includes(recipe.vertical)
+        ? 'vims-tex-dots'
+        : 'vims-tex-grid');
+  const tegakiFlourishSvg = isTegakiLooseleafVertical
+    ? `<svg class="w-28 h-3 mt-1 opacity-80" viewBox="0 0 120 12" fill="none" aria-hidden="true"><path d="M2 8.5C28 2.5 64 2 118 7.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M18 10.5C44 6.5 76 6.2 104 9.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity="0.55"/></svg>`
+    : '';
+  const showThreeStepGuide = isAnatomyVertical || activeLayoutArchetype === 'clinical-portal' || activeLayoutArchetype === 'zigzag-suites';
 
   const renderHotelZigzagGlassHero = () => `
     <section data-hero-mode="hotel-zigzag-glass" data-archetype="${designArchetype}" class="relative w-full overflow-hidden">
@@ -2533,20 +2590,22 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       </section>`;
   } else if (recipe.vertical === 'indian_sweets_mithai' || recipe.vertical === 'bakery' || recipe.vertical === 'deli_sub_cafe' || recipe.vertical === 'restaurant') {
     signatureIndustryBandHtml = `
-      <section data-creative-signature="culinary_craft" class="relative overflow-hidden py-12 md:py-16 px-5 sm:px-8" style="background:linear-gradient(135deg, color-mix(in srgb, var(--primary) 9%, var(--bg)) 0%, var(--bg) 100%);">
+      <section data-creative-signature="culinary_craft" ${isTegakiLooseleafVertical ? 'data-niche-craft="tegaki-looseleaf"' : ''} class="relative overflow-hidden py-12 md:py-16 px-5 sm:px-8 vims-tex-dots" style="background:linear-gradient(135deg, var(--primary-tint) 0%, var(--bg) 100%);">
         <div class="max-w-7xl mx-auto">
           <div class="flex flex-wrap items-end justify-between gap-4 mb-8">
             <div>
               <div class="text-[11px] font-extrabold uppercase tracking-[0.2em] mb-1.5" style="color:var(--primary);">✦ FRESH KITCHEN CRAFT • DAILY BATCHES</div>
               <h2 class="text-2xl sm:text-3xl font-bold" style="font-family:var(--font-head); color:var(--text);">Signature House Specialties</h2>
+              ${tegakiFlourishSvg ? `<div style="color:var(--accent);">${tegakiFlourishSvg}</div>` : ''}
             </div>
-            <span class="px-3.5 py-1.5 rounded-full text-xs font-extrabold border bg-white/80 backdrop-blur-sm" style="border-color:color-mix(in srgb, var(--primary) 25%, transparent); color:var(--primary);">Freshly Prepared Every Day in ${esc(cityShort)}</span>
+            <span class="px-3.5 py-1.5 rounded-full text-xs font-extrabold border bg-white/85 backdrop-blur-sm" style="border-color:var(--hairline); color:var(--primary);">Freshly Prepared Every Day in ${esc(cityShort)}</span>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
             ${offerings.slice(0, 3).map((it, idx) => `
-              <div onclick="openItemModal(${idx})" class="group cursor-pointer rounded-3xl bg-white/90 backdrop-blur-md border border-black/5 p-3 shadow-[0_18px_45px_-14px_rgba(15,23,42,0.12)] hover:-translate-y-1.5 transition duration-400">
-                <div class="aspect-[16/10] rounded-2xl overflow-hidden relative mb-3.5">
+              <div onclick="openItemModal(${idx})" class="group cursor-pointer relative bg-white/95 backdrop-blur-md vims-hairline-card hover:-translate-y-1.5 transition duration-400" style="border-radius:var(--r-outer);padding:var(--pad-card);">
+                <div class="overflow-hidden relative mb-3.5 aspect-[16/10]" style="border-radius:var(--r-inner);">
                   ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" />` : ''}
+                  ${isTegakiLooseleafVertical ? `<span class="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-md bg-amber-50/95 border border-amber-300/60 text-amber-900 text-[10px] font-extrabold shadow-xs">Chef Pick · 0${idx + 1}</span>` : ''}
                 </div>
                 <div class="px-2 pb-2">
                   <div class="flex items-center justify-between gap-2 mb-1">
@@ -2564,21 +2623,22 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   } else {
     // Modern 2026 Glassmorphism Editorial Spotlight Band for Wellness, Healthcare, Florist, Musical, Tech, Real Estate, Industrial, etc.
     signatureIndustryBandHtml = `
-      <section data-creative-signature="${esc(recipe.vertical)}" class="relative overflow-hidden py-12 md:py-16 px-5 sm:px-8">
-        <div class="max-w-7xl mx-auto rounded-[32px] p-7 sm:p-10 text-white relative overflow-hidden shadow-[0_28px_70px_-18px_rgba(15,23,42,0.32)]" style="background:radial-gradient(circle at 12% 20%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 45%), linear-gradient(135deg, var(--dark) 0%, color-mix(in srgb, var(--primary) 62%, #070b14) 100%);">
+      <section data-creative-signature="${esc(recipe.vertical)}" ${isLiquidGlassVertical ? 'data-niche-craft="liquid-glass"' : (isTegakiLooseleafVertical ? 'data-niche-craft="tegaki-looseleaf"' : '')} class="relative overflow-hidden py-12 md:py-16 px-5 sm:px-8">
+        <div class="max-w-7xl mx-auto p-7 sm:p-10 text-white relative overflow-hidden shadow-[0_28px_70px_-18px_rgba(15,23,42,0.32)]" style="border-radius:var(--r-outer);background:radial-gradient(circle at 12% 20%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 45%), linear-gradient(135deg, var(--dark) 0%, var(--primary-deep) 100%);">
           <div class="flex flex-wrap items-end justify-between gap-4 mb-8 relative z-10">
             <div>
               <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/12 border border-white/20 text-amber-300 text-[10.5px] font-extrabold uppercase tracking-[0.18em] mb-2.5">
                 ✦ CURATED FLAGSHIP EXPERIENCE • ${esc(cityShort.toUpperCase())}
               </div>
               <h2 class="text-2xl sm:text-3xl font-bold text-white" style="font-family:var(--font-head);">Crafted Specifically for ${esc(lead.businessName)}</h2>
+              ${tegakiFlourishSvg ? `<div class="text-amber-300">${tegakiFlourishSvg}</div>` : ''}
             </div>
             <button type="button" onclick="switchSitePage('contact')" class="px-5 py-2.5 rounded-full bg-white text-slate-950 text-xs font-extrabold shadow-lg hover:bg-slate-100 transition">Book Priority Desk →</button>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-5 relative z-10">
             ${offerings.slice(0, 3).map((it, idx) => `
-              <div onclick="openItemModal(${idx})" class="group cursor-pointer rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] backdrop-blur-md border border-white/15 p-3 transition duration-300">
-                <div class="aspect-[16/10] rounded-xl overflow-hidden mb-3 relative">
+              <div onclick="openItemModal(${idx})" class="group cursor-pointer bg-white/[0.08] hover:bg-white/[0.14] backdrop-blur-md border border-white/15 transition duration-300" style="border-radius:var(--r-outer);padding:var(--pad-card);box-shadow:inset 0 1px 0 rgba(255,255,255,0.22);">
+                <div class="aspect-[16/10] overflow-hidden mb-3 relative" style="border-radius:var(--r-inner);">
                   ${it.photo ? `<img src="${esc(it.photo)}" alt="${esc(it.title)}" class="w-full h-full object-cover ${imgObjCls} group-hover:scale-105 transition duration-700" />` : ''}
                   <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-slate-950/75 text-amber-300 text-[10px] font-extrabold uppercase tracking-wider">0${idx + 1} · ${esc(it.tag)}</span>
                 </div>
@@ -2647,8 +2707,16 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       --bg: ${rootBg};
       --surface: ${rootSurface};
       --dark: ${p.dark};
-      --primary: ${effectiveDarkSurface && p.primary === '#1e3a8a' ? '#b45309' : p.primary};
+      --primary: ${effectivePrimaryHex};
+      --primary-tint: ${primaryTintHex};
+      --primary-deep: ${primaryDeepHex};
       --accent: ${p.accent};
+      --hairline: ${hairlineCss};
+      --specular: ${specularCss};
+      --space-unit: 8px;
+      --r-outer: 24px;
+      --r-inner: 14px;
+      --pad-card: 10px;
       --text: ${rootText};
       --muted: ${rootMuted};
       --font-head: ${p.fontHead};
@@ -2663,6 +2731,45 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       font-family: var(--font-body);
       overflow-x: hidden;
       -webkit-font-smoothing: antialiased;
+    }
+    /* MS7 / UI-52: Pure-CSS css-doodle inspired geometric surface textures (Zero image bloat) */
+    .vims-tex-grid {
+      background-image:
+        linear-gradient(to right, rgba(15, 23, 42, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(15, 23, 42, 0.03) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+    .vims-tex-weave {
+      background-image: repeating-linear-gradient(
+        135deg,
+        rgba(180, 83, 9, 0.03) 0px,
+        rgba(180, 83, 9, 0.03) 1px,
+        transparent 1px,
+        transparent 18px
+      );
+    }
+    .vims-tex-dots {
+      background-image: radial-gradient(rgba(15, 23, 42, 0.05) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    .vims-hairline-card {
+      border: 1px solid var(--hairline);
+      box-shadow: inset 0 1px 0 var(--specular), 0 14px 36px -14px rgba(15, 23, 42, 0.09);
+    }
+    .vims-liquid-glass {
+      background: linear-gradient(135deg, rgba(255,255,255,0.78) 0%, rgba(255,255,255,0.52) 100%);
+      backdrop-filter: blur(18px) saturate(165%);
+      -webkit-backdrop-filter: blur(18px) saturate(165%);
+      border: 1px solid rgba(255,255,255,0.65);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 20px 44px -16px rgba(15,23,42,0.14);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
     }
     .official-logo {
       max-height: 46px;
@@ -2842,7 +2949,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     }
   </style>
 </head>
-<body>
+<body class="${bodyTexCls}" ${isLiquidGlassVertical ? 'data-liquid-glass="true"' : ''}>
   ${showTopUtilityBar ? `
   <!-- Top Executive Utility Bar (Clinical & B2B Archetypes Only) -->
   <div class="no-print text-white/85 text-[11.5px] py-2 px-4 sm:px-7 border-b border-white/10" style="background:var(--dark);">
@@ -2860,7 +2967,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   ` : ''}
 
   <!-- Skill 08: UNBREAKABLE 72px SINGLE-ROW STICKY GLASS HEADER -->
-  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-xl border-b border-slate-200/80 h-[72px] shadow-[0_4px_24px_-4px_rgba(15,23,42,0.06)]">
+  <header class="sticky top-0 z-40 ${isLiquidGlassVertical && !effectiveDarkSurface ? 'vims-liquid-glass' : 'bg-white/95 backdrop-blur-xl'} border-b border-slate-200/80 h-[72px] shadow-[0_4px_24px_-4px_rgba(15,23,42,0.06)]">
     <div class="max-w-7xl mx-auto px-4 sm:px-7 h-full flex items-center justify-between flex-nowrap gap-3">
       <a href="#home" onclick="switchSitePage('home');return false;" class="flex items-center gap-3 min-w-0 no-underline group">
         ${
@@ -3529,20 +3636,39 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       </div>
 
       ${showThreeStepGuide ? `
-        <div class="lg:col-span-6 bg-white rounded-3xl border border-slate-200/80 p-7 md:p-8 shadow-xs">
-          <div class="vims-eyebrow text-[11px] font-extrabold uppercase tracking-[0.18em] mb-2" style="color:var(--primary);">How We Serve You</div>
-          <h3 class="text-xl font-bold mb-6" style="font-family:var(--font-head);">Simple 3-Step Experience</h3>
-          <div class="space-y-5">
-            ${content.process.map((st) => `
-              <div class="flex items-start gap-4">
-                <div class="w-9 h-9 rounded-xl text-white font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5" style="background:var(--primary);">${esc(st.step)}</div>
-                <div>
-                  <h4 class="text-sm font-extrabold text-slate-900 mb-1">${esc(st.title)}</h4>
-                  <p class="text-xs sm:text-sm leading-relaxed" style="color:var(--muted);">${esc(st.desc)}</p>
-                </div>
-              </div>
-            `).join('')}
+        <div class="lg:col-span-6 ${isLiquidGlassVertical ? 'vims-liquid-glass' : 'bg-white'} vims-hairline-card p-7 md:p-8" style="border-radius:var(--r-outer);" ${isAnatomyVertical ? 'data-niche-craft="anatomy-diagram"' : ''}>
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="vims-eyebrow text-[11px] font-extrabold uppercase tracking-[0.18em]" style="color:var(--primary);">${isAnatomyVertical ? 'Interactive Architecture Flow' : 'How We Serve You'}</div>
+            ${isAnatomyVertical ? '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border" style="background:var(--primary-tint);color:var(--primary);border-color:var(--hairline);">Tap Step to Inspect</span>' : ''}
           </div>
+          <h3 class="text-xl font-bold mb-5 text-slate-900" style="font-family:var(--font-head);">${isAnatomyVertical ? `${esc(lead.businessName)} • Process Blueprint` : 'Simple 3-Step Experience'}</h3>
+          ${isAnatomyVertical ? `
+            <div class="grid grid-cols-3 gap-2 mb-5 relative">
+              ${content.process.map((st, idx) => `
+                <button type="button" data-anatomy-btn="${idx}" onclick="selectAnatomyStage(${idx})" class="anatomy-node text-left p-3 rounded-2xl border transition ${idx === 0 ? 'text-white shadow-md' : 'bg-white text-slate-800 hover:bg-slate-50'}" style="border-color:${idx === 0 ? 'var(--primary)' : 'var(--hairline)'};background:${idx === 0 ? 'var(--primary)' : '#ffffff'};">
+                  <div class="text-[10px] font-extrabold uppercase tracking-wider opacity-85">STAGE ${esc(st.step)}</div>
+                  <div class="text-xs font-extrabold mt-0.5 line-clamp-2">${esc(st.title)}</div>
+                </button>
+              `).join('')}
+            </div>
+            <div id="anatomy-detail-card" class="rounded-2xl p-5 border bg-slate-50/95" style="border-color:var(--hairline);">
+              <div id="anatomy-detail-step" class="text-[10.5px] font-extrabold uppercase tracking-wider mb-1" style="color:var(--primary);">STEP ${esc(content.process[0]?.step || '01')} VERIFIED WORKFLOW</div>
+              <h4 id="anatomy-detail-title" class="text-base font-extrabold text-slate-900 mb-1.5">${esc(content.process[0]?.title || '')}</h4>
+              <p id="anatomy-detail-desc" class="text-xs sm:text-sm leading-relaxed text-slate-600">${esc(content.process[0]?.desc || '')}</p>
+            </div>
+          ` : `
+            <div class="space-y-5">
+              ${content.process.map((st) => `
+                <div class="flex items-start gap-4">
+                  <div class="w-9 h-9 rounded-xl text-white font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5" style="background:var(--primary);">${esc(st.step)}</div>
+                  <div>
+                    <h4 class="text-sm font-extrabold text-slate-900 mb-1">${esc(st.title)}</h4>
+                    <p class="text-xs sm:text-sm leading-relaxed" style="color:var(--muted);">${esc(st.desc)}</p>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
         </div>
       ` : `
         <div class="lg:col-span-5 rounded-3xl overflow-hidden border border-slate-200/80 shadow-lg bg-slate-100 aspect-[4/3] relative">
@@ -3630,6 +3756,16 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         <a href="${esc(lead.mapsUrl || `https://www.google.com/maps/search/?api=1&query=${mapQuery}`)}" target="_blank" rel="noopener" class="no-print inline-flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition">
           ${SVG.pin} <span>Open Turn-by-Turn Directions in Google Maps ↗</span>
         </a>
+        ${isMapPosterVertical ? `
+          <div data-niche-craft="map-to-poster" class="no-print mt-4 rounded-2xl p-4 bg-white/10 border border-white/20 backdrop-blur-md">
+            <div class="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-white/15">
+              <span class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-amber-300">CITY ATLAS POSTER CARD</span>
+              <span class="text-[10px] font-bold text-white/75">${esc(loc.schemaCountry)} · ${esc(cityShort)}</span>
+            </div>
+            <div class="text-sm font-extrabold text-white tracking-tight">${esc(cityShort)} Landmark Precinct</div>
+            <div class="text-xs text-white/80 mt-0.5 truncate">${esc(fullStreetAddress)}</div>
+          </div>
+        ` : ''}
       </div>
 
       <div class="lg:col-span-7 p-7 sm:p-10 bg-white text-slate-900">
@@ -3685,7 +3821,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         </div>
         <div class="no-print mt-3">
           <button type="button" onclick="openRazorpayPayModal()" class="w-full py-3.5 px-6 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs sm:text-sm shadow-md transition inline-flex items-center justify-center gap-2">
-            <span>💳 Pay Online via Razorpay (UPI / Card / NetBanking)</span>
+            ${SVG.card} <span>Pay Online via Razorpay (UPI / Card / NetBanking)</span>
           </button>
         </div>
         <div id="f-feedback" class="hidden mt-4 p-4 rounded-xl text-xs font-bold"></div>
@@ -3738,7 +3874,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           <div class="break-all">${esc(displayEmail)}</div>
         </div>
         <div class="no-print flex flex-wrap gap-2">
-          <button type="button" onclick="openRazorpayPayModal()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">💳 Pay Online</button>
+          <button type="button" onclick="openRazorpayPayModal()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold inline-flex items-center gap-1.5">${SVG.card} <span>Pay Online</span></button>
           <button type="button" onclick="printBrochure()" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold">Brochure PDF</button>
         </div>
       </div>
@@ -3808,8 +3944,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           <div id="cart-feedback" class="hidden mt-3 p-3 rounded-xl text-xs font-bold"></div>
         </div>
         <div class="pt-4 border-t border-slate-200 mt-4 space-y-2.5">
-          <button type="button" id="cart-rzp-btn" onclick="payCartWithRazorpay()" class="w-full py-3.5 px-5 rounded-xl text-white text-xs font-extrabold shadow-lg hover:opacity-95 transition" style="background:var(--primary);">
-            💳 Pay Online via Razorpay →
+          <button type="button" id="cart-rzp-btn" onclick="payCartWithRazorpay()" class="w-full py-3.5 px-5 rounded-xl text-white text-xs font-extrabold shadow-lg hover:opacity-95 transition inline-flex items-center justify-center gap-2" style="background:var(--primary);">
+            ${SVG.card} <span>Pay Online via Razorpay →</span>
           </button>
           <button type="button" id="cart-checkout-btn" onclick="submitSiteCartOrder()" class="w-full py-2.5 px-5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-bold transition">
             Place Order (Pay on Delivery / Invoice) →
@@ -3877,8 +4013,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           <button type="button" id="m-enq-btn" class="flex-1 py-3 px-4 rounded-xl text-white text-xs font-extrabold shadow-md hover:opacity-95 transition" style="background:var(--primary);">
             ${lead._activeBackend.hasCommerceCart ? '+ Add to Order Cart' : 'Order / Enquire About This →'}
           </button>
-          <button type="button" id="m-rzp-btn" onclick="closeItemModal(); openRazorpayPayModal(document.getElementById('m-title').textContent)" class="py-3 px-4 rounded-xl bg-slate-900 text-white text-xs font-extrabold hover:bg-slate-800">
-            💳 Pay Online
+          <button type="button" id="m-rzp-btn" onclick="closeItemModal(); openRazorpayPayModal(document.getElementById('m-title').textContent)" class="py-3 px-4 rounded-xl bg-slate-900 text-white text-xs font-extrabold hover:bg-slate-800 inline-flex items-center gap-1.5">
+            ${SVG.card} <span>Pay Online</span>
           </button>
           <a href="tel:${esc(dialDigits)}" class="py-3 px-4 rounded-xl border border-slate-200 text-slate-800 text-xs font-bold hover:bg-slate-50">
             Call Desk
@@ -3902,10 +4038,14 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
 
   <!-- Unobstructed 2026 Design: Direct WhatsApp & Call Desk live in Header, Hero & Footer (zero floating corner overlays!) -->
 
-  <!-- Official Razorpay Checkout SDK + Lightweight Slider/Lightbox (Zero Heavy Scroll Hijackers!) -->
+  <!-- Official Razorpay Checkout SDK + Lightweight Slider/Lightbox (+ Conditional GSAP ScrollTrigger!) -->
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/glightbox/dist/js/glightbox.min.js"></script>
+  ${recipe.enableGsapReveal ? `
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
+  ` : ''}
   <script>
     const SITE_SLUG = "${esc(lead.slug)}";
     const WA_DIGITS = "${esc(waDigits)}";
@@ -4230,7 +4370,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         },
         fb,
         btn,
-        '💳 Pay Online via Razorpay →',
+        'Pay Online via Razorpay →',
         function () {
           SITE_CART.length = 0;
           const bdg = document.getElementById('cart-badge-count');
@@ -4732,46 +4872,79 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       GLightbox({ selector: '.glightbox', touchNavigation: true, loop: true });
     }
 
-    // Zero-Jank GPU IntersectionObserver Reveal (0 scroll listeners on main thread!)
-    if ('IntersectionObserver' in window && ${recipe.enableGsapReveal ? 'true' : 'false'}) {
-      const revealEls = document.querySelectorAll('.gsap-reveal');
-      revealEls.forEach((el) => {
-        el.style.transition = 'opacity 0.38s ease-out, transform 0.38s ease-out';
+    const ANATOMY_STAGES = ${JSON.stringify(content.process || [])};
+    function selectAnatomyStage(idx) {
+      const stage = ANATOMY_STAGES[idx || 0];
+      if (!stage) return;
+      document.querySelectorAll('.anatomy-node').forEach((btn, i) => {
+        const active = i === Number(idx);
+        btn.style.background = active ? 'var(--primary)' : '#ffffff';
+        btn.style.borderColor = active ? 'var(--primary)' : 'var(--hairline)';
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('text-slate-800', !active);
+        btn.classList.toggle('shadow-md', active);
       });
-      const io = new IntersectionObserver((entries) => {
-        entries.forEach((en) => {
-          if (en.isIntersecting) {
-            en.target.style.opacity = '1';
-            en.target.style.transform = 'translateY(0)';
-            io.unobserve(en.target);
-          }
-        });
-      }, { threshold: 0.06 });
-      revealEls.forEach((el) => io.observe(el));
+      const stepEl = document.getElementById('anatomy-detail-step');
+      const titleEl = document.getElementById('anatomy-detail-title');
+      const descEl = document.getElementById('anatomy-detail-desc');
+      if (stepEl) stepEl.textContent = 'STEP ' + (stage.step || ('0' + (Number(idx) + 1))) + ' VERIFIED WORKFLOW';
+      if (titleEl) titleEl.textContent = stage.title || '';
+      if (descEl) descEl.textContent = stage.desc || '';
     }
 
-    if ('IntersectionObserver' in window) {
-      const counterEls = document.querySelectorAll('[data-counter-target]');
-      if (counterEls.length) {
-        const cio = new IntersectionObserver((entries) => {
-          entries.forEach((en) => {
-            if (!en.isIntersecting) return;
-            const target = parseInt(en.target.getAttribute('data-counter-target'), 10) || 0;
-            const start = Math.max(0, Math.floor(target * 0.2));
-            let cur = start;
-            const step = Math.max(1, Math.ceil((target - start) / 18));
-            const tick = () => {
-              cur = Math.min(target, cur + step);
-              en.target.textContent = String(cur);
-              if (cur < target) requestAnimationFrame(tick);
-            };
-            requestAnimationFrame(tick);
-            cio.unobserve(en.target);
+    // Zero-Jank Reduced-Motion-Safe GSAP ScrollTrigger + IntersectionObserver Reveal
+    const prefersReducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    window.addEventListener('DOMContentLoaded', () => {
+      if (!prefersReducedMotion && ${recipe.enableGsapReveal ? 'true' : 'false'} && typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
+        try {
+          gsap.registerPlugin(ScrollTrigger);
+          gsap.utils.toArray('.gsap-reveal').forEach((sec) => {
+            gsap.fromTo(sec, { y: 12, opacity: 0.94 }, {
+              y: 0, opacity: 1, duration: 0.45, ease: 'power2.out', clearProps: 'transform,opacity',
+              scrollTrigger: { trigger: sec, start: 'top 90%', once: true }
+            });
           });
-        }, { threshold: 0.25 });
-        counterEls.forEach((el) => cio.observe(el));
+        } catch (e) {}
+      } else if ('IntersectionObserver' in window && ${recipe.enableGsapReveal ? 'true' : 'false'} && !prefersReducedMotion) {
+        const revealEls = document.querySelectorAll('.gsap-reveal');
+        revealEls.forEach((el) => {
+          el.style.transition = 'opacity 0.38s ease-out, transform 0.38s ease-out';
+        });
+        const io = new IntersectionObserver((entries) => {
+          entries.forEach((en) => {
+            if (en.isIntersecting) {
+              en.target.style.opacity = '1';
+              en.target.style.transform = 'translateY(0)';
+              io.unobserve(en.target);
+            }
+          });
+        }, { threshold: 0.06 });
+        revealEls.forEach((el) => io.observe(el));
       }
-    }
+
+      if ('IntersectionObserver' in window && !prefersReducedMotion) {
+        const counterEls = document.querySelectorAll('[data-counter-target]');
+        if (counterEls.length) {
+          const cio = new IntersectionObserver((entries) => {
+            entries.forEach((en) => {
+              if (!en.isIntersecting) return;
+              const target = parseInt(en.target.getAttribute('data-counter-target'), 10) || 0;
+              const start = Math.max(0, Math.floor(target * 0.2));
+              let cur = start;
+              const step = Math.max(1, Math.ceil((target - start) / 18));
+              const tick = () => {
+                cur = Math.min(target, cur + step);
+                en.target.textContent = String(cur);
+                if (cur < target) requestAnimationFrame(tick);
+              };
+              requestAnimationFrame(tick);
+              cio.unobserve(en.target);
+            });
+          }, { threshold: 0.25 });
+          counterEls.forEach((el) => cio.observe(el));
+        }
+      }
+    });
   </script>
 </body>
 </html>`;

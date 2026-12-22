@@ -89,7 +89,10 @@ const FRONTEND_54_SKILLS_VAULT = [
   { code: 'UI-47', ms: 'MS7', name: 'Crisp Medium Copy, Deduplicated Story & Equal Grid Layout Lock', repo: 'VIMS Quality Lock MS7' },
   { code: 'UI-48', ms: 'MS8', name: '10-Yr Senior Architect Live Chrome DOM Reviewer & Pattern-Locked Modifier', repo: 'VIMS Quality Lock MS8' },
   { code: 'UI-49', ms: 'MS9', name: 'Face-Safe Upper-Focal Image Framing (Zero Head/Face Cutoff) & Zero Broken Assets', repo: 'VIMS Quality Lock MS9' },
-  { code: 'UI-50', ms: 'MS9', name: 'Zero Text Overlap, Zero Word Cutoff & Live WCAG 4.5:1 Contrast Verification', repo: 'VIMS Quality Lock MS9' }
+  { code: 'UI-50', ms: 'MS9', name: 'Zero Text Overlap, Zero Word Cutoff & Live WCAG 4.5:1 Contrast Verification', repo: 'VIMS Quality Lock MS9' },
+  { code: 'UI-51', ms: 'MS6', name: 'Impeccable Editorial POV & Vertical-Locked Niche Craft (Liquid Glass / Anatomy / Tegaki / Looseleaf / MapToPoster)', repo: 'pbakaus/impeccable + VIMS MS6' },
+  { code: 'UI-52', ms: 'MS7', name: 'Spectral Pigment Harmony, Dimensional Radius Math & Pure-CSS Geometric Textures', repo: 'rvanwijnen/spectral.js + enesozturk/dimensional-drawing + css-doodle' },
+  { code: 'UI-53', ms: 'MS8', name: 'Mandatory Anti-Slop Design Audit (Zero Buzzwords, Zero CTA Emojis, Zero Default Slop Gradients)', repo: 'unslop + VIMS Senior Reviewer' }
 ];
 
 // ============================================================================
