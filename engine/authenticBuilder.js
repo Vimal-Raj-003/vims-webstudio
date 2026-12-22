@@ -22,9 +22,7 @@ const LOOSELEAF_TOKENS_CSS = (() => {
 })();
 const ANATOMY_ISO_CSS = (() => {
   try {
-    const raw = fs.readFileSync(path.join(__dirname, 'vendor', 'iso.css'), 'utf8');
-    // Include compact light/SVG rules only (~2.8 KB) without bloated global body resets
-    return raw.replace(/\/\*[\s\S]*?\*\//g, '').slice(0, 4200);
+    return fs.readFileSync(path.join(__dirname, 'vendor', 'iso.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').trim();
   } catch (e) {
     return '';
   }
@@ -1530,7 +1528,12 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   // Always re-evaluate vertical recipe using real crawled liveAuditData so wrong scanner guesses are corrected!
   const recipe = selectFrontendMicroserviceRecipe(lead);
   if (lead.category) {
-    lead.category = String(lead.category).replace(/(\bSpecialist\b\s*)+/gi, 'Specialist').replace(/^Auto-Match Industry Style\s*/i, '').trim();
+    lead.category = String(lead.category)
+      .replace(/(\bSpecialist\b\s*)+/gi, 'Specialist ')
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/^Auto-Match Industry Style\s*/i, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
   }
   const regNorm = String(lead.region || 'TN').toUpperCase().trim();
   if (
@@ -2797,7 +2800,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${esc(`${lead.businessName} — ${lead.category} in ${cityShort}`)}</title>
+  <title>${esc(`${lead.businessName} — ${String(lead.category || '').replace(/([a-z])([A-Z])/g, '$1 $2').trim()} in ${cityShort}`)}</title>
   <meta name="description" content="${esc(heroLeadCopy.slice(0, 160))}" />
   <link rel="icon" href="${esc(faviconHref)}" />
   <meta property="og:type" content="website" />
