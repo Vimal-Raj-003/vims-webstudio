@@ -1668,7 +1668,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     ? rawMeta
     : '';
   const heroLeadRaw = customEdits.intro || trimCrispCopy(cleanMetaDesc || content.intro, customEdits.compactCopy ? 140 : 240);
-  const heroLeadCopy = applyWordSwaps(heroLeadRaw);
+  const heroLeadCopy = applyWordSwaps(String(heroLeadRaw || '').replace(/([a-z])([A-Z])/g, '$1 $2'));
   const rawAboutCandidates = customEdits.aboutText
     ? [customEdits.aboutText]
     : (Array.isArray(content.aboutStory) && content.aboutStory.length
@@ -1882,33 +1882,31 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     }
     return `
       <div class="relative group">
-        <div class="absolute -inset-3 rounded-[34px] opacity-25 blur-2xl pointer-events-none transition duration-700 group-hover:opacity-40" style="background:linear-gradient(135deg, var(--primary), var(--accent));"></div>
-        <div class="relative p-1.5 rounded-[26px] shadow-[0_26px_64px_-14px_rgba(15,23,42,0.22)]" style="background:linear-gradient(135deg, color-mix(in srgb, var(--accent) 52%, rgba(255,255,255,0.85)), color-mix(in srgb, var(--primary) 32%, rgba(255,255,255,0.6)), color-mix(in srgb, var(--accent) 42%, rgba(255,255,255,0.85)));">
-          <div class="relative rounded-[21px] overflow-hidden ring-1 ring-white/40 bg-slate-900">
+        <div class="absolute -inset-3 rounded-[34px] opacity-20 blur-2xl pointer-events-none transition duration-700 group-hover:opacity-35" style="background:linear-gradient(135deg, var(--primary), var(--accent));"></div>
+        <div class="relative p-1.5 rounded-[26px] shadow-[0_24px_56px_-14px_rgba(15,23,42,0.18)] bg-white/90 border border-slate-200/80">
+          <div class="relative rounded-[21px] overflow-hidden bg-slate-900">
             <div class="swiper heroSwiper w-full ${aspect}">
               <div class="swiper-wrapper">
                 ${heroPhotos.map((ph) => `
                   <div class="swiper-slide relative">
                     <a href="${esc(ph.url)}" class="glightbox block w-full h-full" data-gallery="brand-gallery" data-description="${esc(ph.alt || lead.businessName)}">
                       <img src="${esc(ph.url)}" alt="${esc(ph.alt || lead.businessName)}" class="w-full h-full object-cover ${imgObjCls} transition duration-700 group-hover:scale-[1.04]" onerror="this.closest('.swiper-slide').style.display='none'" />
-                      <div class="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/10 to-transparent pointer-events-none"></div>
                     </a>
                   </div>
                 `).join('')}
               </div>
               <div class="swiper-pagination"></div>
             </div>
-            <!-- Floating Top-Left Luminous Glass Rating Pill -->
-            <div class="no-print absolute top-3.5 left-3.5 z-10 px-3.5 py-1.5 rounded-full bg-slate-950/80 backdrop-blur-md border border-white/25 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-lg pointer-events-none">
-              <span class="text-amber-400">★</span> <span>${esc(ratingNoStar)}</span>
+          </div>
+          <!-- Clean Trust & Hours Strip Below Photo Frame (Unobstructed Hero Photography!) -->
+          <div class="no-print mt-2.5 px-3.5 py-2.5 rounded-2xl bg-slate-50/95 border border-slate-200/80 flex flex-wrap items-center justify-between gap-2.5">
+            <div class="min-w-0 flex-1">
+              <div class="text-[10.5px] font-extrabold uppercase tracking-[0.1em] text-emerald-700 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> ${esc(loc.hoursLabel)}</div>
+              <div class="text-xs font-bold text-slate-900 truncate mt-0.5">${esc(lead.businessName)} • ${esc(cityShort)}</div>
             </div>
-            <!-- Floating Bottom Frosted Dark Glass Concierge Pill (100% WCAG AAA White & Mint Contrast!) -->
-            <div class="no-print absolute bottom-3.5 left-3.5 right-3.5 z-10 px-4 py-3 rounded-2xl bg-slate-950/82 backdrop-blur-md border border-white/20 shadow-2xl flex items-center justify-between gap-3 pointer-events-none">
-              <div class="min-w-0">
-                <div class="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-emerald-300 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> ${esc(loc.hoursLabel)}</div>
-                <div class="text-xs font-bold text-white truncate mt-0.5">${esc(lead.businessName)} • ${esc(cityShort)}</div>
-              </div>
-              <span class="px-3 py-1.5 rounded-full text-[11px] font-extrabold text-white shrink-0 border border-white/20 shadow-sm" style="background:var(--primary);">Priority Desk</span>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-900 text-[11px] font-extrabold"><span class="text-amber-500">★</span> ${esc(ratingNoStar)}</span>
+              <span class="px-3 py-1 rounded-full text-[11px] font-extrabold text-white" style="background:var(--primary);">Priority Desk</span>
             </div>
           </div>
         </div>
@@ -1979,7 +1977,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const clinicalSubtype = p.clinicalSubtype || recipe.clinicalSubtype || (recipe.vertical === 'education' ? 'academic' : 'medical');
   const ARCHETYPE_SURFACE_MAP = {
     'zigzag-suites': 'glassmorphic-luxury',
-    'bento-showcase': (recipe.vertical === 'boutique' || recipe.vertical === 'silk_sarees_handloom') ? 'editorial-lookbook' : 'soft-botanical-petal',
+    'bento-showcase': recipe.vertical === 'florist' ? 'soft-botanical-petal' : (recipe.vertical === 'bakery' || recipe.vertical === 'indian_sweets_mithai' ? 'warm-artisan-bakery' : 'editorial-lookbook'),
     'compact-store-4col': 'crisp-ecommerce-clean',
     'menu-board': 'warm-artisan-bakery',
     'dark-luxury': 'heritage-luxury',
@@ -1994,7 +1992,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   const rootBg = activeLayoutArchetype === 'cyber-3d' ? '#F5F7FF' : (activeLayoutArchetype === 'dark-luxury' ? '#0B090D' : (effectiveDarkSurface ? '#0B090D' : p.bg));
   const rootSurface = activeLayoutArchetype === 'cyber-3d' ? '#FFFFFF' : (activeLayoutArchetype === 'dark-luxury' ? '#141118' : p.surface);
   const rootText = effectiveDarkSurface ? '#FAF5E8' : (activeLayoutArchetype === 'clinical-portal' || activeLayoutArchetype === 'cyber-3d' ? '#0F172A' : p.text);
-  const rootMuted = effectiveDarkSurface ? '#CBD5E1' : '#475569';
+  const rootMuted = effectiveDarkSurface ? '#CBD5E1' : '#334155';
   const effectivePrimaryHex = effectiveDarkSurface && p.primary === '#1e3a8a' ? '#b45309' : p.primary;
   const primaryTintHex = mixSpectralPigmentHex(effectivePrimaryHex, effectiveDarkSurface ? '#0B090D' : '#FFFFFF', effectiveDarkSurface ? 0.78 : 0.90);
   const primaryDeepHex = mixSpectralPigmentHex(effectivePrimaryHex, '#090D16', 0.36);
@@ -2077,8 +2075,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     </section>`;
 
   const renderBentoLookbookHero = () => {
-    const isSalonMode = activeSurfaceMode === 'luxe-studio-soft';
-    const isFloristMode = activeSurfaceMode === 'soft-botanical-petal';
+    const isSalonMode = recipe.vertical === 'salon' && activeSurfaceMode === 'luxe-studio-soft';
+    const isFloristMode = recipe.vertical === 'florist';
     return `
     <section data-hero-mode="bento-lookbook" data-archetype="${designArchetype}" class="py-10 sm:py-14 px-5 sm:px-8 border-b border-black/5" style="background:linear-gradient(135deg, var(--bg) 0%, color-mix(in srgb, var(--primary) 6%, #ffffff) 100%);">
       <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
@@ -2814,6 +2812,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/glightbox/dist/css/glightbox.min.css" />
   <style>
+    ${isTegakiLooseleafVertical ? LOOSELEAF_TOKENS_CSS : ''}
+    ${isAnatomyVertical ? ANATOMY_ISO_CSS : ''}
     :root {
       --bg: ${rootBg};
       --surface: ${rootSurface};
@@ -2843,8 +2843,6 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       overflow-x: hidden;
       -webkit-font-smoothing: antialiased;
     }
-    ${isTegakiLooseleafVertical ? LOOSELEAF_TOKENS_CSS : ''}
-    ${isAnatomyVertical ? ANATOMY_ISO_CSS : ''}
     /* Pure-CSS lightweight textures + Reduced-Motion + Anatomy / Looseleaf micro-craft */
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -3125,7 +3123,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             ${SVG.cart} <span id="hdr-cart-badge-count">0</span>
           </button>
         ` : ''}
-        <button type="button" onclick="switchSitePage('contact')" class="hidden lg:inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-white text-xs font-bold shadow-md hover:opacity-95 whitespace-nowrap transition" style="background:linear-gradient(135deg, var(--primary), var(--accent));">
+        <button type="button" onclick="switchSitePage('contact')" class="hidden lg:inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-white text-xs font-bold shadow-md hover:opacity-95 whitespace-nowrap transition" style="background:var(--primary);">
           ${SVG.phone} <span data-i18n-ta="தொடர்பு கொள்ள">Enquire Now</span>
         </button>
         <button type="button" id="mob-menu-btn" onclick="toggleMobileDrawer(true)" aria-label="Open Menu" class="lg:hidden w-10 h-10 rounded-full border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-800">
