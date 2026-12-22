@@ -231,6 +231,12 @@ function extractFullAddressFromHtml(html) {
   return '';
 }
 
+const BROWSER_ERROR_TITLE_RE = /(?:this site can['’]?t be reached|404|403\s*forbidden|access denied|page not found|attention required|just a moment|server error|privacy error|err_|connection timed out|dns_probe|bad gateway|service unavailable)/i;
+
+function isBrowserErrorTitleOrHeading(str) {
+  return BROWSER_ERROR_TITLE_RE.test(String(str || '').trim());
+}
+
 function cleanText(str) {
   return String(str || '')
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
@@ -466,6 +472,7 @@ function extractParagraphsAndSections(html) {
       txt.length >= 55 &&
       txt.length <= 420 &&
       !/cookie|privacy policy|all rights reserved|copyright|designed by|powered by|javascript/i.test(txt) &&
+      !isBrowserErrorTitleOrHeading(txt) &&
       !paragraphs.includes(txt)
     ) {
       paragraphs.push(txt);
@@ -477,7 +484,13 @@ function extractParagraphsAndSections(html) {
   let hm;
   while ((hm = hRegex.exec(html)) !== null && headings.length < 14) {
     const txt = cleanText(hm[1]);
-    if (txt.length >= 3 && txt.length <= 75 && !/^(home|menu|welcome|links|quick links|contact us)$/i.test(txt) && !headings.includes(txt)) {
+    if (
+      txt.length >= 3 &&
+      txt.length <= 75 &&
+      !/^(home|menu|welcome|links|quick links|contact us)$/i.test(txt) &&
+      !isBrowserErrorTitleOrHeading(txt) &&
+      !headings.includes(txt)
+    ) {
       headings.push(txt);
     }
   }
@@ -608,8 +621,8 @@ async function collectFullBrandData(lead, { hostingerIp, baseDomain, useHeadless
   }
   const heroVideoUrl = (mediaVideos.find(v => v.kind === 'mp4')?.embedUrl) || (mediaVideos[0]?.embedUrl) || '';
 
-  const allParagraphs = [...(headlessData?.paragraphs || [])];
-  const allHeadings = [...(headlessData?.headings || [])];
+  const allParagraphs = [...(headlessData?.paragraphs || [])].filter(p => !isBrowserErrorTitleOrHeading(p));
+  const allHeadings = [...(headlessData?.headings || [])].filter(h => !isBrowserErrorTitleOrHeading(h));
   for (const pg of allPages) {
     const { paragraphs, headings } = extractParagraphsAndSections(pg.html);
     for (const p of paragraphs) if (!allParagraphs.includes(p)) allParagraphs.push(p);
@@ -635,9 +648,11 @@ async function collectFullBrandData(lead, { hostingerIp, baseDomain, useHeadless
     lead.businessName = ogSiteName;
   }
 
-  const pageTitle = headlessData?.title || (titleMatch ? cleanText(titleMatch[1]).slice(0, 100) : lead.businessName);
-  const metaDescription = metaDescMatch
-    ? cleanText(metaDescMatch[1]).slice(0, 260)
+  const rawPageTitle = headlessData?.title || (titleMatch ? cleanText(titleMatch[1]).slice(0, 100) : lead.businessName);
+  const pageTitle = (rawPageTitle && !isBrowserErrorTitleOrHeading(rawPageTitle)) ? rawPageTitle : lead.businessName;
+  const rawMetaDesc = metaDescMatch ? cleanText(metaDescMatch[1]).slice(0, 260) : '';
+  const metaDescription = (rawMetaDesc && !isBrowserErrorTitleOrHeading(rawMetaDesc))
+    ? rawMetaDesc
     : (allParagraphs[0] || `${lead.businessName} — ${lead.category} in ${lead.city}.`);
 
   const navItems = subpages
@@ -805,5 +820,6 @@ module.exports = {
   collectFullBrandData,
   getImageDimensions,
   isQualityProductOrShowcaseBuffer,
-  extractFullAddressFromHtml
+  extractFullAddressFromHtml,
+  isBrowserErrorTitleOrHeading
 };

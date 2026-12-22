@@ -10,7 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const { selectFrontendMicroserviceRecipe } = require('./vimsSkillEngine');
-const { isQualityProductOrShowcaseBuffer } = require('./brandExtractor');
+const { isQualityProductOrShowcaseBuffer, isBrowserErrorTitleOrHeading } = require('./brandExtractor');
 const spectral = require('./vendor/spectral.js');
 const MAPTOPOSTER_THEMES = require('./vendor/maptoposter-themes.json');
 const LOOSELEAF_TOKENS_CSS = (() => {
@@ -1357,8 +1357,9 @@ function buildHumanBrandContent(lead, recipe, cityShort, loc, cleanPhoneOverride
   ];
 
   if (bp) {
+    const safeBpHeadline = (bp.heroHeadline && !isBrowserErrorTitleOrHeading(bp.heroHeadline)) ? bp.heroHeadline : '';
     return {
-      headline: bp.heroHeadline || chosen.headline,
+      headline: safeBpHeadline || chosen.headline,
       intro: bp.heroSubcopy || chosen.intro,
       aboutStory: Array.isArray(bp.aboutStory) && bp.aboutStory.length ? bp.aboutStory : null,
       pillars: chosen.pillars,
@@ -1508,7 +1509,7 @@ function deduplicateParagraphs(list = [], maxCount = 2) {
 function extractRealWebsiteHeadline(lead, audit, fallbackHeadline) {
   const titleRaw = String(audit?.pageTitle || '').trim();
   const bizLower = String(lead?.businessName || '').toLowerCase().trim();
-  const isJunkHead = (s) => /403|404|error|just a moment|cloudflare|home\s*[-|]|@|https?:\/\/|\bwww\.|welcome|contact|login|cookie|copyright|follow us|subscribe|followers|subscribers/i.test(s);
+  const isJunkHead = (s) => isBrowserErrorTitleOrHeading(s) || /403|404|error|just a moment|cloudflare|home\s*[-|]|@|https?:\/\/|\bwww\.|welcome|contact|login|cookie|copyright|follow us|subscribe|followers|subscribers/i.test(s);
   if (titleRaw && titleRaw.length >= 10 && titleRaw.length <= 85 && !isJunkHead(titleRaw)) {
     const segments = titleRaw.split(/\s*[-|–—]\s*/).map(x => x.replace(/\.+$/, '').trim()).filter(Boolean);
     const cleaned = segments.slice(0, 2).join(' — ').trim();
@@ -1516,9 +1517,12 @@ function extractRealWebsiteHeadline(lead, audit, fallbackHeadline) {
       return cleaned;
     }
   }
-  const h0 = Array.isArray(audit?.extractedHeadings) ? String(audit.extractedHeadings[0] || '').trim() : '';
-  if (h0 && h0.length >= 10 && h0.length <= 68 && !isJunkHead(h0)) {
-    return `${h0.replace(/\.$/, '')} — ${lead.businessName}`;
+  const headings = Array.isArray(audit?.extractedHeadings) ? audit.extractedHeadings : [];
+  for (const rawH of headings) {
+    const hCand = String(rawH || '').trim();
+    if (hCand && hCand.length >= 10 && hCand.length <= 68 && !isJunkHead(hCand)) {
+      return `${hCand.replace(/\.$/, '')} — ${lead.businessName}`;
+    }
   }
   return fallbackHeadline;
 }
@@ -1581,7 +1585,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
     }
     return out.replace(/\s{2,}/g, ' ').trim();
   };
-  if (customEdits.headline) {
+  if (customEdits.headline && !isBrowserErrorTitleOrHeading(customEdits.headline)) {
     content.headline = customEdits.headline;
   }
   content.headline = applyWordSwaps(content.headline);
@@ -2876,6 +2880,17 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       border: 1px solid var(--hairline);
       box-shadow: inset 0 1px 0 var(--specular), 0 14px 36px -14px rgba(15, 23, 42, 0.09);
     }
+    .anatomy-node {
+      background-color: #ffffff;
+      border-color: var(--hairline);
+      color: #1e293b;
+    }
+    .anatomy-node.is-active {
+      background-color: var(--primary) !important;
+      border-color: var(--primary) !important;
+      color: #ffffff !important;
+      box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.22);
+    }
     .vims-liquid-glass {
       background: linear-gradient(135deg, rgba(255,255,255,0.78) 0%, rgba(255,255,255,0.52) 100%);
       backdrop-filter: blur(18px) saturate(165%);
@@ -3757,7 +3772,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             ${isAnatomyVertical ? `<div class="iso mb-4 rounded-2xl border p-3 bg-slate-50/80" data-theme="light" style="border-color:var(--hairline);">${buildAnatomyIsoSvg(content.process, effectivePrimaryHex, 0)}</div>` : ''}
             <div class="grid grid-cols-3 gap-2 mb-4 relative">
               ${content.process.map((st, idx) => `
-                <button type="button" data-anatomy-btn="${idx}" onclick="selectAnatomyStage(${idx})" class="anatomy-node text-left p-3 rounded-xl border transition ${idx === 0 ? 'text-white shadow-sm' : 'bg-white text-slate-800 hover:bg-slate-50'}" style="border-color:${idx === 0 ? 'var(--primary)' : 'var(--hairline)'};background:${idx === 0 ? 'var(--primary)' : '#ffffff'};">
+                <button type="button" data-anatomy-btn="${idx}" data-active="${idx === 0 ? 'true' : 'false'}" aria-pressed="${idx === 0 ? 'true' : 'false'}" onclick="selectAnatomyStage(${idx})" class="anatomy-node text-left p-3 rounded-xl border transition cursor-pointer ${idx === 0 ? 'is-active text-white shadow-md' : 'bg-white text-slate-800 hover:bg-slate-50'}" style="border-color:${idx === 0 ? 'var(--primary)' : 'var(--hairline)'};background-color:${idx === 0 ? 'var(--primary)' : '#ffffff'};color:${idx === 0 ? '#ffffff' : '#1e293b'};">
                   <div class="text-[10px] font-extrabold uppercase tracking-wider opacity-85">STAGE ${esc(st.step)}</div>
                   <div class="text-xs font-extrabold mt-0.5 line-clamp-2">${esc(st.title)}</div>
                 </button>
@@ -4986,24 +5001,34 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
 
     const ANATOMY_STAGES = ${JSON.stringify(content.process || [])};
     function selectAnatomyStage(idx) {
-      const stage = ANATOMY_STAGES[idx || 0];
+      const targetIdx = Math.max(0, Number(idx) || 0);
+      const stage = ANATOMY_STAGES[targetIdx] || ANATOMY_STAGES[0];
       if (!stage) return;
       document.querySelectorAll('.anatomy-node').forEach((btn, i) => {
-        const active = i === Number(idx);
-        btn.style.background = active ? 'var(--primary)' : '#ffffff';
+        const attrVal = btn.getAttribute('data-anatomy-btn');
+        const btnIdx = attrVal !== null ? Number(attrVal) : i;
+        const active = btnIdx === targetIdx;
+        btn.setAttribute('data-active', active ? 'true' : 'false');
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.style.backgroundColor = active ? 'var(--primary)' : '#ffffff';
         btn.style.borderColor = active ? 'var(--primary)' : 'var(--hairline)';
+        btn.style.color = active ? '#ffffff' : '#1e293b';
+        btn.classList.toggle('is-active', active);
         btn.classList.toggle('text-white', active);
-        btn.classList.toggle('text-slate-800', !active);
         btn.classList.toggle('shadow-md', active);
+        btn.classList.toggle('shadow-sm', active);
+        btn.classList.toggle('bg-white', !active);
+        btn.classList.toggle('text-slate-800', !active);
+        btn.classList.toggle('hover:bg-slate-50', !active);
       });
       document.querySelectorAll('.iso-svg .iso-solid').forEach((node, i) => {
-        if (i === Number(idx)) node.setAttribute('data-lit', '');
+        if (i === targetIdx) node.setAttribute('data-lit', '');
         else node.removeAttribute('data-lit');
       });
       const stepEl = document.getElementById('anatomy-detail-step');
       const titleEl = document.getElementById('anatomy-detail-title');
       const descEl = document.getElementById('anatomy-detail-desc');
-      if (stepEl) stepEl.textContent = 'STEP ' + (stage.step || ('0' + (Number(idx) + 1))) + ' VERIFIED WORKFLOW';
+      if (stepEl) stepEl.textContent = 'STEP ' + (stage.step || ('0' + (targetIdx + 1))) + ' VERIFIED WORKFLOW';
       if (titleEl) titleEl.textContent = stage.title || '';
       if (descEl) descEl.textContent = stage.desc || '';
     }

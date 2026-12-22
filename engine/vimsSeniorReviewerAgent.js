@@ -15,7 +15,7 @@ const path = require('path');
 const os = require('os');
 const https = require('https');
 const { spawn } = require('child_process');
-const { isQualityProductOrShowcaseBuffer, getImageDimensions } = require('./brandExtractor');
+const { isQualityProductOrShowcaseBuffer, getImageDimensions, isBrowserErrorTitleOrHeading } = require('./brandExtractor');
 const { selectFrontendMicroserviceRecipe, resolveAvailableAiKeys, persistLocalSiteAssets } = require('./vimsSkillEngine');
 const { analyzeBackendRecipe, TOP_10_BACKEND_SKILLS_REGISTRY } = require('./vimsBackendSkillEngine');
 const { analyzeSecurityRecipe, TOP_10_SECURITY_SKILLS_REGISTRY } = require('./vimsSecuritySkillEngine');
@@ -942,6 +942,31 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
     fixesApplied.push('Replaced scraped CTA headings and placeholder captions with clean vertical offerings.');
     needsRebuild = true;
   }
+  const hasCachedErrorTitle = Boolean(
+    isBrowserErrorTitleOrHeading(visibleNoScript) ||
+    isBrowserErrorTitleOrHeading(lead.liveAuditData?.pageTitle) ||
+    (Array.isArray(lead.liveAuditData?.extractedHeadings) && lead.liveAuditData.extractedHeadings.some((h) => isBrowserErrorTitleOrHeading(h))) ||
+    isBrowserErrorTitleOrHeading(lead.aiBlueprint?.heroHeadline) ||
+    isBrowserErrorTitleOrHeading(lead.siteCustomEdits?.headline)
+  );
+  if (hasCachedErrorTitle) {
+    if (lead.liveAuditData) {
+      if (isBrowserErrorTitleOrHeading(lead.liveAuditData.pageTitle)) lead.liveAuditData.pageTitle = lead.businessName || '';
+      if (Array.isArray(lead.liveAuditData.extractedHeadings)) {
+        lead.liveAuditData.extractedHeadings = lead.liveAuditData.extractedHeadings.filter((h) => !isBrowserErrorTitleOrHeading(h));
+      }
+      if (isBrowserErrorTitleOrHeading(lead.liveAuditData.metaDescription)) lead.liveAuditData.metaDescription = '';
+    }
+    if (lead.aiBlueprint && isBrowserErrorTitleOrHeading(lead.aiBlueprint.heroHeadline)) {
+      lead.aiBlueprint.heroHeadline = '';
+    }
+    if (lead.siteCustomEdits && isBrowserErrorTitleOrHeading(lead.siteCustomEdits.headline)) {
+      lead.siteCustomEdits.headline = '';
+    }
+    issuesDetected.push('Blocked browser/network error page title from Hero headline/title — restored clean vertical specialty headline.');
+    fixesApplied.push('Purged cached browser/HTTP error titles and restored vertical specialty Hero headline.');
+    needsRebuild = true;
+  }
   if (!isIndiaAuditReg && /Submit\s*&\s*Open WhatsApp|Mobile\s*\/\s*WhatsApp|UPI\s*\/\s*NetBanking/i.test(visibleNoScript)) {
     issuesDetected.push(`India-only label (WhatsApp / UPI) leaked onto ${regUpperAudit} regional website — localizing CTA & checkout labels.`);
     fixesApplied.push(`Enforced ${regUpperAudit} localization for phone inputs, form buttons, and checkout wording.`);
@@ -1203,8 +1228,11 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
       {
         id: 'FE-06',
         area: 'Frontend',
-        label: `Zero Dummy Phones, Generic Locations or Font Bloat (${postFontCount || 2} brand fonts loaded)`,
-        pass: !/\+91\s*98400\s*00000|\(214\)\s*555-0100|★\s*[0-9.]+\s*★|Official 2026|Direct Verified Entry|Tamil Nadu,\s*India|(\bSpecialist\b\s*){2,}/i.test(postVisible) && postFontCount <= 4
+        label: `Zero Dummy Phones, Browser Error Titles, Generic Locations or Font Bloat (${postFontCount || 2} brand fonts loaded)`,
+        pass: !/\+91\s*98400\s*00000|\(214\)\s*555-0100|★\s*[0-9.]+\s*★|Official 2026|Direct Verified Entry|Tamil Nadu,\s*India|(\bSpecialist\b\s*){2,}/i.test(postVisible) &&
+          !isBrowserErrorTitleOrHeading(postVisible) &&
+          !isBrowserErrorTitleOrHeading(curHtml.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '') &&
+          postFontCount <= 4
       },
       {
         id: 'FE-07',
@@ -1297,6 +1325,7 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
         pass: !/\b(unleash|elevate your|synergy|revolutionize|cutting-edge|game-changer|seamless solutions)\b/i.test(postVisible) &&
           !/<button\b[^>]*>[\s\S]{0,120}[🔓💳🚀🔥]/i.test(curHtml) &&
           !/Live Rendered Slider|\bHD View\b/i.test(postVisible) &&
+          !isBrowserErrorTitleOrHeading(postVisible) &&
           !/(?:collage|screen[-_]?shot|mockup|wireframe|template[-_]?preview)\.(?:png|jpe?g|webp)/i.test(curHtml) &&
           (/^(TN|IN)$/i.test(String(lead.region || 'TN').trim()) || !/Submit\s*&\s*Open WhatsApp|Mobile\s*\/\s*WhatsApp|UPI\s*\/\s*NetBanking/i.test(postVisible)) &&
           curHtml.includes('--r-outer:') &&
