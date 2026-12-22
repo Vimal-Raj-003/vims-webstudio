@@ -2802,7 +2802,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         return `
         <section data-hero-mode="${mode}" data-blueprint="${tag}" data-creative-signature="${tag}" class="w-full border-b border-slate-200/80" style="background:var(--bg);">
           <div class="max-w-7xl mx-auto px-5 sm:px-8 pt-8 pb-10">
-            <div class="rounded-3xl overflow-hidden shadow-2xl border border-slate-200/70 bg-slate-900 aspect-[21/9] max-h-[380px] mb-6 relative">
+            <div class="w-full rounded-3xl overflow-hidden shadow-2xl border border-slate-200/70 bg-slate-900 h-[280px] sm:h-[380px] mb-6 relative">
               ${hImg1 ? `<img src="${esc(hImg1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" />` : ''}
             </div>
             <div class="bg-white rounded-2xl border border-slate-200/90 p-6 sm:p-8 shadow-sm grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
@@ -2834,7 +2834,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
                 ${ctasClean}
               </div>
             </div>
-            ${hImg1 ? `<div class="mt-7 rounded-2xl overflow-hidden border border-slate-300/80 aspect-[21/9] max-h-[360px] bg-white"><img src="${esc(hImg1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" /></div>` : ''}
+            ${hImg1 ? `<div class="mt-7 w-full rounded-2xl overflow-hidden border border-slate-300/80 h-[260px] sm:h-[360px] bg-white"><img src="${esc(hImg1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" /></div>` : ''}
           </div>
         </section>`;
       case 'gallery_masonry': // BP-19 A24 Gallery Lookbook
