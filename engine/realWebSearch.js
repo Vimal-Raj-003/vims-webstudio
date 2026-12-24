@@ -478,11 +478,16 @@ async function discoverRealBusinessesFromWeb({ regionCode, stateHint = '', query
     : `${q} ${regionWord} famous hotels hospitals showrooms colleges official website`;
 
   // Run Nominatim + Overpass Name Search in parallel with ONE clean non-burst DuckDuckGo query
-  const [osmCands, ddgCands, bingCands] = await Promise.all([
+  let [osmCands, ddgCands, bingCands] = await Promise.all([
     isExplicitBiz ? searchNominatimAndOverpassEntities(q, cleanState, regionCode).catch(() => []) : Promise.resolve([]),
     searchOrganicUrlsDuckDuckGo(ddgSingleQuery).catch(() => []),
     !isExplicitBiz ? searchOrganicUrlsBingRss(ddgSingleQuery).catch(() => []) : Promise.resolve([])
   ]);
+
+  // If explicit entity search with stale stateHint returned 0 OSM hits, retry OSM without stateHint across full region
+  if (isExplicitBiz && cleanState && osmCands.length === 0) {
+    osmCands = await searchNominatimAndOverpassEntities(q, '', regionCode).catch(() => []);
+  }
 
   const uniqueCands = [];
   for (const list of [osmCands, ddgCands, bingCands]) {
