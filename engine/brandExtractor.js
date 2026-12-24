@@ -231,7 +231,7 @@ function extractFullAddressFromHtml(html) {
   return '';
 }
 
-const BROWSER_ERROR_TITLE_RE = /(?:this site can['’]?t be reached|404|403\s*forbidden|access denied|page not found|attention required|just a moment|server error|privacy error|err_|connection timed out|dns_probe|bad gateway|service unavailable)/i;
+const BROWSER_ERROR_TITLE_RE = /(?:this site can['’]?t be reached|404|403\s*forbidden|access denied|page not found|attention required|just a moment|checking your browser|before accessing|verify you are human|verifying your|please wait|one more step|enable cookies|enable javascript|ddos protection|ray id|cloudflare|under construction|coming soon|domain for sale|parked|server error|privacy error|err_|connection timed out|dns_probe|bad gateway|service unavailable)/i;
 
 function isBrowserErrorTitleOrHeading(str) {
   return BROWSER_ERROR_TITLE_RE.test(String(str || '').trim());

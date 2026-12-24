@@ -252,7 +252,18 @@ async function inspectRenderedPageWithChrome(targetUrl, { screenshotPath } = {})
         // Visual Craft & Word Density Eye-Test Metrics (For Senior Creative Director Review)
         const countWords = (txt) => String(txt || '').trim().split(/\\s+/).filter(Boolean).length;
         const heroSection = document.querySelector('section[data-hero-mode], section, #home, main');
-        const heroHeightPx = heroSection ? Math.round(heroSection.getBoundingClientRect().height) : 540;
+        const heroRect = heroSection ? heroSection.getBoundingClientRect() : null;
+        const heroHeightPx = heroRect ? Math.round(heroRect.height) : 540;
+        const heroSectionBottomPx = heroRect ? Math.round(heroRect.bottom) : heroHeightPx;
+        const heroImgsVisible = heroSection
+          ? Array.from(heroSection.querySelectorAll('img')).filter((im) => {
+              const r = im.getBoundingClientRect();
+              return r.width >= 160 && r.height >= 90 && im.naturalWidth > 0;
+            })
+          : [];
+        const heroImgBottomPx = heroImgsVisible.length
+          ? Math.max(...heroImgsVisible.map((im) => Math.round(im.getBoundingClientRect().bottom)))
+          : 0;
         const h1El = document.querySelector('h1');
         const heroLeadP = h1El && h1El.parentElement ? h1El.parentElement.querySelector('p') : null;
         const heroWords = countWords((h1El ? h1El.innerText : '') + ' ' + (heroLeadP ? heroLeadP.innerText : ''));
@@ -329,6 +340,8 @@ async function inspectRenderedPageWithChrome(targetUrl, { screenshotPath } = {})
           footerContrastRatio,
           heroWords,
           heroHeightPx,
+          heroImgBottomPx,
+          heroSectionBottomPx,
           avgCardWords,
           totalVisibleWords,
           headingFont,
@@ -1279,8 +1292,8 @@ async function runSeniorArchitectReviewAndAutoFix(lead, { repoDir, rebuildFn, li
       {
         id: 'FE-13',
         area: 'Hero Landing',
-        label: `1-Second Business Owner Hero Impression (${curDom ? `${curDom.heroWords || 0} words, H1 ${curDom.h1WordCount || 0}w, ${curDom.heroHeightPx || 540}px` : 'Minimal & Clean'})`,
-        pass: !curDom || ((curDom.heroWords || 0) <= 38 && (curDom.h1WordCount || 0) <= 10 && (curDom.heroHeightPx || 540) <= 780 && curDom.hasAboveFoldVisual !== false)
+        label: `1-Second Business Owner Hero Impression (${curDom ? `${curDom.heroWords || 0}w, H1 ${curDom.h1WordCount || 0}w, ${curDom.heroHeightPx || 540}px, imgBottom=${curDom.heroImgBottomPx || 560}px` : 'Minimal & Clean'})`,
+        pass: !curDom || ((curDom.heroWords || 0) <= 38 && (curDom.h1WordCount || 0) <= 10 && (curDom.heroHeightPx || 540) <= 645 && (curDom.heroImgBottomPx || 560) <= 680 && curDom.hasAboveFoldVisual !== false)
       },
       {
         id: 'BE-01',
