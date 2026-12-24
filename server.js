@@ -798,6 +798,11 @@ function getZulipConfig() {
 }
 
 async function notifyJayasriOnZulip(opts = {}) {
+  // User preference lock: send Zulip DMs ONLY when a client replies to an email (unless manual Settings test)
+  const ALLOWED_ZULIP_EVENTS = new Set(['client_replied', 'hot_ok_reply']);
+  if (!opts.isManualTest && !ALLOWED_ZULIP_EVENTS.has(String(opts.eventType || ''))) {
+    return { ok: true, skipped: true, reason: 'Zulip notifications restricted to client replies only' };
+  }
   const z = getZulipConfig();
   if (!z.siteUrl || !z.botEmail || !z.botApiKey || !z.jayasriEmail) {
     return { ok: false, skipped: true, error: 'Zulip Bot API Key or Jayasri Email not configured yet' };
@@ -865,18 +870,7 @@ async function recordAndNotifyAutomationEvent(opts = {}) {
     });
   } catch (e) {}
 
-  const zulip = await notifyJayasriOnZulip({
-    eventType,
-    phase,
-    perRegionCap,
-    byRegion,
-    totalAutoToday,
-    sessionBuiltCount,
-    sentBusinesses,
-    durationText,
-    timestampLabel,
-    reason
-  });
+  const zulip = { ok: true, skipped: true, reason: 'Zulip restricted to client replies only' };
   return { ok: true, eventType, timestampLabel, byRegion, totalAutoToday, perRegionCap, zulip };
 }
 
@@ -907,13 +901,6 @@ function recordClientViewNotification(lead, viaLabel = 'email') {
       recipientEmail: toRecip,
       replySent: 0,
       isUrgent: 0
-    });
-    notifyJayasriOnZulip({
-      eventType: 'email_viewed',
-      lead,
-      scenarioLabel: `Viewed via ${viaLabel}`,
-      timingLabel: lead.nextReminderTiming || '',
-      dueAtLabel: lead.nextReminderAt || ''
     });
   } catch (e) {}
 }
@@ -1232,12 +1219,6 @@ async function processDueScheduledReminders() {
         recipientEmail: rem.recipientEmail,
         replySent: 1,
         isUrgent: 0
-      });
-      notifyJayasriOnZulip({
-        eventType: 'scheduled_reminder_sent',
-        lead,
-        scenarioLabel: `Scheduled Reminder (${rem.timingLabel || effectiveScenario})`,
-        timingLabel: rem.timingLabel || ''
       });
       results.push({ id: rem.id, leadId: lead.id, businessName: lead.businessName, ok: !!smtpRes.ok });
     }
