@@ -888,18 +888,17 @@ async function verifyBusinessAndMokkaWebsite(cand) {
   };
 }
 
-// Multi-Category Live District / City Search across ALL Famous Business Types (NOT just hotels/hospitals!)
-async function searchDistrictFamousMokkaBusinesses({ regionCode, districtQuery, isSeenFn }) {
+// Multi-Category Live District / City OR Exact Business/College/School Search
+async function searchDistrictFamousMokkaBusinesses({ regionCode, stateHint = '', districtQuery, exactSearch = false, isSeenFn }) {
   const cleanDistrict = String(districtQuery || '').trim();
-  const countryHint = regionCode === 'US' ? 'United States' : 'Tamil Nadu, India';
   const results = [];
   const batchSeen = new Set();
 
-  // 1. First match any curated pre-audited famous businesses in that district!
+  // 1. First match any curated pre-audited famous businesses in that district/name!
   const dLower = cleanDistrict.toLowerCase();
   for (const item of FAMOUS_VERIFIED_DIRECTORY) {
     if (item.region !== regionCode) continue;
-    if (dLower && !item.district.toLowerCase().includes(dLower) && !item.city.toLowerCase().includes(dLower) && !item.businessName.toLowerCase().includes(dLower)) {
+    if (dLower && !item.district.toLowerCase().includes(dLower) && !item.city.toLowerCase().includes(dLower) && !item.businessName.toLowerCase().includes(dLower) && !(item.oldWebsiteUrl || '').toLowerCase().includes(dLower)) {
       continue;
     }
     const cand = buildProofEnrichedCandidate(item, regionCode, '✓ Verified Famous Business • DNS & HTML Audited');
@@ -910,10 +909,26 @@ async function searchDistrictFamousMokkaBusinesses({ regionCode, districtQuery, 
     results.push(cand);
   }
 
-  // Live GPS-pinned Overpass + Serper 2000s/Mokka Website discovery is executed in parallel by mokkaScanner.js in server.js
+  // 2. Also run live organic DuckDuckGo + Bing web search when user searched a specific name or city!
+  if (cleanDistrict && cleanDistrict.length >= 2) {
+    const liveWebItems = await discoverRealBusinessesFromWeb({
+      regionCode,
+      stateHint,
+      queryText: cleanDistrict,
+      exactSearch,
+      isSeenFn
+    }).catch(() => []);
+    for (const item of liveWebItems) {
+      const bKey = String(item.businessName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (batchSeen.has(bKey)) continue;
+      batchSeen.add(bKey);
+      results.push(item);
+    }
+  }
+
   return {
     ok: true,
-    district: cleanDistrict || (regionCode === 'TN' ? 'All Tamil Nadu' : 'All United States'),
+    district: cleanDistrict || (regionCode === 'TN' ? 'All Tamil Nadu' : 'All Regions'),
     places: results
   };
 }

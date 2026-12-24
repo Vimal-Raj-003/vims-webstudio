@@ -84,11 +84,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const distInput = document.getElementById('district-search-input');
   if (distInput) {
+    let liveSearchTimer = null;
     distInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
+        clearTimeout(liveSearchTimer);
         runDistrictSearch();
       }
+    });
+    distInput.addEventListener('input', () => {
+      clearTimeout(liveSearchTimer);
+      liveSearchTimer = setTimeout(() => {
+        applyUnifiedFilters({ searchQuery: distInput.value.trim() });
+      }, 340);
     });
   }
 
@@ -1689,12 +1697,21 @@ async function runDistrictSearch() {
   }
   showTopLoader(true);
   try {
+    let searchData = null;
     if (district) {
-      await fetch('/api/search-district', {
+      const sdRes = await fetch('/api/search-district', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ region, district })
+        body: JSON.stringify({ region, district, stateFilter: selectedStateFilter })
       });
+      if (sdRes.ok) searchData = await sdRes.json();
+    }
+    if (searchData && searchData.clearedFilters) {
+      selectedStateFilter = 'ALL';
+      selectedBusinessCategory = 'ALL';
+      selectedWebsiteFilter = 'ALL';
+      renderStateMenuOptions();
+      renderBusinessMenuOptions();
     }
     await fetch('/api/analyze-action', {
       method: 'POST',
@@ -1709,6 +1726,15 @@ async function runDistrictSearch() {
       })
     });
     await fetchState();
+    if (district && searchData) {
+      if (searchData.addedCount > 0 && Array.isArray(searchData.leads) && searchData.leads[0]) {
+        const topHost = String(searchData.leads[0].oldWebsiteUrl || '').replace(/^https?:\/\/(www\.)?/i, '').split('/')[0];
+        showToast(`✓ Found ${searchData.leads[0].businessName}${topHost ? ` (${topHost})` : ''}`);
+      } else if (Array.isArray(searchData.alreadyBuiltMatches) && searchData.alreadyBuiltMatches.length > 0 && searchData.totalMatching === 0) {
+        const ab = searchData.alreadyBuiltMatches[0];
+        showToast(`✓ ${ab.businessName} is already built — check Developed Library or Create from URL`);
+      }
+    }
   } catch (err) {
     console.error(err);
   } finally {
@@ -2924,15 +2950,7 @@ function renderAll() {
 }
 
 function renderSidebarPulse() {
-  const dl = document.getElementById('district-suggestions');
-  if (dl) {
-    const reg = normalizeClientRegion(selectedRadarRegion);
-    const opts = getStatesForActiveRegion();
-    if (dl.dataset.reg !== reg && opts.length) {
-      dl.dataset.reg = reg;
-      dl.innerHTML = opts.map(d => `<option value="${escapeHtml(d.split(',')[0].trim())}"></option>`).join('');
-    }
-  }
+  // Search box intentionally has NO state/district datalist dropdown because the dedicated State menu handles states cleanly.
 }
 
 // ============================================================================
@@ -3254,8 +3272,13 @@ function renderRadar() {
     const globeSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`;
     const pinSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`;
 
+    const activeSearchTxt = ((document.getElementById('district-search-input') || {}).value || '').trim();
+    const shortDomain = hasWeb ? String(l.oldWebsiteUrl || '').replace(/^https?:\/\/(www\.)?/i, '').split('/')[0] : '';
+    const webTagLabel = (activeSearchTxt && shortDomain)
+      ? (shortDomain.length > 20 ? shortDomain.slice(0, 19) + '…' : shortDomain)
+      : 'has website';
     const statusTagHtml = hasWeb
-      ? `<a href="${escapeHtml(l.oldWebsiteUrl)}" target="_blank" rel="noopener" class="flat-tag tag-emerald" onclick="event.stopPropagation()" title="Open current website">${globeSvg}<span>has website</span></a>`
+      ? `<a href="${escapeHtml(l.oldWebsiteUrl)}" target="_blank" rel="noopener" class="flat-tag tag-emerald" onclick="event.stopPropagation()" title="${escapeHtml(l.oldWebsiteUrl)}">${globeSvg}<span>${escapeHtml(webTagLabel)}</span></a>`
       : `<span class="flat-tag tag-amber">${globeSvg}<span>no website</span></span>`;
 
     const indTagHtml = indTag ? `<span class="flat-tag tag-indigo">${escapeHtml(indTag)}</span>` : '';
@@ -3311,6 +3334,7 @@ function renderRadar() {
 
 function getShortBusinessTagLabel(lead = {}) {
   const t = `${lead.category || ''} ${lead.businessName || ''}`.toLowerCase();
+  if (/college|university|school|institute|academy|polytechnic|vidyalaya|matric|cbse|icse/.test(t)) return 'education';
   if (/silk|saree|handloom|pattu|textile|boutique/.test(t)) return 'silks';
   if (/jewel|gold|thanga|diamond/.test(t)) return 'jewellery';
   if (/dental|eye|clinic|hospital|ortho|medical|care/.test(t)) return 'healthcare';

@@ -2957,17 +2957,25 @@ function getDisplayedLeads() {
     );
   }
 
-  // 3. Free-text Search query
+  // 3. Free-text Search query (matches business name, city, district, category, website domain, or email)
   if (activeDistrictQuery) {
     const dq = activeDistrictQuery.toLowerCase().trim();
+    const dqClean = dq.replace(/[.\-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const dqTokens = dqClean.split(' ').filter((t) => t.length >= 2 && !/^(the|and|for|in|at|of|official|website)$/.test(t));
     const isWholeRegionWord = /^(tamil\s*nadu|tamilnadu|tamizhnadu|tn|india|united\s*states|usa|us|dubai|db|uae|australia|aus|au|all)$/i.test(dq);
     if (!isWholeRegionWord) {
-      list = list.filter(item =>
-        (item.district || '').toLowerCase().includes(dq) ||
-        (item.city || '').toLowerCase().includes(dq) ||
-        (item.businessName || '').toLowerCase().includes(dq) ||
-        (item.category || '').toLowerCase().includes(dq)
-      );
+      list = list.filter((item) => {
+        const name = (item.businessName || '').toLowerCase();
+        const url = (item.oldWebsiteUrl || '').toLowerCase();
+        const hay = `${item.district || ''} ${item.city || ''} ${name} ${item.category || ''} ${url} ${item.email || ''}`.toLowerCase();
+        if (hay.includes(dq)) return true;
+        const hayClean = hay.replace(/[.\-_]+/g, ' ').replace(/\s+/g, ' ');
+        if (dqClean && hayClean.includes(dqClean)) return true;
+        if (dqTokens.length >= 2) {
+          return dqTokens.every((tok) => hayClean.includes(tok));
+        }
+        return false;
+      });
     }
   }
 
@@ -2979,6 +2987,7 @@ function getDisplayedLeads() {
   }
 
   // 5. Compute Traffic, Reviews & Selection Qualification Signals + Rank Best Buyers First
+  const dqSort = activeDistrictQuery ? activeDistrictQuery.toLowerCase().replace(/[.\-_]+/g, ' ').trim() : '';
   for (const it of list) {
     if (!it.judgeSummary) {
       const ev = evaluateSingleBusinessWithThreeAgents(it);
@@ -2987,7 +2996,16 @@ function getDisplayedLeads() {
     it.qualification = evaluateTrafficReviewQualification(it);
   }
 
-  list.sort((a, b) => ((b.qualification && b.qualification.priorityRankScore) || 0) - ((a.qualification && a.qualification.priorityRankScore) || 0));
+  list.sort((a, b) => {
+    if (dqSort) {
+      const aName = `${a.businessName || ''} ${a.oldWebsiteUrl || ''}`.toLowerCase().replace(/[.\-_]+/g, ' ');
+      const bName = `${b.businessName || ''} ${b.oldWebsiteUrl || ''}`.toLowerCase().replace(/[.\-_]+/g, ' ');
+      const aHit = aName.includes(dqSort) ? 1 : 0;
+      const bHit = bName.includes(dqSort) ? 1 : 0;
+      if (aHit !== bHit) return bHit - aHit;
+    }
+    return ((b.qualification && b.qualification.priorityRankScore) || 0) - ((a.qualification && a.qualification.priorityRankScore) || 0);
+  });
   return list;
 }
 
@@ -3417,7 +3435,7 @@ const server = http.createServer(async (req, res) => {
     return res.end(asset.buffer);
   }
 
-  // POST /api/search-district — Unified Region (TN / US / DUBAI / AU) -> District/City/Business Search -> Analyze!
+  // POST /api/search-district — Unified Region (TN / US / DUBAI / AU) -> City OR Any Business/College/School Website Search!
   if (req.method === 'POST' && pathname === '/api/search-district') {
     const body = await readJsonBody(req);
     const regionCode = normalizeRegion(body.region, activeAnalyzedRegion || 'TN');
@@ -3440,6 +3458,11 @@ const server = http.createServer(async (req, res) => {
     } else {
       activeAnalyzedRegion = regionCode;
     }
+
+    const reqState = typeof body.stateFilter === 'string'
+      ? (body.stateFilter === 'ALL' ? '' : body.stateFilter.trim())
+      : activeStateFilter;
+    const stateHint = reqState;
     activeDistrictQuery = districtQuery;
     analyzeMenuOpen = true;
 
@@ -3447,33 +3470,60 @@ const server = http.createServer(async (req, res) => {
       seedRealVerifiedCompanies(activeAnalyzedRegion);
     }
 
-    const existingMatches = getDisplayedLeads();
-    let addedCount = 0;
+    // Distinguish pure District/City search vs Specific Business / College / School search
+    const dqNorm = districtQuery.toLowerCase().trim();
+    const knownCityPools = [
+      ...ALL_TN_DISTRICTS,
+      ...ALL_US_CITIES,
+      'deira', 'bur dubai', 'al karama', 'al quoz', 'business bay', 'sheikh zayed road', 'dubai marina', 'al qusais', 'jebel ali', 'al barsha', 'sharjah', 'abu dhabi', 'ajman', 'al ain',
+      'sydney', 'parramatta', 'melbourne', 'brisbane', 'gold coast', 'perth', 'fremantle', 'adelaide', 'canberra', 'newcastle', 'wollongong', 'geelong', 'hobart', 'darwin'
+    ].map((c) => String(c).split(',')[0].trim().toLowerCase());
+    const isKnownCitySearch = Boolean(dqNorm) && knownCityPools.some((c) => c === dqNorm || (dqNorm.length >= 4 && c.includes(dqNorm) && !/\s+(college|school|hospital|hotel|clinic|shop|store|mart|sweets|bakery|silks|jewel|lab|scans|academy|institute|university)\b/i.test(dqNorm)));
+    const isEntitySearch = Boolean(districtQuery) && !isKnownCitySearch;
 
+    let clearedFilters = false;
+    let existingMatches = getDisplayedLeads();
+
+    // If user searched a specific college/school/business name and active State/Category/Website filter hides matches, un-hide across the region!
+    if (isEntitySearch && existingMatches.length === 0 && (activeStateFilter || activeBusinessCategory !== 'ALL' || activeWebsiteFilter !== 'ALL')) {
+      activeStateFilter = '';
+      activeBusinessCategory = 'ALL';
+      activeWebsiteFilter = 'ALL';
+      clearedFilters = true;
+      existingMatches = getDisplayedLeads();
+    }
+
+    let addedCount = 0;
     const runDiscoveryPass = async () => {
       const settings = engineDb.getAllSettings();
       const [searchRes, m1, m2] = await Promise.all([
         districtQuery
           ? searchDistrictFamousMokkaBusinesses({
               regionCode: activeAnalyzedRegion,
+              stateHint,
               districtQuery,
+              exactSearch: isEntitySearch,
               isSeenFn: (cand) => engineDb.hasAnyFingerprint(cand)
             })
           : Promise.resolve({ places: [] }),
-        scanMokkaBatch({
-          regionCode: activeAnalyzedRegion,
-          specificDistrict: districtQuery,
-          stepCursor: 0,
-          serperKey: settings.serperApiKey || '',
-          isSeenFn: (cand) => engineDb.hasAnyFingerprint(cand)
-        }),
-        scanMokkaBatch({
-          regionCode: activeAnalyzedRegion,
-          specificDistrict: districtQuery,
-          stepCursor: 1,
-          serperKey: settings.serperApiKey || '',
-          isSeenFn: (cand) => engineDb.hasAnyFingerprint(cand)
-        })
+        isKnownCitySearch || !districtQuery
+          ? scanMokkaBatch({
+              regionCode: activeAnalyzedRegion,
+              specificDistrict: districtQuery || stateHint,
+              stepCursor: 0,
+              serperKey: settings.serperApiKey || '',
+              isSeenFn: (cand) => engineDb.hasAnyFingerprint(cand)
+            })
+          : Promise.resolve({ foundMokkaSites: [] }),
+        isKnownCitySearch || !districtQuery
+          ? scanMokkaBatch({
+              regionCode: activeAnalyzedRegion,
+              specificDistrict: districtQuery || stateHint,
+              stepCursor: 1,
+              serperKey: settings.serperApiKey || '',
+              isSeenFn: (cand) => engineDb.hasAnyFingerprint(cand)
+            })
+          : Promise.resolve({ foundMokkaSites: [] })
       ]);
 
       const combinedFound = [
@@ -3491,20 +3541,37 @@ const server = http.createServer(async (req, res) => {
       return newly;
     };
 
-    if (existingMatches.length < 6) {
+    const dqCleanMatch = dqNorm.replace(/[.\-_]+/g, ' ').trim();
+    const directNameMatchCount = dqCleanMatch
+      ? existingMatches.filter((m) => `${m.businessName || ''} ${m.oldWebsiteUrl || ''}`.toLowerCase().replace(/[.\-_]+/g, ' ').includes(dqCleanMatch)).length
+      : existingMatches.length;
+
+    if ((isEntitySearch && directNameMatchCount < 3) || existingMatches.length < 6) {
       addedCount = await runDiscoveryPass();
+      if (isEntitySearch && getDisplayedLeads().length === 0 && (activeStateFilter || activeBusinessCategory !== 'ALL' || activeWebsiteFilter !== 'ALL')) {
+        activeStateFilter = '';
+        activeBusinessCategory = 'ALL';
+        activeWebsiteFilter = 'ALL';
+        clearedFilters = true;
+      }
     } else if (districtQuery) {
       // Return existing verified matches immediately (<50ms) while enriching more in background!
       runDiscoveryPass().catch(() => {});
     }
 
     const shown = getDisplayedLeads();
+    const alreadyBuiltMatches = (isEntitySearch && shown.length === 0)
+      ? (REGION_LISTS[activeAnalyzedRegion] || []).filter((l) => l.websiteDeveloped && `${l.businessName || ''} ${l.oldWebsiteUrl || ''}`.toLowerCase().replace(/[.\-_]+/g, ' ').includes(dqCleanMatch)).slice(0, 5).map((l) => ({ id: l.id, businessName: l.businessName, oldWebsiteUrl: l.oldWebsiteUrl, localPreviewUrl: `/hosted/${l.slug || l.shortSubdomain || l.id}` }))
+      : [];
+
     return sendJson(res, 200, {
       ok: true,
       region: activeAnalyzedRegion,
       district: districtQuery,
+      clearedFilters,
       addedCount,
       totalMatching: shown.length,
+      alreadyBuiltMatches,
       leads: shown
     });
   }
