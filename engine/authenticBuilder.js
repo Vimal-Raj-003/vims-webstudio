@@ -1943,6 +1943,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
         .slice(0, 4)
         .map((v, i) => ({
           ...v,
+          thumbUrl: v.thumbUrl ? String(v.thumbUrl).replace(/\/hqdefault\.jpg/i, '/sddefault.jpg') : v.thumbUrl,
           title: (!v.title || /^(youtube|youtube video player|vimeo|vimeo video|video|embed|play)$/i.test(String(v.title).trim()))
             ? `${lead.businessName} Showcase Film${i > 0 ? ` ${i + 1}` : ''}`
             : String(v.title).trim()
@@ -2495,7 +2496,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
       </div>`;
 
     switch (bp.heroLayout) {
-      case 'full_bleed_centered': // BP-01 Apple Precision (Compact above-fold composition: zero bottom photo clip on laptop screens)
+      case 'full_bleed_centered': // BP-01 Apple Precision (Balanced 2.2:1 centerpiece: zero crop + fits inside 1366x768 fold)
         return `
         <section data-hero-mode="${mode}" data-blueprint="${tag}" data-creative-signature="${tag}" class="py-5 sm:py-6 px-5 sm:px-8 text-center border-b border-black/5" style="background:var(--bg);">
           <div class="max-w-5xl mx-auto">
@@ -2503,7 +2504,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             <h1 class="text-2xl sm:text-[2.45rem] font-bold tracking-tight leading-[1.1] mb-2.5 max-w-3xl mx-auto" style="font-family:var(--font-head);color:var(--text);">${esc(content.headline)}</h1>
             <p class="text-sm leading-relaxed max-w-2xl mx-auto mb-4 line-clamp-2" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
             <div class="flex flex-wrap justify-center gap-3 mb-5">${ctasClean}</div>
-            ${hImg1 ? `<div class="rounded-[24px] overflow-hidden shadow-xl border border-slate-200/80 h-[200px] sm:h-[245px] w-full max-w-4xl mx-auto bg-slate-100"><img src="${esc(hImg1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" /></div>` : ''}
+            ${hImg1 ? `<div class="rounded-[24px] overflow-hidden shadow-xl border border-slate-200/80 h-[200px] sm:h-[245px] w-full max-w-[540px] mx-auto bg-slate-100"><img src="${esc(hImg1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" /></div>` : ''}
           </div>
         </section>`;
       case 'asymmetric_bento': // BP-02 Stripe Asymmetric Bento
@@ -2581,8 +2582,8 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
                 <p class="text-sm leading-relaxed mb-5" style="color:var(--muted);">${esc(heroLeadCopy)}</p>
                 ${ctasClean}
               </div>
-              <div class="lg:col-span-7 grid grid-cols-3 gap-3">
-                ${[hImg1, hImg2, hImg3].map((u, idx) => u ? `<a href="${esc(u)}" class="glightbox rounded-2xl overflow-hidden ${idx === 0 ? 'col-span-2 h-[170px] sm:h-[225px]' : 'h-[170px] sm:h-[225px]'} shadow-md bg-slate-100 block" data-gallery="brand-gallery"><img src="${esc(u)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" /></a>` : '').join('')}
+              <div class="lg:col-span-7 grid grid-cols-2 gap-3.5">
+                ${[hImg1, hImg2].map((u, idx) => u ? `<a href="${esc(u)}" class="glightbox rounded-2xl overflow-hidden h-[185px] sm:h-[240px] shadow-md bg-slate-100 ${idx > 0 ? 'hidden sm:block' : 'col-span-2 sm:col-span-1 block'}" data-gallery="brand-gallery"><img src="${esc(u)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" /></a>` : '').join('')}
               </div>
             </div>
           </div>
@@ -2609,12 +2610,13 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             </div>
           </div>
         </section>`;
-      case 'edge_luxury_concierge': // BP-07 Four Seasons Cinematic
+      case 'edge_luxury_concierge': // BP-07 Four Seasons Cinematic (2-frame balanced diptych so wide photos never crop)
         return `
         <section data-hero-mode="${mode}" data-blueprint="${tag}" data-creative-signature="${tag}" class="w-full border-b border-slate-200/80" style="background:var(--bg);">
           <div class="max-w-7xl mx-auto px-5 sm:px-8 pt-5 pb-6">
-            <div class="w-full rounded-3xl overflow-hidden shadow-2xl border border-slate-200/70 bg-slate-900 h-[210px] sm:h-[275px] mb-4 relative">
-              ${hImg1 ? `<img src="${esc(hImg1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" />` : ''}
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+              ${hImg1 ? `<a href="${esc(hImg1)}" class="glightbox w-full rounded-3xl overflow-hidden shadow-xl border border-slate-200/70 bg-slate-900 h-[210px] sm:h-[275px] block relative" data-gallery="brand-gallery"><img src="${esc(hImg1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" /></a>` : ''}
+              ${hImg2 ? `<a href="${esc(hImg2)}" class="glightbox w-full rounded-3xl overflow-hidden shadow-xl border border-slate-200/70 bg-slate-900 h-[210px] sm:h-[275px] hidden md:block relative" data-gallery="brand-gallery"><img src="${esc(hImg2)}" alt="${esc(offerings[0]?.title || lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" /></a>` : ''}
             </div>
             <div class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-sm grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
               <div class="lg:col-span-7">
@@ -2645,7 +2647,9 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
                 ${ctasClean}
               </div>
             </div>
-            ${hImg1 ? `<div class="mt-4 w-full rounded-2xl overflow-hidden border border-slate-300/80 h-[200px] sm:h-[250px] bg-white"><img src="${esc(hImg1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" /></div>` : ''}
+            <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+              ${[hImg1, hImg2, hImg3].map((u, idx) => u ? `<a href="${esc(u)}" class="glightbox rounded-2xl overflow-hidden border border-slate-300/80 h-[190px] sm:h-[225px] bg-white ${idx > 0 ? 'hidden md:block' : 'block'}" data-gallery="brand-gallery"><img src="${esc(u)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" /></a>` : '').join('')}
+            </div>
           </div>
         </section>`;
       case 'gallery_masonry': // BP-19 A24 Gallery Lookbook
@@ -2665,7 +2669,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
             </div>
             <div class="lg:col-span-6">
               <div class="grid grid-cols-2 gap-3">
-                ${hImg1 ? `<a href="${esc(hImg1)}" class="glightbox col-span-2 rounded-2xl overflow-hidden h-[175px] sm:h-[210px] shadow-lg bg-white block" data-gallery="brand-gallery"><img src="${esc(hImg1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" /></a>` : ''}
+                ${hImg1 ? `<a href="${esc(hImg1)}" class="glightbox col-span-2 rounded-2xl overflow-hidden h-[200px] sm:h-[255px] shadow-lg bg-white block" data-gallery="brand-gallery"><img src="${esc(hImg1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" /></a>` : ''}
                 ${hImg2 ? `<a href="${esc(hImg2)}" class="glightbox rounded-2xl overflow-hidden h-[115px] sm:h-[145px] shadow-md bg-white block" data-gallery="brand-gallery"><img src="${esc(hImg2)}" alt="${esc(offerings[0]?.title || lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" /></a>` : ''}
                 ${hImg3 ? `<a href="${esc(hImg3)}" class="glightbox rounded-2xl overflow-hidden h-[115px] sm:h-[145px] shadow-md bg-white block" data-gallery="brand-gallery"><img src="${esc(hImg3)}" alt="${esc(offerings[1]?.title || lead.businessName)}" class="w-full h-full object-cover ${imgObjCls}" /></a>` : ''}
               </div>
@@ -2800,10 +2804,10 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
           </div>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
-          <a href="${esc(g1)}" class="glightbox md:col-span-7 rounded-3xl overflow-hidden h-[220px] sm:h-[270px] shadow-xl border border-black/5 bg-slate-100 block" data-gallery="brand-gallery">
+          <a href="${esc(g1)}" class="glightbox md:col-span-6 rounded-3xl overflow-hidden h-[220px] sm:h-[270px] shadow-xl border border-black/5 bg-slate-100 block" data-gallery="brand-gallery">
             ${g1 ? `<img src="${esc(g1)}" alt="${esc(lead.businessName)}" class="w-full h-full object-cover ${imgObjCls} hover:scale-[1.03] transition duration-700" />` : ''}
           </a>
-          <a href="${esc(g2)}" class="glightbox md:col-span-5 rounded-3xl overflow-hidden h-[220px] sm:h-[270px] shadow-xl border border-black/5 bg-slate-100 block" data-gallery="brand-gallery">
+          <a href="${esc(g2)}" class="glightbox md:col-span-6 rounded-3xl overflow-hidden h-[220px] sm:h-[270px] shadow-xl border border-black/5 bg-slate-100 block" data-gallery="brand-gallery">
             ${g2 ? `<img src="${esc(g2)}" alt="${esc(offerings[0]?.title || lead.businessName)}" class="w-full h-full object-cover ${imgObjCls} hover:scale-[1.03] transition duration-700" />` : ''}
           </a>
         </div>
@@ -4041,7 +4045,7 @@ function buildAuthenticWebsiteHTML(lead, maxStage = 8) {
                 return `
                   <button type="button" onclick="openVideoModal(${vIdx})" class="group text-left bg-white rounded-3xl overflow-hidden border border-slate-200/85 shadow-sm hover:shadow-xl transition">
                     <div class="aspect-video relative overflow-hidden bg-slate-950">
-                      ${thumb ? `<img src="${esc(thumb)}" alt="${esc(vid.title || lead.businessName)}" class="w-full h-full object-cover ${imgObjCls} opacity-85 group-hover:scale-105 transition duration-500" onerror="this.style.display='none'" />` : ''}
+                      ${thumb ? `<img src="${esc(thumb)}" alt="${esc(vid.title || lead.businessName)}" class="w-full h-full object-cover ${imgObjCls} opacity-85 group-hover:scale-105 transition duration-500" onerror="if(this.src.includes('sddefault.jpg')){this.src=this.src.replace('sddefault.jpg','hqdefault.jpg');}else{this.style.display='none';}" />` : ''}
                       <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-transparent flex flex-col items-center justify-center p-4">
                         <span class="w-14 h-14 rounded-full bg-white/95 text-slate-950 shadow-2xl flex items-center justify-center text-lg font-extrabold group-hover:scale-110 transition">▶</span>
                         <span class="mt-2.5 px-3 py-1 rounded-full bg-slate-950/80 border border-white/20 text-white text-[11px] font-bold tracking-wide backdrop-blur-xs">Watch Commercial Film</span>

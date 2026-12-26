@@ -417,7 +417,7 @@ function extractMediaVideosFromHtml(html = '', baseUrl = '') {
       id: ytId,
       embedUrl: `https://www.youtube.com/embed/${ytId}`,
       watchUrl: `https://www.youtube.com/watch?v=${ytId}`,
-      thumbUrl: `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`,
+      thumbUrl: `https://img.youtube.com/vi/${ytId}/sddefault.jpg`,
       title: titleClean
     });
   }
