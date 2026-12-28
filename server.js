@@ -1076,7 +1076,7 @@ async function syncInboxRepliesNow() {
       engineDb.logTrackingEvent(matchedLead.id, 'client_replied', { from: senderLower, scenarioKey, timingLabel: timing.timingLabel, dueAtLabel: timing.dueAtLabel, snippet: matchedLead.clientReplyText });
 
       let autoSent = false;
-      if (cfg.followUpMode === 'auto') {
+      if (leadCfg.followUpMode === 'auto') {
         const sRes = await sendFollowUpToLead({
           lead: matchedLead,
           scenarioKey,
