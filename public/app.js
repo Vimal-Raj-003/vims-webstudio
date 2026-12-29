@@ -2160,7 +2160,7 @@ function ensureGmapsProgressPolling() {
         gmapsPollTimer = null;
       }
     } catch (e) {}
-  }, 2600);
+  }, 1800);
 }
 
 async function stopGmapsBulkAnalyze() {

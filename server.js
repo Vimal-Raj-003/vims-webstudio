@@ -3091,10 +3091,15 @@ async function startGmapsBulkAnalyzeJob({ countryCode = 'ALL', region = 'ALL', s
     passOffset,
     resolvedAnchor
   });
-  const chunkSize = (districtFilter && districtFilter !== 'ALL') ? 2 : 6;
   const chunks = [];
-  for (let i = 0; i < tasks.length; i += chunkSize) {
-    chunks.push(tasks.slice(i, i + chunkSize));
+  if (tasks.length > 0) {
+    // Fast-stream first 2 single-task chunks right away so rows appear on screen in ~3 seconds!
+    chunks.push([tasks[0]]);
+    if (tasks.length > 1) chunks.push([tasks[1]]);
+    const chunkSize = (districtFilter && districtFilter !== 'ALL') ? 2 : 4;
+    for (let i = 2; i < tasks.length; i += chunkSize) {
+      chunks.push(tasks.slice(i, i + chunkSize));
+    }
   }
 
   const jobId = `gmaps_${Date.now()}`;
