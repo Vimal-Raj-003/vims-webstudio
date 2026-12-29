@@ -6686,7 +6686,18 @@ function renderMapLeftCards(leadsSlice = []) {
     const hasWeb = Boolean(l.hasWebsite && /^https?:\/\//i.test(l.oldWebsiteUrl || ''));
     const lat = Number(l.lat) || 0;
     const lng = Number(l.lng) || 0;
-    const srcs = (Array.isArray(l.sources) && l.sources.length ? l.sources.join(' + ') : (l.sourceEngine || 'Maps')).slice(0, 34);
+    const formatSrcLabel = (s) => ({
+      'gosom/google-maps-scraper': 'Google Maps',
+      'osm-overpass': 'OSM Overpass',
+      'overture_maps': 'Overture Maps',
+      'osm_geofabrik_pbf': 'Geofabrik OSM',
+      'foursquare_os_places': 'Foursquare OS',
+      'gov_open_data': 'Gov Open Data',
+      'claimed_business': 'User Verified'
+    }[String(s || '').trim()] || String(s || 'Google Maps'));
+    const srcs = (Array.isArray(l.sources) && l.sources.length
+      ? l.sources.map(formatSrcLabel).join(' + ')
+      : formatSrcLabel(l.sourceEngine || 'Google Maps')).slice(0, 38);
     return `
       <div class="map-biz-card" data-map-id="${escapeHtml(l.id)}" onclick="focusMapBusiness('${escapeHtml(l.id)}', ${lng}, ${lat}, this)">
         <div style="font-size:0.82rem;font-weight:800;color:var(--ink);line-height:1.25;">${escapeHtml(l.businessName || 'Business')}</div>
@@ -6782,6 +6793,7 @@ async function refreshGeoMapClusters(fallbackLeads = []) {
       container: canvas,
       style: {
         version: 8,
+        glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
         sources: {
           osm: {
             type: 'raster',
@@ -6824,6 +6836,7 @@ async function refreshGeoMapClusters(fallbackLeads = []) {
         filter: ['has', 'point_count'],
         layout: {
           'text-field': '{point_count_abbreviated}',
+          'text-font': ['Open Sans Regular'],
           'text-size': 12
         },
         paint: { 'text-color': '#ffffff' }

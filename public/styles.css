@@ -2050,7 +2050,9 @@ body:has(.studio-modal-backdrop:not(.hidden)) {
   height: 540px;
   min-height: 440px;
 }
-.radar-map-view.hidden {
+.radar-map-view.hidden,
+.radar-list.hidden,
+#radar-list.hidden {
   display: none !important;
 }
 .radar-map-cards {
