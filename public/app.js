@@ -1561,23 +1561,209 @@ function getStatesForActiveRegion() {
   return STRICT_FALLBACK_PLACES[reg] || STRICT_FALLBACK_PLACES.TN;
 }
 
+let activeStateTierTab = 'ALL';
+let expandedTierStates = {};
+
+const FALLBACK_TIER_HIERARCHY = {
+  TN: [
+    { tier: 1, title: 'Tier 1 — Metro Hubs', cities: [
+      { name: 'Chennai', subStates: ['T. Nagar', 'Anna Nagar', 'Adyar', 'Velachery', 'Guindy', 'Ambattur', 'Porur', 'Tambaram'] },
+      { name: 'Coimbatore', subStates: ['RS Puram', 'Gandhipuram', 'Peelamedu', 'Saibaba Colony', 'Pollachi'] },
+      { name: 'Madurai', subStates: ['Anna Nagar', 'KK Nagar', 'Simmakkal', 'Goripalayam'] }
+    ] },
+    { tier: 2, title: 'Tier 2 — Major Growth Cities', cities: [
+      { name: 'Tiruchirappalli', subStates: ['Thillai Nagar', 'Cantonment', 'Srirangam'] },
+      { name: 'Salem', subStates: ['Fairlands', 'Hasthampatti', 'Five Roads'] },
+      { name: 'Tiruppur', subStates: ['Avinashi Road', 'Kumaran Road', 'Palladam'] },
+      { name: 'Erode', subStates: ['Perundurai Road', 'Bhavani', 'Gobichettipalayam'] },
+      { name: 'Vellore', subStates: ['Katpadi', 'Gandhi Nagar', 'Sathuvachari'] },
+      { name: 'Tirunelveli', subStates: ['Palayamkottai', 'Vannarpettai'] },
+      { name: 'Thoothukudi', subStates: ['Bryant Nagar', 'Millerpuram'] },
+      { name: 'Thanjavur', subStates: ['Medical College Rd', 'Anna Salai'] },
+      { name: 'Hosur', subStates: ['SIPCOT', 'Bagalur Road'] }
+    ] },
+    { tier: 3, title: 'Tier 3 — Districts & Towns', cities: [
+      { name: 'Cuddalore', subStates: ['Manjakuppam', 'Chidambaram', 'Neyveli', 'Panruti'] },
+      { name: 'Dindigul', subStates: ['Palani', 'Oddanchatram'] },
+      { name: 'Karur', subStates: ['Kulithalai'] },
+      { name: 'Kanchipuram', subStates: ['Sriperumbudur', 'Chengalpattu'] },
+      { name: 'Kumbakonam', subStates: ['Swamimalai'] },
+      { name: 'Nagercoil', subStates: ['Marthandam', 'Kanyakumari'] },
+      { name: 'Sivakasi', subStates: ['Virudhunagar', 'Rajapalayam'] },
+      { name: 'Namakkal', subStates: ['Tiruchengode', 'Rasipuram'] },
+      { name: 'Chidambaram', subStates: ['Annamalai Nagar', 'Sirkazhi'] }
+    ] }
+  ],
+  US: [
+    { tier: 1, title: 'Tier 1 — Major US Metros', cities: [
+      { name: 'Chicago, IL', subStates: ['Lincoln Park', 'Naperville', 'Schaumburg'] },
+      { name: 'Dallas, TX', subStates: ['Plano', 'Frisco', 'Irving'] },
+      { name: 'Houston, TX', subStates: ['Sugar Land', 'Katy', 'Woodlands'] },
+      { name: 'Atlanta, GA', subStates: ['Buckhead', 'Alpharetta', 'Marietta'] },
+      { name: 'Miami, FL', subStates: ['Brickell', 'Coral Gables', 'Doral'] },
+      { name: 'Phoenix, AZ', subStates: ['Scottsdale', 'Tempe', 'Chandler'] }
+    ] },
+    { tier: 2, title: 'Tier 2 — Growth Metro Hubs', cities: [
+      { name: 'Austin, TX', subStates: ['Round Rock', 'Cedar Park'] },
+      { name: 'Tampa, FL', subStates: ['St. Petersburg', 'Clearwater'] },
+      { name: 'Orlando, FL', subStates: ['Winter Park', 'Kissimmee'] },
+      { name: 'Charlotte, NC', subStates: ['South End', 'Ballantyne'] },
+      { name: 'Denver, CO', subStates: ['Cherry Creek', 'Lakewood'] }
+    ] },
+    { tier: 3, title: 'Tier 3 — Regional Cities', cities: [
+      { name: 'Cleveland, OH', subStates: ['Beachwood', 'Westlake'] },
+      { name: 'Detroit, MI', subStates: ['Troy', 'Southfield'] },
+      { name: 'Indianapolis, IN', subStates: ['Carmel', 'Fishers'] }
+    ] }
+  ],
+  DUBAI: [
+    { tier: 1, title: 'Tier 1 — Core Dubai Hubs', cities: [
+      { name: 'Business Bay, Dubai', subStates: ['Downtown Dubai', 'DIFC'] },
+      { name: 'Sheikh Zayed Road, Dubai', subStates: ['Trade Centre', 'Al Satwa'] },
+      { name: 'Dubai Marina & JLT, Dubai', subStates: ['JBR', 'JLT', 'Palm Jumeirah'] },
+      { name: 'Deira, Dubai', subStates: ['Al Rigga', 'Naif', 'Al Muraqqabat'] },
+      { name: 'Bur Dubai, Dubai', subStates: ['Al Mankhool', 'Meena Bazaar'] }
+    ] },
+    { tier: 2, title: 'Tier 2 — Commercial Districts', cities: [
+      { name: 'Al Karama, Dubai', subStates: ['Oud Metha', 'Zabeel'] },
+      { name: 'Al Quoz Industrial, Dubai', subStates: ['Al Quoz 1', 'Al Quoz 3'] },
+      { name: 'Al Barsha, Dubai', subStates: ['Tecom Barsha Heights', 'Motor City'] },
+      { name: 'Jebel Ali Industrial, Dubai', subStates: ['JAFZA', 'Dubai Investment Park'] }
+    ] },
+    { tier: 3, title: 'Tier 3 — Emirates Hubs', cities: [
+      { name: 'Abu Dhabi, UAE', subStates: ['Mussafah', 'Khalifa City'] },
+      { name: 'Sharjah, UAE', subStates: ['Rolla', 'Al Majaz'] },
+      { name: 'Ajman, UAE', subStates: ['Ajman Industrial'] }
+    ] }
+  ],
+  AU: [
+    { tier: 1, title: 'Tier 1 — Capital Metros', cities: [
+      { name: 'Sydney, NSW', subStates: ['Sydney CBD', 'Parramatta', 'Chatswood'] },
+      { name: 'Melbourne, VIC', subStates: ['Melbourne CBD', 'Dandenong', 'Box Hill'] },
+      { name: 'Brisbane, QLD', subStates: ['Brisbane CBD', 'South Brisbane', 'Sunnybank'] },
+      { name: 'Perth, WA', subStates: ['Perth CBD', 'Fremantle', 'Osborne Park'] }
+    ] },
+    { tier: 2, title: 'Tier 2 — Major Growth Cities', cities: [
+      { name: 'Adelaide, SA', subStates: ['North Adelaide', 'Glenelg'] },
+      { name: 'Gold Coast, QLD', subStates: ['Surfers Paradise', 'Southport'] },
+      { name: 'Canberra, ACT', subStates: ['Civic', 'Fyshwick'] }
+    ] },
+    { tier: 3, title: 'Tier 3 — Regional Hubs', cities: [
+      { name: 'Geelong, VIC', subStates: ['Ballarat', 'Bendigo'] },
+      { name: 'Wollongong, NSW', subStates: ['Shellharbour', 'Nowra'] },
+      { name: 'Hobart, TAS', subStates: ['Launceston'] }
+    ] }
+  ]
+};
+
+function setStateTierTab(tabVal) {
+  activeStateTierTab = String(tabVal || 'ALL');
+  document.querySelectorAll('[data-tier-tab]').forEach(b => {
+    b.classList.toggle('active', b.dataset.tierTab === activeStateTierTab);
+  });
+  renderStateMenuOptions();
+}
+
+function toggleSubStateExpand(cityKey, ev) {
+  if (ev) ev.stopPropagation();
+  expandedTierStates[cityKey] = !expandedTierStates[cityKey];
+  renderStateMenuOptions();
+}
+
+function getTierGroupsForActiveRegion() {
+  const reg = normalizeClientRegion(selectedRadarRegion);
+  const src = (appState && appState.stateTierHierarchy) || FALLBACK_TIER_HIERARCHY;
+  if (reg === 'ALL') {
+    return [1, 2, 3].map((tNum) => {
+      const merged = [];
+      for (const rk of ['TN', 'DUBAI', 'US', 'AU']) {
+        const g = (src[rk] || []).find((x) => x.tier === tNum);
+        if (g && Array.isArray(g.cities)) {
+          for (const c of g.cities) merged.push({ ...c, regTag: REGION_SHORT_CODE[rk] || rk });
+        }
+      }
+      return {
+        tier: tNum,
+        title: tNum === 1 ? 'Tier 1 — Metro Hubs' : (tNum === 2 ? 'Tier 2 — Major Growth Cities' : 'Tier 3 — Districts & Regional Hubs'),
+        cities: merged
+      };
+    });
+  }
+  return (src[reg] || FALLBACK_TIER_HIERARCHY[reg] || FALLBACK_TIER_HIERARCHY.TN).map((g) => ({
+    ...g,
+    cities: (g.cities || []).map((c) => ({ ...c, regTag: '' }))
+  }));
+}
+
 function renderStateMenuOptions() {
   const wrap = document.getElementById('flt-state-options');
   if (!wrap) return;
   const q = ((document.getElementById('flt-state-search') || {}).value || '').trim().toLowerCase();
-  const allPlaces = getStatesForActiveRegion();
-  const filtered = allPlaces.filter(p => !q || p.toLowerCase().includes(q));
   const cur = selectedStateFilter || 'ALL';
+  const tierGroups = getTierGroupsForActiveRegion();
+
+  document.querySelectorAll('[data-tier-tab]').forEach(b => {
+    b.classList.toggle('active', b.dataset.tierTab === String(activeStateTierTab || 'ALL'));
+  });
 
   let html = '';
-  if (!q || 'all'.includes(q)) {
-    html += `<button type="button" class="flt-opt-btn ${cur === 'ALL' ? 'active' : ''}" onclick="pickStateFilter('ALL')"><span>All</span></button>`;
+  if (!q) {
+    html += `<button type="button" class="flt-opt-btn ${cur === 'ALL' ? 'active' : ''}" onclick="pickStateFilter('ALL')"><span>All States &amp; Tiers</span></button>`;
   }
-  html += filtered.map(place => {
-    const shortLbl = place.split(',')[0].trim();
-    const isAct = cur === place;
-    return `<button type="button" class="flt-opt-btn ${isAct ? 'active' : ''}" onclick="pickStateFilter('${escapeHtml(place.replace(/'/g, "\\'"))}')"><span>${escapeHtml(shortLbl)}</span></button>`;
-  }).join('');
+
+  for (const grp of tierGroups) {
+    if (activeStateTierTab !== 'ALL' && String(grp.tier) !== String(activeStateTierTab)) continue;
+    const tierCode = `TIER:${grp.tier}`;
+    const tierMatchesQ = !q || grp.title.toLowerCase().includes(q) || `tier ${grp.tier}`.includes(q);
+
+    const matchingCities = (grp.cities || []).filter((c) => {
+      if (tierMatchesQ) return true;
+      if (c.name.toLowerCase().includes(q)) return true;
+      return (c.subStates || []).some((s) => s.toLowerCase().includes(q));
+    });
+    if (matchingCities.length === 0) continue;
+
+    html += `
+      <div style="display:flex;align-items:center;justify-content:space-between;margin:8px 2px 4px;padding:4px 8px;background:var(--bg-soft,#f8fafc);border-radius:7px;border:1px solid var(--border);">
+        <span style="font-size:0.7rem;font-weight:800;letter-spacing:0.04em;color:var(--green);text-transform:uppercase;">${escapeHtml(grp.title)}</span>
+        <button type="button" class="flt-opt-btn ${cur === tierCode ? 'active' : ''}" style="padding:2px 8px;font-size:0.68rem;width:auto;" onclick="pickStateFilter('${tierCode}')">
+          <span>Filter Tier ${grp.tier}</span>
+        </button>
+      </div>
+    `;
+
+    for (const c of matchingCities) {
+      const shortLbl = c.name.split(',')[0].trim();
+      const subs = c.subStates || [];
+      const isAct = cur === c.name;
+      const cityEsc = escapeHtml(c.name.replace(/'/g, "\\'"));
+      const subMatched = q && subs.some((s) => s.toLowerCase().includes(q));
+      const isExpanded = Boolean(expandedTierStates[c.name] || subMatched || isAct);
+
+      html += `
+        <div style="display:flex;align-items:center;gap:2px;">
+          <button type="button" class="flt-opt-btn ${isAct ? 'active' : ''}" style="flex:1;justify-content:space-between;" onclick="pickStateFilter('${cityEsc}')">
+            <span>${escapeHtml(shortLbl)}${c.regTag ? ` <small style="opacity:0.6;">(${escapeHtml(c.regTag)})</small>` : ''}</span>
+            <small style="opacity:0.55;font-size:0.68rem;">${subs.length ? `${subs.length} sub` : ''}</small>
+          </button>
+          ${subs.length ? `<button type="button" onclick="toggleSubStateExpand('${cityEsc}', event)" title="Show sub-states" style="border:none;background:transparent;cursor:pointer;padding:4px 6px;font-size:0.72rem;opacity:0.7;">${isExpanded ? '▾' : '▸'}</button>` : ''}
+        </div>
+      `;
+
+      if (subs.length && isExpanded) {
+        const filteredSubs = q && !c.name.toLowerCase().includes(q) && !tierMatchesQ
+          ? subs.filter((s) => s.toLowerCase().includes(q))
+          : subs;
+        html += `<div style="display:flex;flex-wrap:wrap;gap:4px;padding:4px 6px 6px 14px;">`;
+        for (const s of filteredSubs) {
+          const subVal = `${s}, ${shortLbl}`;
+          const subAct = cur === subVal;
+          html += `<button type="button" onclick="pickStateFilter('${escapeHtml(subVal.replace(/'/g, "\\'"))}')" style="border:1px solid ${subAct ? 'var(--green)' : 'var(--border)'};background:${subAct ? 'var(--green-soft)' : 'transparent'};color:${subAct ? 'var(--green)' : 'inherit'};border-radius:999px;padding:2px 8px;font-size:0.7rem;font-weight:600;cursor:pointer;">${escapeHtml(s)}</button>`;
+        }
+        html += `</div>`;
+      }
+    }
+  }
 
   wrap.innerHTML = html || `<div style="padding:8px 10px;font-size:0.75rem;opacity:0.65;">No matches</div>`;
 }
@@ -3357,10 +3543,15 @@ function renderRadar() {
     b.classList.toggle('active', b.dataset.regOpt === activeRegion);
   });
 
-  // 2. Sync State Icon Button
+  // 2. Sync State / Tier / Sub-State Icon Button
   const stLbl = document.getElementById('flt-lbl-state');
   const stBtn = document.getElementById('flt-btn-state');
-  if (stLbl) stLbl.textContent = activeState ? activeState.split(',')[0].trim() : 'State';
+  const tierMatchLbl = activeState.match(/^TIER:([123])$/i);
+  if (stLbl) {
+    stLbl.textContent = tierMatchLbl
+      ? `Tier ${tierMatchLbl[1]}`
+      : (activeState ? activeState.split(',')[0].trim() : 'State');
+  }
   if (stBtn) stBtn.classList.toggle('has-selection', !!activeState);
 
   // 3. Sync Business Icon Button
@@ -3705,16 +3896,16 @@ function ensureDirectBizMailModal() {
   if (m) return m;
   m = document.createElement('div');
   m.id = 'direct-biz-mail-modal';
-  m.className = 'studio-modal hidden';
+  m.className = 'studio-modal-backdrop hidden';
   m.onclick = (e) => { if (e.target === m) m.classList.add('hidden'); };
   m.innerHTML = `
-    <div class="studio-modal-card" style="max-width:540px;" onclick="event.stopPropagation()">
+    <div class="studio-modal-card" style="max-width:540px;width:92vw;padding:22px 24px;border-radius:16px;" onclick="event.stopPropagation()">
       <div class="studio-modal-head">
         <div>
           <strong id="dbm-title" style="font-size:1rem;">Send Mail</strong>
           <div id="dbm-subtitle" style="font-size:0.74rem;opacity:0.72;margin-top:2px;">Direct outreach via BillionMail (vimal@vimsenterprise.com)</div>
         </div>
-        <button type="button" class="modal-x" onclick="document.getElementById('direct-biz-mail-modal').classList.add('hidden')">✕</button>
+        <button type="button" class="icon-only-btn" style="width:30px;height:30px;border-radius:8px;font-size:0.85rem;" onclick="document.getElementById('direct-biz-mail-modal').classList.add('hidden')">✕</button>
       </div>
       <div class="studio-modal-body" style="display:grid;gap:10px;padding:16px 20px;">
         <input type="hidden" id="dbm-lead-id" />

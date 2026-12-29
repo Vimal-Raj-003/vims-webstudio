@@ -89,6 +89,213 @@ const CITY_POOLS = {
   ]
 };
 
+const STATE_TIER_HIERARCHY = {
+  TN: [
+    {
+      tier: 1,
+      title: 'Tier 1 — Metro Hubs',
+      cities: [
+        { name: 'Chennai', subStates: ['T. Nagar', 'Anna Nagar', 'Adyar', 'Velachery', 'Guindy', 'Ambattur', 'Porur', 'Tambaram', 'OMR', 'Mylapore'] },
+        { name: 'Coimbatore', subStates: ['RS Puram', 'Gandhipuram', 'Peelamedu', 'Saibaba Colony', 'Race Course', 'Saravanampatti', 'Pollachi'] },
+        { name: 'Madurai', subStates: ['Anna Nagar', 'KK Nagar', 'Simmakkal', 'Goripalayam', 'Thiruparankundram'] }
+      ]
+    },
+    {
+      tier: 2,
+      title: 'Tier 2 — Major Growth Cities',
+      cities: [
+        { name: 'Tiruchirappalli', subStates: ['Thillai Nagar', 'Cantonment', 'Srirangam', 'Woraiyur', 'KK Nagar'] },
+        { name: 'Salem', subStates: ['Fairlands', 'Hasthampatti', 'Five Roads', 'Attur', 'Mettur'] },
+        { name: 'Tiruppur', subStates: ['Avinashi Road', 'Kumaran Road', 'Palladam', 'Kangeyam'] },
+        { name: 'Erode', subStates: ['Perundurai Road', 'Brough Road', 'Bhavani', 'Gobichettipalayam'] },
+        { name: 'Vellore', subStates: ['Katpadi', 'Gandhi Nagar', 'Sathuvachari', 'Gudiyatham'] },
+        { name: 'Tirunelveli', subStates: ['Palayamkottai', 'Vannarpettai', 'Tirunelveli Town'] },
+        { name: 'Thoothukudi', subStates: ['Bryant Nagar', 'Millerpuram', 'Kovilpatti'] },
+        { name: 'Thanjavur', subStates: ['Medical College Rd', 'Anna Salai', 'Pattukkottai'] },
+        { name: 'Hosur', subStates: ['SIPCOT', 'Bagalur Road', 'Mathigiri'] }
+      ]
+    },
+    {
+      tier: 3,
+      title: 'Tier 3 — Districts & Industrial Towns',
+      cities: [
+        { name: 'Cuddalore', subStates: ['Manjakuppam', 'Chidambaram', 'Neyveli', 'Panruti', 'Vridhachalam'] },
+        { name: 'Dindigul', subStates: ['Palani', 'Oddanchatram', 'Batlagundu'] },
+        { name: 'Karur', subStates: ['Kulithalai', 'Vengamedu'] },
+        { name: 'Kanchipuram', subStates: ['Sriperumbudur', 'Chengalpattu', 'Mahabalipuram'] },
+        { name: 'Kumbakonam', subStates: ['Swamimalai', 'Thiruvidaimarudur'] },
+        { name: 'Nagercoil', subStates: ['Marthandam', 'Kanyakumari', 'Colachel'] },
+        { name: 'Sivakasi', subStates: ['Virudhunagar', 'Rajapalayam', 'Aruppukkottai'] },
+        { name: 'Namakkal', subStates: ['Tiruchengode', 'Rasipuram', 'Paramathi Velur'] },
+        { name: 'Pollachi', subStates: ['Udumalpet', 'Valparai'] },
+        { name: 'Tiruvannamalai', subStates: ['Arni', 'Polur', 'Cheyyar'] },
+        { name: 'Villupuram', subStates: ['Tindivanam', 'Kallakurichi'] },
+        { name: 'Pudukkottai', subStates: ['Aranthangi', 'Alangudi'] },
+        { name: 'Chidambaram', subStates: ['Annamalai Nagar', 'Sirkazhi', 'Mayiladuthurai'] },
+        { name: 'Krishnagiri', subStates: ['Denkanikottai', 'Pochampalli'] },
+        { name: 'Dharmapuri', subStates: ['Harur', 'Palacode'] },
+        { name: 'Sivaganga', subStates: ['Karaikudi', 'Devakottai'] },
+        { name: 'Theni', subStates: ['Periyakulam', 'Bodinayakanur', 'Cumbum'] },
+        { name: 'Tenkasi', subStates: ['Courtallam', 'Sankarankovil'] },
+        { name: 'Ooty', subStates: ['Coonoor', 'Kotagiri'] },
+        { name: 'Ramanathapuram', subStates: ['Rameswaram', 'Paramakudi'] }
+      ]
+    }
+  ],
+  US: [
+    {
+      tier: 1,
+      title: 'Tier 1 — Major US Metros',
+      cities: [
+        { name: 'Chicago, IL', subStates: ['Loop', 'Lincoln Park', 'Naperville', 'Schaumburg', 'Oak Brook'] },
+        { name: 'Dallas, TX', subStates: ['Plano', 'Frisco', 'Irving', 'Richardson', 'Fort Worth'] },
+        { name: 'Houston, TX', subStates: ['Sugar Land', 'Katy', 'Woodlands', 'Galleria', 'Midtown'] },
+        { name: 'Atlanta, GA', subStates: ['Buckhead', 'Alpharetta', 'Marietta', 'Sandy Springs', 'Midtown'] },
+        { name: 'Miami, FL', subStates: ['Brickell', 'Coral Gables', 'Doral', 'Miami Beach'] },
+        { name: 'Philadelphia, PA', subStates: ['Center City', 'King of Prussia', 'University City'] },
+        { name: 'Phoenix, AZ', subStates: ['Scottsdale', 'Tempe', 'Chandler', 'Mesa'] }
+      ]
+    },
+    {
+      tier: 2,
+      title: 'Tier 2 — Growth Metro Hubs',
+      cities: [
+        { name: 'Austin, TX', subStates: ['Round Rock', 'Cedar Park', 'Downtown Austin'] },
+        { name: 'San Antonio, TX', subStates: ['Stone Oak', 'Alamo Heights'] },
+        { name: 'Tampa, FL', subStates: ['St. Petersburg', 'Clearwater', 'Brandon'] },
+        { name: 'Orlando, FL', subStates: ['Winter Park', 'Kissimmee', 'Lake Nona'] },
+        { name: 'Charlotte, NC', subStates: ['South End', 'Ballantyne', 'Matthews'] },
+        { name: 'Denver, CO', subStates: ['Cherry Creek', 'Lakewood', 'Aurora'] },
+        { name: 'Nashville, TN', subStates: ['Brentwood', 'Franklin', 'Green Hills'] },
+        { name: 'Columbus, OH', subStates: ['Dublin', 'Westerville', 'Short North'] }
+      ]
+    },
+    {
+      tier: 3,
+      title: 'Tier 3 — Regional Industrial Cities',
+      cities: [
+        { name: 'Cleveland, OH', subStates: ['Beachwood', 'Westlake', 'Parma'] },
+        { name: 'Detroit, MI', subStates: ['Troy', 'Southfield', 'Dearborn'] },
+        { name: 'Indianapolis, IN', subStates: ['Carmel', 'Fishers', 'Greenwood'] },
+        { name: 'St. Louis, MO', subStates: ['Clayton', 'Chesterfield'] },
+        { name: 'Pittsburgh, PA', subStates: ['Shadyside', 'Cranberry'] }
+      ]
+    }
+  ],
+  DUBAI: [
+    {
+      tier: 1,
+      title: 'Tier 1 — Core Dubai Business Hubs',
+      cities: [
+        { name: 'Business Bay, Dubai', subStates: ['Downtown Dubai', 'DIFC', 'Al Wasl'] },
+        { name: 'Sheikh Zayed Road, Dubai', subStates: ['Trade Centre', 'Al Satwa', 'Emirates Towers'] },
+        { name: 'Dubai Marina & JLT, Dubai', subStates: ['JBR', 'JLT', 'Palm Jumeirah', 'Media City'] },
+        { name: 'Deira, Dubai', subStates: ['Al Rigga', 'Naif', 'Al Muraqqabat', 'Hor Al Anz'] },
+        { name: 'Bur Dubai, Dubai', subStates: ['Al Mankhool', 'Meena Bazaar', 'Al Raffa'] }
+      ]
+    },
+    {
+      tier: 2,
+      title: 'Tier 2 — Commercial & Industrial Hubs',
+      cities: [
+        { name: 'Al Karama, Dubai', subStates: ['Oud Metha', 'Zabeel', 'Umm Hurair'] },
+        { name: 'Al Quoz Industrial, Dubai', subStates: ['Al Quoz 1', 'Al Quoz 3', 'Al Quoz 4'] },
+        { name: 'Al Barsha, Dubai', subStates: ['Al Barsha 1', 'Tecom Barsha Heights', 'Motor City'] },
+        { name: 'Al Qusais & Al Nahda, Dubai', subStates: ['Al Nahda 1', 'Al Twar', 'Muhaisnah'] },
+        { name: 'Jebel Ali Industrial, Dubai', subStates: ['JAFZA', 'Dubai Investment Park', 'Discovery Gardens'] },
+        { name: 'Oud Metha & Garhoud, Dubai', subStates: ['Al Garhoud', 'Festival City', 'Rashidiya'] },
+        { name: 'Satwa & Jumeirah, Dubai', subStates: ['Jumeirah 1', 'Umm Suqeim', 'Al Safa'] },
+        { name: 'Ras Al Khor Industrial, Dubai', subStates: ['International City', 'Silicon Oasis'] }
+      ]
+    },
+    {
+      tier: 3,
+      title: 'Tier 3 — UAE Emirates Hubs',
+      cities: [
+        { name: 'Abu Dhabi, UAE', subStates: ['Mussafah', 'Al Zahiyah', 'Khalifa City', 'Madinat Zayed'] },
+        { name: 'Sharjah, UAE', subStates: ['Rolla', 'Al Majaz', 'Al Nahda Sharjah', 'Sharjah Industrial'] },
+        { name: 'Ajman, UAE', subStates: ['Ajman Industrial', 'Al Nuaimiya'] },
+        { name: 'Al Ain, UAE', subStates: ['Al Jimi', 'Sanaiya'] },
+        { name: 'Ras Al Khaimah (RAK), UAE', subStates: ['Al Nakheel', 'Al Hamra'] },
+        { name: 'Fujairah, UAE', subStates: ['Dibba', 'Kalba'] }
+      ]
+    }
+  ],
+  AU: [
+    {
+      tier: 1,
+      title: 'Tier 1 — Capital Metros',
+      cities: [
+        { name: 'Sydney, NSW', subStates: ['Sydney CBD', 'Parramatta', 'Chatswood', 'Liverpool', 'Bondi'] },
+        { name: 'Melbourne, VIC', subStates: ['Melbourne CBD', 'Dandenong', 'Box Hill', 'Clayton', 'Southbank'] },
+        { name: 'Brisbane, QLD', subStates: ['Brisbane CBD', 'South Brisbane', 'Fortitude Valley', 'Sunnybank'] },
+        { name: 'Perth, WA', subStates: ['Perth CBD', 'Fremantle', 'Osborne Park', 'Joondalup'] }
+      ]
+    },
+    {
+      tier: 2,
+      title: 'Tier 2 — Major Growth Cities',
+      cities: [
+        { name: 'Adelaide, SA', subStates: ['North Adelaide', 'Glenelg', 'Barossa'] },
+        { name: 'Gold Coast, QLD', subStates: ['Surfers Paradise', 'Southport', 'Robina'] },
+        { name: 'Canberra, ACT', subStates: ['Civic', 'Belconnen', 'Fyshwick'] },
+        { name: 'Parramatta, NSW', subStates: ['Blacktown', 'Penrith', 'Bankstown'] },
+        { name: 'Newcastle, NSW', subStates: ['Charlestown', 'Maitland'] }
+      ]
+    },
+    {
+      tier: 3,
+      title: 'Tier 3 — Regional Hubs',
+      cities: [
+        { name: 'Geelong, VIC', subStates: ['Ballarat', 'Bendigo'] },
+        { name: 'Wollongong, NSW', subStates: ['Shellharbour', 'Nowra'] },
+        { name: 'Sunshine Coast, QLD', subStates: ['Maroochydore', 'Caloundra'] },
+        { name: 'Townsville, QLD', subStates: ['Cairns', 'Toowoomba'] },
+        { name: 'Hobart, TAS', subStates: ['Launceston', 'Sandy Bay'] },
+        { name: 'Darwin, NT', subStates: ['Palmerston'] }
+      ]
+    }
+  ]
+};
+
+function getTierMatchTokens(regionCode = 'ALL', stateVal = '') {
+  const clean = String(stateVal || '').trim();
+  const tierM = clean.match(/^TIER:([123])$/i);
+  const reg = String(regionCode || 'ALL').toUpperCase();
+  const keys = reg === 'ALL' ? ['TN', 'US', 'DUBAI', 'AU'] : [reg === 'DB' || reg === 'UAE' ? 'DUBAI' : reg];
+  if (tierM) {
+    const tNum = Number(tierM[1]);
+    const toks = new Set();
+    for (const rk of keys) {
+      const grp = (STATE_TIER_HIERARCHY[rk] || []).find((g) => g.tier === tNum);
+      if (!grp) continue;
+      for (const c of grp.cities) {
+        toks.add(c.name.toLowerCase().split(',')[0].split('&')[0].trim());
+        for (const sub of (c.subStates || [])) {
+          toks.add(sub.toLowerCase().trim());
+        }
+      }
+    }
+    return Array.from(toks).filter((x) => x.length >= 3);
+  }
+  const sfLow = clean.toLowerCase().split(',')[0].split('&')[0].trim();
+  if (!sfLow || sfLow === 'all') return [];
+  const toks = new Set([sfLow]);
+  for (const rk of keys) {
+    for (const grp of (STATE_TIER_HIERARCHY[rk] || [])) {
+      for (const c of grp.cities) {
+        const cLow = c.name.toLowerCase().split(',')[0].split('&')[0].trim();
+        if (cLow === sfLow || c.name.toLowerCase() === clean.toLowerCase()) {
+          for (const sub of (c.subStates || [])) {
+            toks.add(sub.toLowerCase().trim());
+          }
+        }
+      }
+    }
+  }
+  return Array.from(toks).filter((x) => x.length >= 3);
+}
+
 const CATEGORY_KEYWORDS = {
   ALL: [
     'hospitals', 'dental clinics', 'jewellers', 'silk sarees', 'hotels',
@@ -142,9 +349,24 @@ function buildScanTasks({ region = 'ALL', stateFilter = '', businessCategory = '
 
   let matchedCities = cities;
   if (cleanState) {
-    const sfLow = cleanState.toLowerCase().split(',')[0].split('&')[0].trim();
-    const hits = cities.filter((c) => c.name.toLowerCase().includes(sfLow));
-    matchedCities = hits.length ? hits : [{ name: cleanState, lat: cities[0].lat, lon: cities[0].lon, region: reg === 'ALL' ? 'TN' : reg }];
+    const tierM = cleanState.match(/^TIER:([123])$/i);
+    if (tierM) {
+      const tNum = Number(tierM[1]);
+      const keys = reg === 'ALL' ? ['TN', 'US', 'DUBAI', 'AU'] : [reg === 'DB' || reg === 'UAE' ? 'DUBAI' : reg];
+      const tierCityNames = new Set();
+      for (const rk of keys) {
+        const grp = (STATE_TIER_HIERARCHY[rk] || []).find((g) => g.tier === tNum);
+        if (grp) {
+          for (const c of grp.cities) tierCityNames.add(c.name.toLowerCase().split(',')[0].split('&')[0].trim());
+        }
+      }
+      const tierHits = cities.filter((c) => tierCityNames.has(c.name.toLowerCase().split(',')[0].split('&')[0].trim()));
+      if (tierHits.length) matchedCities = tierHits;
+    } else {
+      const sfLow = cleanState.toLowerCase().split(',')[0].split('&')[0].trim();
+      const hits = cities.filter((c) => c.name.toLowerCase().includes(sfLow));
+      matchedCities = hits.length ? hits : [{ name: cleanState, lat: cities[0].lat, lon: cities[0].lon, region: reg === 'ALL' ? 'TN' : reg }];
+    }
   }
 
   const catList = CATEGORY_KEYWORDS[businessCategory] || (
@@ -419,5 +641,7 @@ module.exports = {
   runScraperChunk,
   mapRawPlaceToCandidate,
   enrichCandidateSitesBatch,
-  CITY_POOLS
+  CITY_POOLS,
+  STATE_TIER_HIERARCHY,
+  getTierMatchTokens
 };

@@ -1219,9 +1219,9 @@
               </div>
             </div>
 
-            <!-- 2. STATE (DYNAMIC PLACES BY REGION) -->
+            <!-- 2. STATE (TIER 1 / TIER 2 / TIER 3 + SUB-STATES BY COUNTRY) -->
             <div class="flt-drop-wrap">
-              <button type="button" id="flt-btn-state" class="flt-icon-pill" onclick="toggleFilterMenu('state', event)" title="State">
+              <button type="button" id="flt-btn-state" class="flt-icon-pill" onclick="toggleFilterMenu('state', event)" title="State & Tiers">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
                   <circle cx="12" cy="10" r="3"/>
@@ -1229,8 +1229,14 @@
                 <span id="flt-lbl-state">State</span>
                 <span class="flt-caret">▾</span>
               </button>
-              <div id="flt-menu-state" class="flt-popover hidden" onclick="event.stopPropagation()">
-                <input type="text" id="flt-state-search" class="flt-pop-search" placeholder="Search place..." oninput="renderStateMenuOptions()" />
+              <div id="flt-menu-state" class="flt-popover hidden" onclick="event.stopPropagation()" style="min-width:290px;max-height:400px;overflow-y:auto;">
+                <div id="flt-tier-tabs" style="display:flex;gap:4px;margin-bottom:7px;">
+                  <button type="button" class="flt-opt-btn active" data-tier-tab="ALL" onclick="setStateTierTab('ALL')" style="flex:1;justify-content:center;padding:5px 4px;font-size:0.72rem;font-weight:700;">All</button>
+                  <button type="button" class="flt-opt-btn" data-tier-tab="1" onclick="setStateTierTab('1')" style="flex:1;justify-content:center;padding:5px 4px;font-size:0.72rem;font-weight:700;">Tier 1</button>
+                  <button type="button" class="flt-opt-btn" data-tier-tab="2" onclick="setStateTierTab('2')" style="flex:1;justify-content:center;padding:5px 4px;font-size:0.72rem;font-weight:700;">Tier 2</button>
+                  <button type="button" class="flt-opt-btn" data-tier-tab="3" onclick="setStateTierTab('3')" style="flex:1;justify-content:center;padding:5px 4px;font-size:0.72rem;font-weight:700;">Tier 3</button>
+                </div>
+                <input type="text" id="flt-state-search" class="flt-pop-search" placeholder="Search state, sub-state, tier..." oninput="renderStateMenuOptions()" />
                 <div id="flt-state-options"></div>
               </div>
             </div>
@@ -1709,6 +1715,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261229_biz_mail_v30"></script>
+  <script src="app.js?v=20261229_state_tiers_v31"></script>
 </body>
 </html>

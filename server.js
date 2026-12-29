@@ -3111,14 +3111,14 @@ function getDisplayedLeads(overrides = {}) {
     return true;
   });
 
-  // 1. State / District / Area filter
+  // 1. State / Tier / Sub-State filter
   if (effState && effState !== 'ALL') {
-    const sf = effState.toLowerCase().split(',')[0].split('&')[0].trim();
-    if (sf) {
-      list = list.filter(item =>
-        (item.district || '').toLowerCase().includes(sf) ||
-        (item.city || '').toLowerCase().includes(sf)
-      );
+    const tokens = gmapsScraper.getTierMatchTokens(reg, effState);
+    if (tokens.length > 0) {
+      list = list.filter(item => {
+        const hay = `${item.district || ''} ${item.city || ''}`.toLowerCase();
+        return tokens.some((tok) => hay.includes(tok));
+      });
     }
   }
 
@@ -4762,6 +4762,7 @@ const server = http.createServer(async (req, res) => {
       usCities: ALL_US_CITIES,
       dubaiAreas: ALL_DUBAI_AREAS,
       auCities: ALL_AU_CITIES,
+      stateTierHierarchy: gmapsScraper.STATE_TIER_HIERARCHY,
       engineStatus: getEngineStatusSummary(),
       counts: {
         totalLeads: displayedLeads.length,
