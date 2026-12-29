@@ -176,18 +176,23 @@ function buildScanTasks({ region = 'ALL', stateFilter = '', businessCategory = '
     return tasks;
   }
 
-  // Spread across cities x categories so ~120 tasks at ~45 listings each reaches 5,000+ businesses!
-  const estTasksNeeded = Math.max(12, Math.min(180, Math.ceil((Number(targetCount) || 5000) / 38)));
-  for (let kwIdx = 0; kwIdx < catList.length && tasks.length < estTasksNeeded; kwIdx++) {
+  // Group 4 categories per city per pass so every chunk shares 1 geo (~4-5s / ~180 businesses) and easily scales past 5,000!
+  const estTasksNeeded = Math.max(12, Math.min(220, Math.ceil((Number(targetCount) || 5000) / 30)));
+  const kwGroupSize = 4;
+  for (let kwBase = 0; kwBase < catList.length && tasks.length < estTasksNeeded; kwBase += kwGroupSize) {
+    const kwSlice = catList.slice(kwBase, kwBase + kwGroupSize);
     for (let cIdx = 0; cIdx < matchedCities.length && tasks.length < estTasksNeeded; cIdx++) {
       const c = matchedCities[cIdx];
-      tasks.push({
-        query: `${catList[kwIdx]} in ${c.name}`,
-        geo: `${c.lat},${c.lon}`,
-        city: c.name,
-        region: c.region,
-        radius: 22000
-      });
+      for (const kw of kwSlice) {
+        if (tasks.length >= estTasksNeeded) break;
+        tasks.push({
+          query: `${kw} in ${c.name}`,
+          geo: `${c.lat},${c.lon}`,
+          city: c.name,
+          region: c.region,
+          radius: 25000
+        });
+      }
     }
   }
   return tasks;

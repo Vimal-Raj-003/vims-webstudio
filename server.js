@@ -2946,7 +2946,7 @@ async function startGmapsBulkAnalyzeJob({ region = 'ALL', stateFilter = '', busi
     searchQuery: query,
     targetCount: effTarget
   });
-  const chunkSize = 6;
+  const chunkSize = 4;
   const chunks = [];
   for (let i = 0; i < tasks.length; i += chunkSize) {
     chunks.push(tasks.slice(i, i + chunkSize));
@@ -2968,23 +2968,12 @@ async function startGmapsBulkAnalyzeJob({ region = 'ALL', stateFilter = '', busi
   gmapsJobState.startedAt = formatIstTimeLabel();
   gmapsJobState.finishedAt = '';
   gmapsJobState.error = '';
-  gmapsJobState.lastMessage = `Starting Google Maps Scraper (target ${effTarget.toLocaleString('en-US')} businesses)...`;
+  gmapsJobState.lastMessage = `Google Maps Scraper running (0 / ${effTarget.toLocaleString('en-US')} businesses)...`;
 
-  if (chunks.length > 0) {
-    try {
-      const c0 = await runGmapsChunkTaskGroup(chunks[0]);
-      gmapsJobState.scannedRaw += c0.rawCount;
-      gmapsJobState.ingestedCount += c0.ingested;
-      gmapsJobState.chunksDone = 1;
-      gmapsJobState.lastMessage = `Analyzed ${gmapsJobState.ingestedCount.toLocaleString('en-US')} unique / ${gmapsJobState.scannedRaw.toLocaleString('en-US')} scanned (step 1/${chunks.length})...`;
-    } catch (e) {
-      gmapsJobState.error = e.message;
-    }
-  }
-
+  // Return immediately (<50ms) and stream every 4-query city batch live every ~5s!
   setImmediate(async () => {
     try {
-      for (let i = 1; i < chunks.length; i++) {
+      for (let i = 0; i < chunks.length; i++) {
         if (gmapsJobState.stopRequested || gmapsJobState.jobId !== jobId) break;
         if (gmapsJobState.ingestedCount >= gmapsJobState.targetCount) break;
         const cr = await runGmapsChunkTaskGroup(chunks[i]);
