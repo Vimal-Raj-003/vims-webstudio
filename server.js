@@ -3291,15 +3291,28 @@ function getDisplayedLeads(overrides = {}) {
     });
   }
 
-  // 1b. District / City / Sub-Area filter
+  // 1b. District / City / Sub-Area filter (uses worldGeo districts + subAreas + STATE_TIER_HIERARCHY tokens)
   if (effDistrict && effDistrict !== 'ALL') {
-    const tokens = gmapsScraper.getTierMatchTokens(reg, effDistrict);
+    const tokens = new Set(gmapsScraper.getTierMatchTokens(reg === 'IN' ? 'TN' : reg, effDistrict));
     const dLow = effDistrict.toLowerCase().split(',')[0].split('&')[0].trim();
-    if (dLow && !tokens.includes(dLow)) tokens.unshift(dLow);
-    if (tokens.length > 0) {
+    if (dLow && dLow.length >= 2) tokens.add(dLow);
+    const wgDists = worldGeo.getDistrictsForState(effCountry !== 'ALL' ? effCountry : 'ALL', effState || '');
+    for (const wd of wgDists) {
+      const wdLow = String(wd.name || '').toLowerCase().trim();
+      if (wdLow === dLow || (wd.subAreas || []).some((s) => s.toLowerCase() === dLow)) {
+        if (wdLow === dLow) {
+          for (const sub of (wd.subAreas || [])) {
+            const sLow = String(sub || '').toLowerCase().trim();
+            if (sLow.length >= 3) tokens.add(sLow);
+          }
+        }
+      }
+    }
+    const tokenArr = Array.from(tokens).filter((t) => t.length >= 2);
+    if (tokenArr.length > 0) {
       list = list.filter((item) => {
         const hay = `${item.districtName || ''} ${item.district || ''} ${item.city || ''}`.toLowerCase();
-        return tokens.some((tok) => hay.includes(tok));
+        return tokenArr.some((tok) => hay.includes(tok));
       });
     }
   }
