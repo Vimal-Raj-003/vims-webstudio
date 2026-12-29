@@ -1561,8 +1561,8 @@ function getStatesForActiveRegion() {
   return STRICT_FALLBACK_PLACES[reg] || STRICT_FALLBACK_PLACES.TN;
 }
 
-let activeStateTierTab = 'ALL';
-let expandedTierStates = {};
+let activeStateTierTab = '1';
+let activeMenuCityName = '';
 
 const FALLBACK_TIER_HIERARCHY = {
   TN: [
@@ -1657,17 +1657,20 @@ const FALLBACK_TIER_HIERARCHY = {
 };
 
 function setStateTierTab(tabVal) {
-  activeStateTierTab = String(tabVal || 'ALL');
-  document.querySelectorAll('[data-tier-tab]').forEach(b => {
-    b.classList.toggle('active', b.dataset.tierTab === activeStateTierTab);
-  });
+  activeStateTierTab = String(tabVal || '1');
+  activeMenuCityName = '';
   renderStateMenuOptions();
 }
 
-function toggleSubStateExpand(cityKey, ev) {
-  if (ev) ev.stopPropagation();
-  expandedTierStates[cityKey] = !expandedTierStates[cityKey];
+function selectCascadingCity(cityName) {
+  activeMenuCityName = cityName || '';
   renderStateMenuOptions();
+}
+
+function pickTierOnly(tierNum) {
+  activeStateTierTab = String(tierNum);
+  activeMenuCityName = '';
+  pickStateFilter(`TIER:${tierNum}`);
 }
 
 function getTierGroupsForActiveRegion() {
@@ -1684,13 +1687,16 @@ function getTierGroupsForActiveRegion() {
       }
       return {
         tier: tNum,
-        title: tNum === 1 ? 'Tier 1 — Metro Hubs' : (tNum === 2 ? 'Tier 2 — Major Growth Cities' : 'Tier 3 — Districts & Regional Hubs'),
+        title: tNum === 1 ? 'Tier 1' : (tNum === 2 ? 'Tier 2' : 'Tier 3'),
+        subtitle: tNum === 1 ? 'Metro Hubs' : (tNum === 2 ? 'Growth Cities' : 'Districts & Towns'),
         cities: merged
       };
     });
   }
   return (src[reg] || FALLBACK_TIER_HIERARCHY[reg] || FALLBACK_TIER_HIERARCHY.TN).map((g) => ({
     ...g,
+    title: `Tier ${g.tier}`,
+    subtitle: g.tier === 1 ? 'Metro Hubs' : (g.tier === 2 ? 'Growth Cities' : 'Districts & Towns'),
     cities: (g.cities || []).map((c) => ({ ...c, regTag: '' }))
   }));
 }
@@ -1702,70 +1708,123 @@ function renderStateMenuOptions() {
   const cur = selectedStateFilter || 'ALL';
   const tierGroups = getTierGroupsForActiveRegion();
 
-  document.querySelectorAll('[data-tier-tab]').forEach(b => {
-    b.classList.toggle('active', b.dataset.tierTab === String(activeStateTierTab || 'ALL'));
-  });
-
-  let html = '';
-  if (!q) {
-    html += `<button type="button" class="flt-opt-btn ${cur === 'ALL' ? 'active' : ''}" onclick="pickStateFilter('ALL')"><span>All States &amp; Tiers</span></button>`;
-  }
-
-  for (const grp of tierGroups) {
-    if (activeStateTierTab !== 'ALL' && String(grp.tier) !== String(activeStateTierTab)) continue;
-    const tierCode = `TIER:${grp.tier}`;
-    const tierMatchesQ = !q || grp.title.toLowerCase().includes(q) || `tier ${grp.tier}`.includes(q);
-
-    const matchingCities = (grp.cities || []).filter((c) => {
-      if (tierMatchesQ) return true;
-      if (c.name.toLowerCase().includes(q)) return true;
-      return (c.subStates || []).some((s) => s.toLowerCase().includes(q));
-    });
-    if (matchingCities.length === 0) continue;
-
-    html += `
-      <div style="display:flex;align-items:center;justify-content:space-between;margin:8px 2px 4px;padding:4px 8px;background:var(--bg-soft,#f8fafc);border-radius:7px;border:1px solid var(--border);">
-        <span style="font-size:0.7rem;font-weight:800;letter-spacing:0.04em;color:var(--green);text-transform:uppercase;">${escapeHtml(grp.title)}</span>
-        <button type="button" class="flt-opt-btn ${cur === tierCode ? 'active' : ''}" style="padding:2px 8px;font-size:0.68rem;width:auto;" onclick="pickStateFilter('${tierCode}')">
-          <span>Filter Tier ${grp.tier}</span>
-        </button>
-      </div>
-    `;
-
-    for (const c of matchingCities) {
-      const shortLbl = c.name.split(',')[0].trim();
-      const subs = c.subStates || [];
-      const isAct = cur === c.name;
-      const cityEsc = escapeHtml(c.name.replace(/'/g, "\\'"));
-      const subMatched = q && subs.some((s) => s.toLowerCase().includes(q));
-      const isExpanded = Boolean(expandedTierStates[c.name] || subMatched || isAct);
-
-      html += `
-        <div style="display:flex;align-items:center;gap:2px;">
-          <button type="button" class="flt-opt-btn ${isAct ? 'active' : ''}" style="flex:1;justify-content:space-between;" onclick="pickStateFilter('${cityEsc}')">
-            <span>${escapeHtml(shortLbl)}${c.regTag ? ` <small style="opacity:0.6;">(${escapeHtml(c.regTag)})</small>` : ''}</span>
-            <small style="opacity:0.55;font-size:0.68rem;">${subs.length ? `${subs.length} sub` : ''}</small>
-          </button>
-          ${subs.length ? `<button type="button" onclick="toggleSubStateExpand('${cityEsc}', event)" title="Show sub-states" style="border:none;background:transparent;cursor:pointer;padding:4px 6px;font-size:0.72rem;opacity:0.7;">${isExpanded ? '▾' : '▸'}</button>` : ''}
-        </div>
-      `;
-
-      if (subs.length && isExpanded) {
-        const filteredSubs = q && !c.name.toLowerCase().includes(q) && !tierMatchesQ
-          ? subs.filter((s) => s.toLowerCase().includes(q))
-          : subs;
-        html += `<div style="display:flex;flex-wrap:wrap;gap:4px;padding:4px 6px 6px 14px;">`;
-        for (const s of filteredSubs) {
-          const subVal = `${s}, ${shortLbl}`;
-          const subAct = cur === subVal;
-          html += `<button type="button" onclick="pickStateFilter('${escapeHtml(subVal.replace(/'/g, "\\'"))}')" style="border:1px solid ${subAct ? 'var(--green)' : 'var(--border)'};background:${subAct ? 'var(--green-soft)' : 'transparent'};color:${subAct ? 'var(--green)' : 'inherit'};border-radius:999px;padding:2px 8px;font-size:0.7rem;font-weight:600;cursor:pointer;">${escapeHtml(s)}</button>`;
-        }
-        html += `</div>`;
+  // If current selected state lives in a tier and user didn't switch tabs manually, sync initial view cleanly
+  if (!activeMenuCityName && cur && cur !== 'ALL' && !/^TIER:/i.test(cur)) {
+    const curCityPart = cur.includes(',') ? cur.split(',').pop().trim() : cur;
+    for (const grp of tierGroups) {
+      const hit = (grp.cities || []).find(c => c.name === cur || c.name.split(',')[0].trim() === curCityPart);
+      if (hit) {
+        activeStateTierTab = String(grp.tier);
+        activeMenuCityName = hit.name;
+        break;
       }
     }
   }
+  if (!activeStateTierTab || activeStateTierTab === 'ALL') activeStateTierTab = '1';
 
-  wrap.innerHTML = html || `<div style="padding:8px 10px;font-size:0.75rem;opacity:0.65;">No matches</div>`;
+  // Column 1: Tiers
+  const col1Html = `
+    <div class="csm-col">
+      <div class="csm-col-head">Tier</div>
+      <button type="button" class="csm-item ${cur === 'ALL' ? 'active' : ''}" onclick="pickStateFilter('ALL')">
+        <span>All Locations</span>
+        ${cur === 'ALL' ? '<span>✓</span>' : ''}
+      </button>
+      ${tierGroups.map((g) => {
+        const isFocus = !q && String(g.tier) === String(activeStateTierTab);
+        const isTierFiltered = cur === `TIER:${g.tier}`;
+        return `
+          <button type="button" class="csm-item ${isFocus || isTierFiltered ? 'active' : ''}" onclick="setStateTierTab('${g.tier}')">
+            <div>
+              <div>${escapeHtml(g.title)}</div>
+              <div class="csm-item-sub">${escapeHtml(g.subtitle)}</div>
+            </div>
+            <span class="csm-arrow">›</span>
+          </button>
+        `;
+      }).join('')}
+    </div>
+  `;
+
+  // Column 2: States / Cities in focused Tier (or all search matches)
+  const activeGrp = tierGroups.find(g => String(g.tier) === String(activeStateTierTab)) || tierGroups[0];
+  let visibleCities = [];
+  if (q) {
+    for (const g of tierGroups) {
+      for (const c of (g.cities || [])) {
+        const hitCity = c.name.toLowerCase().includes(q) || `tier ${g.tier}`.includes(q);
+        const hitSub = (c.subStates || []).some(s => s.toLowerCase().includes(q));
+        if (hitCity || hitSub) visibleCities.push({ ...c, _tier: g.tier });
+      }
+    }
+  } else if (activeGrp) {
+    visibleCities = (activeGrp.cities || []).map(c => ({ ...c, _tier: activeGrp.tier }));
+  }
+
+  let focusedCityObj = visibleCities.find(c => c.name === activeMenuCityName) || visibleCities[0] || null;
+  if (focusedCityObj && !activeMenuCityName) {
+    activeMenuCityName = focusedCityObj.name;
+  }
+
+  const col2Html = `
+    <div class="csm-col">
+      <div class="csm-col-head">${q ? 'Matching Cities' : `Tier ${activeGrp ? activeGrp.tier : 1} Cities`}</div>
+      ${!q && activeGrp ? `
+        <button type="button" class="csm-item ${cur === `TIER:${activeGrp.tier}` ? 'active' : ''}" style="border:1px dashed var(--border);margin-bottom:4px;" onclick="pickTierOnly('${activeGrp.tier}')">
+          <span>All Tier ${activeGrp.tier} (${visibleCities.length})</span>
+          ${cur === `TIER:${activeGrp.tier}` ? '<span>✓</span>' : '<span class="csm-item-sub">Filter</span>'}
+        </button>
+      ` : ''}
+      ${visibleCities.length ? visibleCities.map((c) => {
+        const shortLbl = c.name.split(',')[0].trim();
+        const isFocus = focusedCityObj && focusedCityObj.name === c.name;
+        const isCityFiltered = cur === c.name || cur.endsWith(`, ${shortLbl}`);
+        const cityEsc = escapeHtml(c.name.replace(/'/g, "\\'"));
+        return `
+          <button type="button" class="csm-item ${isFocus || isCityFiltered ? 'active' : ''}" onclick="selectCascadingCity('${cityEsc}')">
+            <span>${escapeHtml(shortLbl)}${c.regTag ? ` <span class="csm-item-sub">(${escapeHtml(c.regTag)})</span>` : ''}</span>
+            <span class="csm-arrow">›</span>
+          </button>
+        `;
+      }).join('') : `<div style="padding:10px;font-size:0.75rem;opacity:0.6;">No cities found</div>`}
+    </div>
+  `;
+
+  // Column 3: Sub-States / Zones for clicked City
+  let col3Html = '';
+  if (focusedCityObj) {
+    const cityShort = focusedCityObj.name.split(',')[0].trim();
+    const cityEsc = escapeHtml(focusedCityObj.name.replace(/'/g, "\\'"));
+    let subs = focusedCityObj.subStates || [];
+    if (q && !focusedCityObj.name.toLowerCase().includes(q)) {
+      const subHits = subs.filter(s => s.toLowerCase().includes(q));
+      if (subHits.length) subs = subHits;
+    }
+    const isAllCityAct = cur === focusedCityObj.name;
+    col3Html = `
+      <div class="csm-col">
+        <div class="csm-col-head">${escapeHtml(cityShort)} Sub-Areas</div>
+        <button type="button" class="csm-item ${isAllCityAct ? 'active' : ''}" style="border-bottom:1px solid var(--border);border-radius:8px 8px 0 0;margin-bottom:4px;" onclick="pickStateFilter('${cityEsc}')">
+          <span>All of ${escapeHtml(cityShort)}</span>
+          ${isAllCityAct ? '<span>✓</span>' : '<span class="csm-item-sub">Select</span>'}
+        </button>
+        ${subs.map((s) => {
+          const subVal = `${s}, ${cityShort}`;
+          const subAct = cur === subVal;
+          return `
+            <button type="button" class="csm-item ${subAct ? 'active' : ''}" onclick="pickStateFilter('${escapeHtml(subVal.replace(/'/g, "\\'"))}')">
+              <span>${escapeHtml(s)}</span>
+              ${subAct ? '<span>✓</span>' : ''}
+            </button>
+          `;
+        }).join('')}
+      </div>
+    `;
+  } else {
+    col3Html = `<div class="csm-col"><div class="csm-col-head">Sub-Areas</div><div style="padding:10px;font-size:0.75rem;opacity:0.6;">Pick a city</div></div>`;
+  }
+
+  wrap.innerHTML = `${col1Html}${col2Html}${col3Html}`;
 }
 
 function renderBusinessMenuOptions() {
@@ -3550,7 +3609,7 @@ function renderRadar() {
   if (stLbl) {
     stLbl.textContent = tierMatchLbl
       ? `Tier ${tierMatchLbl[1]}`
-      : (activeState ? activeState.split(',')[0].trim() : 'State');
+      : (activeState ? activeState.replace(/,\s*/, ' · ') : 'State');
   }
   if (stBtn) stBtn.classList.toggle('has-selection', !!activeState);
 
