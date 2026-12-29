@@ -3910,20 +3910,9 @@ function renderRadar() {
   syncAdvancedFilterPopoverInputs();
 
   const listEl = document.getElementById('radar-list');
-  const mapEl = document.getElementById('radar-map-view');
   const moreWrap = document.getElementById('radar-load-more-wrap');
   if (!listEl) return;
-
-  if (radarViewMode === 'map') {
-    listEl.classList.add('hidden');
-    if (mapEl) mapEl.classList.remove('hidden');
-    if (moreWrap) moreWrap.classList.add('hidden');
-    refreshGeoMapClusters(leads);
-    return;
-  } else {
-    listEl.classList.remove('hidden');
-    if (mapEl) mapEl.classList.add('hidden');
-  }
+  listEl.classList.remove('hidden');
 
   if (leads.length === 0) {
     if (moreWrap) moreWrap.classList.add('hidden');
