@@ -1435,10 +1435,10 @@ let selectedRadarRegion = 'ALL';
 let selectedStateFilter = 'ALL';
 let selectedBusinessCategory = 'ALL';
 let selectedWebsiteFilter = 'ALL';
-let selectedMinRating = 4.5;
-let selectedMinReviews = 100;
-let selectedHasEmail = true;
-let selectedHasPhone = true;
+let selectedMinRating = 0;
+let selectedMinReviews = 0;
+let selectedHasEmail = false;
+let selectedHasPhone = false;
 let selectedGmapsTarget = 5000;
 let radarPage = 1;
 let gmapsPollTimer = null;
@@ -3619,7 +3619,7 @@ function renderRadar() {
   // 4. Sync Website Icon Button
   const webLbl = document.getElementById('flt-lbl-website');
   const webBtn = document.getElementById('flt-btn-website');
-  const webMap = { ALL: 'Website', OLD_WEBSITE: 'Old Website', HAS_WEBSITE: 'Has Website', NO_WEBSITE: 'No Website' };
+  const webMap = { ALL: 'Website', OLD_WEBSITE: 'Has Website', HAS_WEBSITE: 'Has Website', NO_WEBSITE: 'No Website' };
   if (webLbl) webLbl.textContent = webMap[activeWeb] || 'Website';
   if (webBtn) webBtn.classList.toggle('has-selection', activeWeb && activeWeb !== 'ALL');
   document.querySelectorAll('[data-web-opt]').forEach(b => {

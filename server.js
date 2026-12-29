@@ -2015,7 +2015,8 @@ function seedRealVerifiedCompanies(regionCode) {
       vpsSsh: HOSTINGER_VPS_SSH,
       region: regionCode,
       regionLabel: regionCode === 'TN' ? 'Tamil Nadu' : 'United States',
-      verified: true,
+      sourceEngine: item.sourceEngine || '',
+    verified: true,
       proofBadge: item.proofBadge,
       mapsUrl: item.mapsUrl,
       googleProofUrl: item.googleProofUrl,
@@ -2818,17 +2819,17 @@ let activeStateFilter = '';
 let activeBusinessCategory = 'ALL';
 let activeWebsiteFilter = 'ALL';
 let activeDistrictQuery = '';
-let activeMinRating = 4.5;
-let activeMinReviews = 100;
-let activeHasEmail = true;
-let activeHasPhone = true;
+let activeMinRating = 0;
+let activeMinReviews = 0;
+let activeHasEmail = false;
+let activeHasPhone = false;
 let activeGmapsTarget = 5000;
 let chatHistory = [];
 let noWebsiteCatalogSeeded = false;
 
 function savePersistedFilters() {
   try {
-    engineDb.setSetting('saved_discover_filters_v1', JSON.stringify({
+    engineDb.setSetting('saved_discover_filters_v2', JSON.stringify({
       region: activeAnalyzedRegion,
       stateFilter: activeStateFilter,
       businessCategory: activeBusinessCategory,
@@ -2845,7 +2846,7 @@ function savePersistedFilters() {
 
 (function loadPersistedFilters() {
   try {
-    const raw = engineDb.getSetting('saved_discover_filters_v1', '');
+    const raw = engineDb.getSetting('saved_discover_filters_v2', '');
     if (raw) {
       const f = JSON.parse(raw);
       if (f.region) activeAnalyzedRegion = normalizeRegion(f.region, 'ALL');
@@ -2877,26 +2878,19 @@ async function runBackgroundWebsiteEmailSweep() {
         const em = String(l.email || '').trim();
         if (em.includes('@') && !/^contact form/i.test(em)) continue;
         batch.push(l);
-        if (batch.length >= 12) break;
+        if (batch.length >= 24) break;
       }
-      if (batch.length >= 12) break;
+      if (batch.length >= 24) break;
     }
     if (batch.length === 0) return;
     await Promise.all(batch.map(async (lead) => {
       lead._emailSwept = true;
       try {
         const res = await gmapsScraper.extractEmailAndFlawsFromWebsite(lead.oldWebsiteUrl);
-        let changed = false;
         if (res.email && !lead.email) {
           lead.email = res.email;
-          changed = true;
+          engineDb.upsertBusiness(lead);
         }
-        if (res.ok && res.flaws.length > 0 && lead.statusCategory !== 'OLD_WEBSITE') {
-          lead.statusCategory = 'OLD_WEBSITE';
-          lead.websiteAgeAndFlaws = res.flaws.slice(0, 3).join(' • ');
-          changed = true;
-        }
-        if (changed) engineDb.upsertBusiness(lead);
       } catch (e) {}
     }));
   } finally {
@@ -2905,8 +2899,8 @@ async function runBackgroundWebsiteEmailSweep() {
 }
 setTimeout(() => {
   runBackgroundWebsiteEmailSweep().catch(() => {});
-  setInterval(() => { runBackgroundWebsiteEmailSweep().catch(() => {}); }, 3500);
-}, 3000);
+  setInterval(() => { runBackgroundWebsiteEmailSweep().catch(() => {}); }, 1200);
+}, 2000);
 
 const gmapsJobState = {
   running: false,
@@ -2997,8 +2991,8 @@ async function runGmapsChunkTaskGroup(tasksChunk = []) {
     }
 
     if (candidates.length > 0) {
-      await gmapsScraper.enrichCandidateSitesBatch(candidates.filter((c) => c.hasWebsite), 12).catch(() => {});
       for (const cand of candidates) {
+        delete cand._rawUrl;
         if (ingestVerifiedMokkaItem(cand, cand.region || 'TN', false)) {
           ingested++;
         }
@@ -3111,7 +3105,8 @@ function ensureNoWebsiteHighTrafficLeadsSeeded() {
       vpsSsh: HOSTINGER_VPS_SSH,
       region: reg,
       regionLabel: REGION_NAME_MAP[reg] || reg,
-      verified: true,
+      sourceEngine: item.sourceEngine || '',
+    verified: true,
       proofBadge: '✓ Verified High-Review Business • No Website Yet',
       mapsUrl: `https://www.google.com/maps/search/?api=1&query=${qMaps}`,
       googleProofUrl: `https://www.google.com/search?q=${encodeURIComponent(`"${raw.businessName}" ${raw.city} reviews`)}`,
@@ -3182,18 +3177,23 @@ function getDisplayedLeads(overrides = {}) {
     ? ['TN', 'DUBAI', 'AU', 'US'].flatMap((rk) => REGION_LISTS[rk] || [])
     : (REGION_LISTS[reg] || []);
 
-  const seenDisplayBrands = new Set();
-  const seenDisplayDomains = new Set();
+  const seenDisplayIds = new Set();
+  const seenDisplayLegacy = new Set();
   let list = rawPool.filter(item => {
     if (!item || item.websiteDeveloped || item.approvedOk || (item.emailStatus && item.emailStatus !== 'not_sent')) return false;
     if (engineDb.isBusinessAlreadyEmailed(item)) return false;
-    if (isFalsePositiveCaughtByAgent2(item).blocked) return false;
-    const bKey = engineDb.normalizeBrandKey(item.businessName);
-    const dKey = engineDb.normalizeDomainKey(item.oldWebsiteUrl);
-    if (bKey && seenDisplayBrands.has(bKey)) return false;
-    if (dKey && seenDisplayDomains.has(dKey)) return false;
-    if (bKey) seenDisplayBrands.add(bKey);
-    if (dKey) seenDisplayDomains.add(dKey);
+    const isGmapsLead = item.sourceEngine === 'gosom/google-maps-scraper' || String(item.placeId || '').startsWith('gmaps:') || /Google Maps/i.test(item.proofBadge || '');
+    if (!isGmapsLead && isFalsePositiveCaughtByAgent2(item).blocked) return false;
+    const pidKey = String(item.placeId || item.id || '').trim();
+    if (pidKey && seenDisplayIds.has(pidKey)) return false;
+    if (pidKey) seenDisplayIds.add(pidKey);
+    if (!isGmapsLead) {
+      const bKey = engineDb.normalizeBrandKey(item.businessName);
+      const dKey = engineDb.normalizeDomainKey(item.oldWebsiteUrl);
+      if ((bKey && seenDisplayLegacy.has(`b:${bKey}`)) || (dKey && seenDisplayLegacy.has(`d:${dKey}`))) return false;
+      if (bKey) seenDisplayLegacy.add(`b:${bKey}`);
+      if (dKey) seenDisplayLegacy.add(`d:${dKey}`);
+    }
     return true;
   });
 
@@ -3507,6 +3507,7 @@ function ingestVerifiedMokkaItem(item, regionCode, unshiftTop = false) {
     vpsSsh: HOSTINGER_VPS_SSH,
     region: regionCode,
     regionLabel: REGION_NAME_MAP[regionCode] || regionCode,
+    sourceEngine: item.sourceEngine || '',
     verified: true,
     proofBadge: item.proofBadge,
     mapsUrl: item.mapsUrl,
@@ -3559,7 +3560,11 @@ function ingestVerifiedMokkaItem(item, regionCode, unshiftTop = false) {
 
 let isBgStepBusy = false;
 async function runBackgroundScannerTick() {
-  if (!scannerState.running || isBgStepBusy) return;
+  if (!scannerState.running || isBgStepBusy || gmapsJobState.running) return;
+  if (ALL_CATALOG_MAP.size >= 500) {
+    scannerState.running = false;
+    return;
+  }
   const tnLen = REGION_LISTS.TN.length;
   const usLen = REGION_LISTS.US.length;
   const dubaiLen = REGION_LISTS.DUBAI.length;
@@ -5371,7 +5376,8 @@ const server = http.createServer(async (req, res) => {
       vpsSsh: HOSTINGER_VPS_SSH,
       region: regionCode,
       regionLabel: REGION_NAME_MAP[regionCode] || regionCode,
-      verified: true,
+      sourceEngine: item.sourceEngine || '',
+    verified: true,
       rating: 'Direct Verified Entry',
       youtubeUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(displayName)}`,
       linkedinUrl: `https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(displayName)}`,

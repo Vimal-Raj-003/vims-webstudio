@@ -516,26 +516,59 @@ function fetchHtmlQuick(urlStr, timeoutMs = 2800, depth = 0) {
   });
 }
 
+function decodeCfEmail(hexStr) {
+  if (!hexStr || hexStr.length < 4) return '';
+  try {
+    const r = parseInt(hexStr.substr(0, 2), 16);
+    if (Number.isNaN(r)) return '';
+    let out = '';
+    for (let n = 2; n < hexStr.length; n += 2) {
+      const c = parseInt(hexStr.substr(n, 2), 16) ^ r;
+      out += String.fromCharCode(c);
+    }
+    return /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(out.trim()) ? out.trim() : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function isJunkEmail(em) {
+  if (!em || !em.includes('@')) return true;
+  if (/^(?:user|name|your|test|sample|example)@(?:example|domain|yoursite|yourdomain)\./i.test(em)) return true;
+  if (/(example\.com|sentry|wixpress|schema\.org|w3\.org|\.png|\.jpg|\.jpeg|\.webp|\.gif|\.svg|bootstrap|jquery|wordpress|cloudflare)/i.test(em)) return true;
+  return false;
+}
+
 function detectSiteFlawsAndEmail(html, finalUrl) {
   const flaws = [];
-  if (/^http:\/\//i.test(finalUrl || '')) flaws.push('HTTP Not Secure (No SSL)');
-  if (!/<meta[^>]*name=["']viewport["']/i.test(html || '')) flaws.push('Not Mobile-Friendly');
-  if (((html || '').match(/<table\b/gi) || []).length >= 2) flaws.push('Legacy <table> Layout');
-  if (/jquery[-.]1\.|\.swf\b|<marquee|<frameset|bootstrap[./-][23]\./i.test(html || '')) flaws.push('Outdated 2011–2016 Scripts');
-  const copyM = (html || '').match(/(?:©|&copy;|copyright)\s*(?:199\d|200\d|201\d|202[0-3])\b/i);
-  if (copyM) flaws.push(`Outdated Footer (${copyM[0].replace(/&copy;/i, '©').trim()})`);
-  if ((html || '').length > 0 && (html || '').length < 22000 && !/__NEXT_DATA__|cdn\.shopify\.com/i.test(html || '')) {
-    flaws.push(`Thin Static Page (${Math.max(1, Math.round(html.length / 1024))}KB)`);
+  const rawHtml = String(html || '').replace(/&#64;|&#x40;/gi, '@');
+  let email = '';
+
+  const mailtoMatches = [...rawHtml.matchAll(/href\s*=\s*["']mailto:([^"'?\s]+)["']/gi)];
+  for (const m of mailtoMatches) {
+    const cand = decodeURIComponent(m[1] || '').trim();
+    if (cand && !isJunkEmail(cand)) {
+      email = cand;
+      break;
+    }
   }
 
-  let email = '';
-  const mailtoM = (html || '').match(/href\s*=\s*["']mailto:([^"'?\s]+)["']/i);
-  if (mailtoM && mailtoM[1] && mailtoM[1].includes('@') && !/(example|sentry|wixpress|domain\.com)/i.test(mailtoM[1])) {
-    email = mailtoM[1].trim();
-  } else {
-    const all = ((html || '').match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || []).filter(
-      (e) => !/(example|sentry|wixpress|schema|w3\.org|\.png|\.jpg|\.webp|\.gif|\.svg|bootstrap|jquery|wordpress)/i.test(e)
-    );
+  if (!email) {
+    const cfMatches = [
+      ...rawHtml.matchAll(/data-cfemail\s*=\s*["']([0-9a-fA-F]{6,})["']/gi),
+      ...rawHtml.matchAll(/\/cdn-cgi\/l\/email-protection#([0-9a-fA-F]{6,})/gi)
+    ];
+    for (const m of cfMatches) {
+      const dec = decodeCfEmail(m[1]);
+      if (dec && !isJunkEmail(dec)) {
+        email = dec;
+        break;
+      }
+    }
+  }
+
+  if (!email) {
+    const all = (rawHtml.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || []).filter((e) => !isJunkEmail(e));
     email = all[0] || '';
   }
   return { flaws, email };
@@ -590,8 +623,8 @@ function mapRawPlaceToCandidate(raw, taskRegion, fallbackCity) {
     statusBadge: hasWebsite ? `Website (${host})` : 'No Website Yet',
     oldWebsiteUrl: hasWebsite ? rawUrl : 'No Website Yet',
     websiteAgeAndFlaws: hasWebsite
-      ? 'Google Maps verified site — ready for 2026 audit & conversion redesign'
-      : 'Active Google Maps listing operating without an official website',
+      ? 'Verified Google Maps listing with active website'
+      : 'Verified Google Maps listing (no website listed)',
     proofBadge: `✓ Google Maps Scraper (${revRating > 0 ? revRating.toFixed(1) + '★' : 'Verified'})`,
     mapsUrl: raw.link || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${title} ${addr}`)}`,
     googleProofUrl: `https://www.google.com/search?q=${encodeURIComponent(`"${title}" ${cityPart}`)}`,
@@ -656,22 +689,14 @@ async function enrichCandidateSitesBatch(items = [], concurrency = 12) {
       const cur = items[idx++];
       if (!cur || !cur.hasWebsite || !cur._rawUrl) continue;
       const siteInfo = await extractEmailAndFlawsFromWebsite(cur._rawUrl);
-      if (!siteInfo.ok) {
-        cur.statusCategory = 'OLD_WEBSITE';
-        cur.statusBadge = 'Broken / Unreachable Site';
-        cur.websiteAgeAndFlaws = 'Website slow, down, or broken SSL — high-urgency 2026 rebuild candidate';
-      } else {
-        if (siteInfo.email && !cur.email) cur.email = siteInfo.email;
-        if (siteInfo.flaws.length > 0) {
-          cur.statusCategory = 'OLD_WEBSITE';
-          cur.statusBadge = `Old Website (${new URL(cur._rawUrl).hostname.replace(/^www\./i, '')})`;
-          cur.websiteAgeAndFlaws = siteInfo.flaws.slice(0, 3).join(' • ');
-        } else {
-          cur.statusCategory = 'HAS_WEBSITE';
-          cur.statusBadge = `Website (${new URL(cur._rawUrl).hostname.replace(/^www\./i, '')})`;
-          cur.websiteAgeAndFlaws = 'Active website • Eligible for modern 2026 UI & Razorpay booking upgrade';
-        }
+      if (siteInfo.email && !cur.email) cur.email = siteInfo.email;
+      cur.statusCategory = 'HAS_WEBSITE';
+      try {
+        cur.statusBadge = `Website (${new URL(cur._rawUrl).hostname.replace(/^www\./i, '')})`;
+      } catch (e) {
+        cur.statusBadge = 'Has Website';
       }
+      cur.websiteAgeAndFlaws = 'Verified Google Maps listing with active website';
       delete cur._rawUrl;
     }
   }
