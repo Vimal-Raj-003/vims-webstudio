@@ -3000,40 +3000,51 @@ async function runGmapsChunkTaskGroup(tasksChunk = [], jobId = '', jobOverpassDo
       districtName: refTask.districtName || refTask.city || ''
     };
 
-    const gmapsPromise = gmapsScraper.runScraperChunk({
+    const res = await gmapsScraper.runScraperChunk({
       binPath,
       queries,
       geo: group.geo,
       gridBbox: (group.gridBbox && queries.length <= 2) ? group.gridBbox : '',
       gridCell: group.gridCell || 4.5,
       radius: group.radius,
-      depth: 8,
+      depth: 6,
       concurrency: 4,
-      timeoutMs: 52000
+      timeoutMs: 26000
     });
 
+    // Fire OpenStreetMap Overpass in non-blocking background so Google Maps results stream immediately (<3s)!
     const bbKey = group.gridBbox || group.geo || '';
     const shouldRunOverpass = Boolean(bbKey && jobOverpassDone && !jobOverpassDone.has(bbKey));
-    if (shouldRunOverpass) jobOverpassDone.add(bbKey);
-
-    const [res, osmList] = await Promise.all([
-      gmapsPromise,
-      shouldRunOverpass
-        ? gmapsScraper.scrapeOverpassBusinessesBatch({
-            gridBbox: group.gridBbox,
-            lat: Number((group.geo || '0,0').split(',')[0]) || 0,
-            lon: Number((group.geo || '0,0').split(',')[1]) || 0,
-            countryCode: geoMeta.countryCode,
-            countryName: geoMeta.countryName,
-            stateName: geoMeta.stateName,
-            districtName: geoMeta.districtName,
-            region: refTask.region
-          }).catch(() => [])
-        : Promise.resolve([])
-    ]);
+    if (shouldRunOverpass) {
+      jobOverpassDone.add(bbKey);
+      gmapsScraper.scrapeOverpassBusinessesBatch({
+        gridBbox: group.gridBbox,
+        lat: Number((group.geo || '0,0').split(',')[0]) || 0,
+        lon: Number((group.geo || '0,0').split(',')[1]) || 0,
+        countryCode: geoMeta.countryCode,
+        countryName: geoMeta.countryName,
+        stateName: geoMeta.stateName,
+        districtName: geoMeta.districtName,
+        region: refTask.region
+      }).then((osmList) => {
+        if (!Array.isArray(osmList) || !osmList.length) return;
+        let osmAdded = 0;
+        for (const osmCand of osmList) {
+          if (!osmCand || engineDb.hasAnyFingerprint(osmCand)) continue;
+          osmCand._gmapsJobId = jobId || '';
+          if (ingestVerifiedMokkaItem(osmCand, osmCand.region || 'WORLD', true)) {
+            osmAdded++;
+          }
+        }
+        if (gmapsJobState.jobId === jobId) {
+          gmapsJobState.scannedRaw += osmList.length;
+          gmapsJobState.ingestedCount += osmAdded;
+        }
+      }).catch(() => {});
+    }
 
     const recs = Array.isArray(res.records) ? res.records : [];
-    rawCount += recs.length + (Array.isArray(osmList) ? osmList.length : 0);
+    rawCount += recs.length;
 
     const candidates = [];
     for (const raw of recs) {
@@ -3041,11 +3052,6 @@ async function runGmapsChunkTaskGroup(tasksChunk = [], jobId = '', jobOverpassDo
       if (!cand) continue;
       if (engineDb.hasAnyFingerprint(cand)) continue;
       candidates.push(cand);
-    }
-    for (const osmCand of (osmList || [])) {
-      if (!osmCand) continue;
-      if (engineDb.hasAnyFingerprint(osmCand)) continue;
-      candidates.push(osmCand);
     }
 
     if (candidates.length > 0) {
@@ -3068,42 +3074,14 @@ async function startGmapsBulkAnalyzeJob({ countryCode = 'ALL', region = 'ALL', s
     return { ok: false, error: gmapsJobState.error, job: getGmapsJobSnapshot() };
   }
 
-  if (gmapsJobState.running) {
-    gmapsJobState.stopRequested = true;
-    await new Promise((r) => setTimeout(r, 350));
-  }
-
+  // Immediately abort & kill any superseded scraper job so new Country/State/District never mixes with old batches!
+  const jobId = `gmaps_${Date.now()}`;
   const effTarget = Math.max(50, Math.min(5000, parseInt(targetCount, 10) || 5000));
   const effCc = worldGeo.normalizeCountryCode(countryCode || region, 'ALL');
-  const passKey = `gmaps_pass_${effCc}_${stateFilter || 'ALL'}_${districtFilter || 'ALL'}`;
-  const passOffset = parseInt(engineDb.getSetting(passKey, '0'), 10) || 0;
-  engineDb.setSetting(passKey, String(passOffset + 1));
-
-  const resolvedAnchor = await gmapsScraper.resolveGeoAnchor({ countryCode: effCc, stateFilter, districtFilter }).catch(() => null);
-  const tasks = gmapsScraper.buildScanTasks({
-    countryCode: effCc,
-    region,
-    stateFilter,
-    districtFilter,
-    businessCategory,
-    searchQuery: query,
-    targetCount: effTarget,
-    passOffset,
-    resolvedAnchor
-  });
-  const chunks = [];
-  if (tasks.length > 0) {
-    // Fast-stream first 2 single-task chunks right away so rows appear on screen in ~3 seconds!
-    chunks.push([tasks[0]]);
-    if (tasks.length > 1) chunks.push([tasks[1]]);
-    const chunkSize = (districtFilter && districtFilter !== 'ALL') ? 2 : 4;
-    for (let i = 2; i < tasks.length; i += chunkSize) {
-      chunks.push(tasks.slice(i, i + chunkSize));
-    }
+  if (gmapsJobState.running) {
+    gmapsJobState.stopRequested = true;
+    gmapsScraper.killActiveScraperProcesses();
   }
-
-  const jobId = `gmaps_${Date.now()}`;
-  const jobOverpassDone = new Set();
   gmapsJobState.running = true;
   gmapsJobState.stopRequested = false;
   gmapsJobState.jobId = jobId;
@@ -3117,19 +3095,52 @@ async function startGmapsBulkAnalyzeJob({ countryCode = 'ALL', region = 'ALL', s
   gmapsJobState.scannedRaw = 0;
   gmapsJobState.ingestedCount = 0;
   gmapsJobState.chunksDone = 0;
-  gmapsJobState.totalChunks = chunks.length;
+  gmapsJobState.totalChunks = 1;
   gmapsJobState.startedAt = formatIstTimeLabel();
   gmapsJobState.finishedAt = '';
   gmapsJobState.error = '';
-  gmapsJobState.lastMessage = `Dual Open-Source Scraper running (0 / ${effTarget.toLocaleString('en-US')} businesses)...`;
+  gmapsJobState.lastMessage = `Starting fast scraper for ${[districtFilter, stateFilter, worldGeo.getCountryDisplayName(effCc)].filter((x) => x && x !== 'ALL' && x !== 'All Countries').join(', ') || 'World'}...`;
 
-  // Return immediately (<50ms) and stream 2 chunks in parallel every wave!
+  const passKey = `gmaps_pass_${effCc}_${stateFilter || 'ALL'}_${districtFilter || 'ALL'}`;
+  const passOffset = parseInt(engineDb.getSetting(passKey, '0'), 10) || 0;
+  engineDb.setSetting(passKey, String(passOffset + 1));
+
+  const resolvedAnchor = await gmapsScraper.resolveGeoAnchor({ countryCode: effCc, stateFilter, districtFilter }).catch(() => null);
+  if (gmapsJobState.jobId !== jobId || gmapsJobState.stopRequested) {
+    return { ok: true, job: getGmapsJobSnapshot() };
+  }
+  const tasks = gmapsScraper.buildScanTasks({
+    countryCode: effCc,
+    region,
+    stateFilter,
+    districtFilter,
+    businessCategory,
+    searchQuery: query,
+    targetCount: effTarget,
+    passOffset,
+    resolvedAnchor
+  });
+  const chunks = [];
+  if (tasks.length > 0) {
+    // First 4 single-query starter chunks finish in ~3-5s in parallel!
+    const starterCount = Math.min(4, tasks.length);
+    for (let s = 0; s < starterCount; s++) chunks.push([tasks[s]]);
+    const chunkSize = (districtFilter && districtFilter !== 'ALL') ? 2 : 3;
+    for (let i = starterCount; i < tasks.length; i += chunkSize) {
+      chunks.push(tasks.slice(i, i + chunkSize));
+    }
+  }
+
+  const jobOverpassDone = new Set();
+  gmapsJobState.totalChunks = chunks.length;
+
+  // Return immediately (<50ms) and stream 4 chunks in parallel every wave!
   setImmediate(async () => {
     try {
-      for (let i = 0; i < chunks.length; i += 2) {
+      for (let i = 0; i < chunks.length; i += 4) {
         if (gmapsJobState.stopRequested || gmapsJobState.jobId !== jobId) break;
         if (gmapsJobState.ingestedCount >= gmapsJobState.targetCount) break;
-        const wave = chunks.slice(i, i + 2);
+        const wave = chunks.slice(i, i + 4);
         const results = await Promise.all(wave.map((ch) => runGmapsChunkTaskGroup(ch, jobId, jobOverpassDone)));
         if (gmapsJobState.jobId !== jobId) break;
         for (const cr of results) {
@@ -4091,6 +4102,7 @@ const server = http.createServer(async (req, res) => {
   // POST /api/gmaps/stop — Stop active gosom/google-maps-scraper job
   if (req.method === 'POST' && pathname === '/api/gmaps/stop') {
     gmapsJobState.stopRequested = true;
+    gmapsScraper.killActiveScraperProcesses();
     return sendJson(res, 200, { ok: true, job: getGmapsJobSnapshot() });
   }
 

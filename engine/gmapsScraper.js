@@ -586,7 +586,16 @@ function buildScanTasks({ countryCode = '', region = 'ALL', stateFilter = '', di
   return tasks;
 }
 
-function runScraperChunk({ binPath, queries, geo, gridBbox = '', gridCell = 4.5, radius = 22000, depth = 8, concurrency = 4, timeoutMs = 48000 }) {
+const activeScraperProcs = new Set();
+
+function killActiveScraperProcesses() {
+  for (const proc of Array.from(activeScraperProcs)) {
+    try { proc.kill('SIGKILL'); } catch (e) {}
+    activeScraperProcs.delete(proc);
+  }
+}
+
+function runScraperChunk({ binPath, queries, geo, gridBbox = '', gridCell = 4.5, radius = 22000, depth = 6, concurrency = 4, timeoutMs = 26000 }) {
   return new Promise((resolve) => {
     if (!binPath || !queries.length) return resolve({ ok: false, records: [], error: 'Missing binary or queries' });
     const stamp = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -605,15 +614,17 @@ function runScraperChunk({ binPath, queries, geo, gridBbox = '', gridCell = 4.5,
     } else if (geo) {
       args.push('-geo', geo, '-radius', String(radius));
     }
-    args.push('-depth', String(depth), '-c', String(concurrency), '-exit-on-inactivity', '10s');
+    args.push('-depth', String(depth), '-c', String(concurrency), '-exit-on-inactivity', '3s');
 
     let finished = false;
     let stderrTail = '';
     const proc = spawn(binPath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    activeScraperProcs.add(proc);
 
     const done = (code, errMsg = '') => {
       if (finished) return;
       finished = true;
+      activeScraperProcs.delete(proc);
       clearTimeout(killTimer);
       const records = [];
       try {
@@ -968,6 +979,7 @@ async function enrichCandidateSitesBatch(items = [], concurrency = 12) {
 
 module.exports = {
   findGmapsScraperBinary,
+  killActiveScraperProcesses,
   resolveGeoAnchor,
   deriveTaskStorageRegion,
   buildScanTasks,

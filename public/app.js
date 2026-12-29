@@ -2147,9 +2147,12 @@ function changeRadarPage(delta) {
   }
 }
 
+let isGmapsPollInFlight = false;
 function ensureGmapsProgressPolling() {
   if (gmapsPollTimer) return;
   gmapsPollTimer = setInterval(async () => {
+    if (isGmapsPollInFlight) return;
+    isGmapsPollInFlight = true;
     try {
       const r = await fetch('/api/gmaps/status');
       if (!r.ok) return;
@@ -2159,8 +2162,10 @@ function ensureGmapsProgressPolling() {
         clearInterval(gmapsPollTimer);
         gmapsPollTimer = null;
       }
-    } catch (e) {}
-  }, 1800);
+    } catch (e) {} finally {
+      isGmapsPollInFlight = false;
+    }
+  }, 1500);
 }
 
 async function stopGmapsBulkAnalyze() {
