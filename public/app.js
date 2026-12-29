@@ -1946,10 +1946,10 @@ function toggleOneClickSmartFilter(ev) {
     });
   } else {
     applyUnifiedFilters({
-      minRating: 4.3,
-      minReviews: 50,
+      minRating: 4.0,
+      minReviews: 10,
       hasPhone: true,
-      hasEmail: false
+      hasEmail: true
     });
   }
 }
@@ -3659,7 +3659,7 @@ function renderRadar() {
     selectedHasPhone
   );
   if (advBtn) advBtn.classList.toggle('has-selection', isSmartFilterOn);
-  if (advLbl) advLbl.textContent = isSmartFilterOn ? 'Filter: Real ✓' : 'Filter';
+  if (advLbl) advLbl.textContent = isSmartFilterOn ? 'Filter: Business Emails ✓' : 'Filter';
 
   const pag = (appState && appState.pagination) || { page: 1, pageSize: 200, totalFiltered: leads.length, totalPages: 1 };
   const cntEl = document.getElementById('radar-count-summary');

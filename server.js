@@ -3288,9 +3288,11 @@ function getDisplayedLeads(overrides = {}) {
       if (aHit !== bHit) return bHit - aHit;
     }
     if (prioritizeQualityOrder) {
-      const aEm = (a.email && String(a.email).includes('@') && !/^contact form/i.test(a.email)) ? 1 : 0;
-      const bEm = (b.email && String(b.email).includes('@') && !/^contact form/i.test(b.email)) ? 1 : 0;
-      if (aEm !== bEm) return bEm - aEm;
+      const emA = String(a.email || '').trim();
+      const emB = String(b.email || '').trim();
+      const aBizEm = (emA.includes('@') && !/@(gmail|yahoo|hotmail|outlook|live|rediffmail|ymail)\./i.test(emA)) ? 2 : (emA.includes('@') ? 1 : 0);
+      const bBizEm = (emB.includes('@') && !/@(gmail|yahoo|hotmail|outlook|live|rediffmail|ymail)\./i.test(emB)) ? 2 : (emB.includes('@') ? 1 : 0);
+      if (aBizEm !== bBizEm) return bBizEm - aBizEm;
     } else if (curJobId) {
       const aNew = a._gmapsJobId === curJobId ? 1 : 0;
       const bNew = b._gmapsJobId === curJobId ? 1 : 0;
