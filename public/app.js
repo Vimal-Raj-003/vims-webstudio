@@ -3925,8 +3925,20 @@ function renderRadar() {
   syncAdvancedFilterPopoverInputs();
 
   const listEl = document.getElementById('radar-list');
+  const mapEl = document.getElementById('radar-map-view');
   const moreWrap = document.getElementById('radar-load-more-wrap');
   if (!listEl) return;
+
+  if (radarViewMode === 'map') {
+    listEl.classList.add('hidden');
+    if (mapEl) mapEl.classList.remove('hidden');
+    if (moreWrap) moreWrap.classList.add('hidden');
+    refreshGeoMapClusters(leads);
+    return;
+  } else {
+    listEl.classList.remove('hidden');
+    if (mapEl) mapEl.classList.add('hidden');
+  }
 
   if (leads.length === 0) {
     if (moreWrap) moreWrap.classList.add('hidden');
@@ -6627,3 +6639,362 @@ async function sendPendingViewedCheckins(mode = 'viewed', btnEl = null) {
     if (btnEl) { btnEl.disabled = false; btnEl.textContent = '👁️ Send Viewed Follow-Ups'; }
   }
 }
+
+// === GEOSPATIAL PIPELINE UI: MAPLIBRE CLUSTERED MAP, PHOTON AUTOCOMPLETE & ADD/CLAIM BUSINESS ===
+let radarViewMode = 'table';
+let vimsMapInstance = null;
+let vimsMapPopup = null;
+let vimsLastMapBoundsKey = '';
+let photonDebounceTimer = null;
+
+function setRadarViewMode(mode) {
+  radarViewMode = mode === 'map' ? 'map' : 'table';
+  const btnTbl = document.getElementById('btn-view-table');
+  const btnMap = document.getElementById('btn-view-map');
+  if (btnTbl) btnTbl.classList.toggle('active', radarViewMode === 'table');
+  if (btnMap) btnMap.classList.toggle('active', radarViewMode === 'map');
+  renderRadar();
+}
+window.setRadarViewMode = setRadarViewMode;
+
+function buildCurrentGeoFilterParams() {
+  const qs = new URLSearchParams();
+  if (selectedCountryCode && selectedCountryCode !== 'ALL') qs.set('country', selectedCountryCode);
+  if (selectedStateFilter && selectedStateFilter !== 'ALL') qs.set('state', selectedStateFilter);
+  if (selectedDistrictFilter && selectedDistrictFilter !== 'ALL') qs.set('district', selectedDistrictFilter);
+  if (selectedBusinessCategory && selectedBusinessCategory !== 'ALL') qs.set('category', selectedBusinessCategory);
+  if (selectedWebsiteFilter && selectedWebsiteFilter !== 'ALL') qs.set('website', selectedWebsiteFilter);
+  const qVal = ((document.getElementById('district-search-input') || {}).value || '').trim();
+  if (qVal) qs.set('q', qVal);
+  if (selectedMinRating > 0) qs.set('minRating', String(selectedMinRating));
+  if (selectedMinReviews > 0) qs.set('minReviews', String(selectedMinReviews));
+  if (selectedHasEmail) qs.set('hasEmail', '1');
+  if (selectedHasPhone) qs.set('hasPhone', '1');
+  qs.set('limit', '6000');
+  return qs;
+}
+
+function renderMapLeftCards(leadsSlice = []) {
+  const cardsEl = document.getElementById('radar-map-cards');
+  if (!cardsEl) return;
+  if (!leadsSlice.length) {
+    cardsEl.innerHTML = `<div style="padding:20px 10px;text-align:center;font-size:0.78rem;opacity:0.7;">No businesses matched for map view.</div>`;
+    return;
+  }
+  const slice = leadsSlice.slice(0, 120);
+  cardsEl.innerHTML = slice.map((l) => {
+    const hasWeb = Boolean(l.hasWebsite && /^https?:\/\//i.test(l.oldWebsiteUrl || ''));
+    const lat = Number(l.lat) || 0;
+    const lng = Number(l.lng) || 0;
+    const srcs = (Array.isArray(l.sources) && l.sources.length ? l.sources.join(' + ') : (l.sourceEngine || 'Maps')).slice(0, 34);
+    return `
+      <div class="map-biz-card" data-map-id="${escapeHtml(l.id)}" onclick="focusMapBusiness('${escapeHtml(l.id)}', ${lng}, ${lat}, this)">
+        <div style="font-size:0.82rem;font-weight:800;color:var(--ink);line-height:1.25;">${escapeHtml(l.businessName || 'Business')}</div>
+        <div style="font-size:0.71rem;color:var(--ink-sec,#475569);margin-top:3px;">${escapeHtml(l.category || 'Local Business')} • ${escapeHtml(l.city || l.district || '')}</div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:0.69rem;">
+          <span style="padding:1px 6px;border-radius:99px;font-weight:700;background:${hasWeb ? 'rgba(16,185,129,0.12)' : 'rgba(245,158,11,0.14)'};color:${hasWeb ? '#047857' : '#b45309'};">${hasWeb ? 'Has Website' : 'No Website'}</span>
+          ${l.phone ? `<span>📞 ${escapeHtml(l.phone)}</span>` : ''}
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:7px;">
+          <span style="font-size:0.65rem;opacity:0.68;">${escapeHtml(srcs)}</span>
+          <button type="button" class="btn-green sm" style="height:24px;padding:0 9px;font-size:0.68rem;" onclick="event.stopPropagation();triggerDirectRowBuild('${escapeHtml(l.id)}', event)">⚡ Build</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+window.focusMapBusiness = function focusMapBusiness(leadId, lng, lat, cardEl) {
+  document.querySelectorAll('.map-biz-card.active').forEach((el) => el.classList.remove('active'));
+  if (cardEl) cardEl.classList.add('active');
+  if (!vimsMapInstance) return;
+  const lead = findLeadAny(leadId);
+  let fLng = Number(lng) || 0;
+  let fLat = Number(lat) || 0;
+  if ((!fLng || !fLat) && vimsMapInstance.getSource('vims-businesses')) {
+    try {
+      const feats = vimsMapInstance.querySourceFeatures('vims-businesses');
+      const m = feats.find((f) => f.properties && f.properties.id === leadId);
+      if (m && m.geometry && Array.isArray(m.geometry.coordinates)) {
+        fLng = m.geometry.coordinates[0];
+        fLat = m.geometry.coordinates[1];
+      }
+    } catch (e) {}
+  }
+  if (fLng && fLat) {
+    vimsMapInstance.flyTo({ center: [fLng, fLat], zoom: 14, essential: true });
+    if (lead && window.maplibregl) {
+      if (vimsMapPopup) vimsMapPopup.remove();
+      const html = `
+        <div style="font-family:Inter,sans-serif;max-width:230px;font-size:12px;">
+          <div style="font-weight:800;font-size:13px;color:#0f172a;margin-bottom:3px;">${escapeHtml(lead.businessName || '')}</div>
+          <div style="color:#475569;margin-bottom:4px;">${escapeHtml(lead.category || '')} • ${escapeHtml(lead.city || '')}</div>
+          ${lead.phone ? `<div style="margin-bottom:3px;">📞 ${escapeHtml(lead.phone)}</div>` : ''}
+          ${lead.hasWebsite && /^https?:\/\//i.test(lead.oldWebsiteUrl || '') ? `<div style="margin-bottom:5px;"><a href="${escapeHtml(lead.oldWebsiteUrl)}" target="_blank" rel="noopener" style="color:#6d28d9;font-weight:600;">🌐 Website ↗</a></div>` : ''}
+          <button type="button" onclick="triggerDirectRowBuild('${escapeHtml(lead.id)}', event)" style="width:100%;height:26px;border:0;border-radius:6px;background:#7c3aed;color:#fff;font-weight:700;cursor:pointer;">⚡ Build Website</button>
+        </div>
+      `;
+      vimsMapPopup = new window.maplibregl.Popup({ offset: 14 }).setLngLat([fLng, fLat]).setHTML(html).addTo(vimsMapInstance);
+    }
+  }
+};
+
+async function refreshGeoMapClusters(fallbackLeads = []) {
+  const qs = buildCurrentGeoFilterParams();
+  let geoData = null;
+  try {
+    const r = await fetch(`/api/businesses/geojson?${qs.toString()}`);
+    if (r.ok) geoData = await r.json();
+  } catch (e) {}
+
+  const featList = (geoData && geoData.geojson && Array.isArray(geoData.geojson.features)) ? geoData.geojson.features : [];
+  const enrichedSlice = featList.slice(0, 120).map((f) => {
+    const p = f.properties || {};
+    const existing = findLeadAny(p.id);
+    return existing ? { ...existing, lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] } : {
+      id: p.id,
+      businessName: p.name,
+      category: p.category,
+      city: p.city,
+      phone: p.phone,
+      email: p.email,
+      hasWebsite: Boolean(p.website),
+      oldWebsiteUrl: p.website || '',
+      sources: p.sources ? [p.sources] : [],
+      lng: f.geometry.coordinates[0],
+      lat: f.geometry.coordinates[1]
+    };
+  });
+  renderMapLeftCards(enrichedSlice.length ? enrichedSlice : fallbackLeads);
+
+  const canvas = document.getElementById('radar-map-canvas');
+  if (!canvas || !window.maplibregl) return;
+
+  const fc = (geoData && geoData.geojson) ? geoData.geojson : { type: 'FeatureCollection', features: [] };
+  const bounds = geoData && geoData.bounds;
+  const legendEl = document.getElementById('radar-map-legend');
+  if (legendEl) {
+    legendEl.textContent = `OpenStreetMap • ${featList.length.toLocaleString('en-US')} Clustered Pins (${Number((geoData && geoData.totalMatched) || featList.length).toLocaleString('en-US')} matched)`;
+  }
+
+  if (!vimsMapInstance) {
+    vimsMapInstance = new window.maplibregl.Map({
+      container: canvas,
+      style: {
+        version: 8,
+        sources: {
+          osm: {
+            type: 'raster',
+            tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+            tileSize: 256,
+            attribution: '© OpenStreetMap contributors'
+          }
+        },
+        layers: [{ id: 'osm-tiles', type: 'raster', source: 'osm' }]
+      },
+      center: [78.9629, 20.5937],
+      zoom: 4
+    });
+    vimsMapInstance.addControl(new window.maplibregl.NavigationControl(), 'top-right');
+
+    vimsMapInstance.on('load', () => {
+      vimsMapInstance.addSource('vims-businesses', {
+        type: 'geojson',
+        data: fc,
+        cluster: true,
+        clusterMaxZoom: 14,
+        clusterRadius: 50
+      });
+      vimsMapInstance.addLayer({
+        id: 'clusters',
+        type: 'circle',
+        source: 'vims-businesses',
+        filter: ['has', 'point_count'],
+        paint: {
+          'circle-color': ['step', ['get', 'point_count'], '#8b5cf6', 25, '#7c3aed', 150, '#5b21b6'],
+          'circle-radius': ['step', ['get', 'point_count'], 18, 25, 24, 150, 30],
+          'circle-stroke-width': 2,
+          'circle-stroke-color': '#ffffff'
+        }
+      });
+      vimsMapInstance.addLayer({
+        id: 'cluster-count',
+        type: 'symbol',
+        source: 'vims-businesses',
+        filter: ['has', 'point_count'],
+        layout: {
+          'text-field': '{point_count_abbreviated}',
+          'text-size': 12
+        },
+        paint: { 'text-color': '#ffffff' }
+      });
+      vimsMapInstance.addLayer({
+        id: 'unclustered-point',
+        type: 'circle',
+        source: 'vims-businesses',
+        filter: ['!', ['has', 'point_count']],
+        paint: {
+          'circle-color': '#7c3aed',
+          'circle-radius': 7,
+          'circle-stroke-width': 2,
+          'circle-stroke-color': '#ffffff'
+        }
+      });
+
+      vimsMapInstance.on('click', 'clusters', (e) => {
+        const feats = vimsMapInstance.queryRenderedFeatures(e.point, { layers: ['clusters'] });
+        if (!feats.length) return;
+        const clusterId = feats[0].properties.cluster_id;
+        vimsMapInstance.getSource('vims-businesses').getClusterExpansionZoom(clusterId, (err, zoom) => {
+          if (err) return;
+          vimsMapInstance.easeTo({ center: feats[0].geometry.coordinates, zoom });
+        });
+      });
+
+      vimsMapInstance.on('click', 'unclustered-point', (e) => {
+        const f = e.features && e.features[0];
+        if (!f) return;
+        const p = f.properties || {};
+        const coords = f.geometry.coordinates.slice();
+        if (vimsMapPopup) vimsMapPopup.remove();
+        const html = `
+          <div style="font-family:Inter,sans-serif;max-width:230px;font-size:12px;">
+            <div style="font-weight:800;font-size:13px;color:#0f172a;margin-bottom:3px;">${escapeHtml(p.name || '')}</div>
+            <div style="color:#475569;margin-bottom:4px;">${escapeHtml(p.category || '')} • ${escapeHtml(p.city || '')}</div>
+            ${p.phone ? `<div style="margin-bottom:3px;">📞 ${escapeHtml(p.phone)}</div>` : ''}
+            ${p.sources ? `<div style="font-size:10.5px;color:#6d28d9;margin-bottom:5px;">Source: ${escapeHtml(p.sources)}</div>` : ''}
+            <button type="button" onclick="triggerDirectRowBuild('${escapeHtml(p.id)}', event)" style="width:100%;height:26px;border:0;border-radius:6px;background:#7c3aed;color:#fff;font-weight:700;cursor:pointer;">⚡ Build Website</button>
+          </div>
+        `;
+        vimsMapPopup = new window.maplibregl.Popup({ offset: 12 }).setLngLat(coords).setHTML(html).addTo(vimsMapInstance);
+      });
+
+      vimsMapInstance.on('mouseenter', 'clusters', () => { vimsMapInstance.getCanvas().style.cursor = 'pointer'; });
+      vimsMapInstance.on('mouseleave', 'clusters', () => { vimsMapInstance.getCanvas().style.cursor = ''; });
+      vimsMapInstance.on('mouseenter', 'unclustered-point', () => { vimsMapInstance.getCanvas().style.cursor = 'pointer'; });
+      vimsMapInstance.on('mouseleave', 'unclustered-point', () => { vimsMapInstance.getCanvas().style.cursor = ''; });
+
+      if (bounds && bounds.length === 4) {
+        vimsMapInstance.fitBounds([[bounds[0], bounds[1]], [bounds[2], bounds[3]]], { padding: 45, maxZoom: 13, duration: 500 });
+      }
+    });
+  } else {
+    setTimeout(() => vimsMapInstance && vimsMapInstance.resize(), 60);
+    const src = vimsMapInstance.getSource('vims-businesses');
+    if (src) src.setData(fc);
+    const bKey = bounds ? bounds.map((n) => n.toFixed(2)).join(',') : '';
+    if (bounds && bounds.length === 4 && bKey !== vimsLastMapBoundsKey) {
+      vimsLastMapBoundsKey = bKey;
+      vimsMapInstance.fitBounds([[bounds[0], bounds[1]], [bounds[2], bounds[3]]], { padding: 45, maxZoom: 13, duration: 500 });
+    }
+  }
+}
+
+// Photon Location Autocomplete when typing city/area in search input
+function handlePhotonSearchHint(val) {
+  const menu = document.getElementById('photon-autocomplete-menu');
+  if (!menu) return;
+  const raw = String(val || '').trim();
+  const inM = raw.match(/^(.+?)\s+(?:in|near|at)\s+([a-z0-9\s]{2,})$/i);
+  const locQ = inM ? inM[2].trim() : '';
+  const kwPrefix = inM ? inM[1].trim() : '';
+  if (!locQ || locQ.length < 3) {
+    menu.classList.add('hidden');
+    return;
+  }
+  clearTimeout(photonDebounceTimer);
+  photonDebounceTimer = setTimeout(async () => {
+    try {
+      const r = await fetch(`/api/geocode/photon?q=${encodeURIComponent(locQ)}&limit=5`);
+      if (!r.ok) return;
+      const d = await r.json();
+      const sugs = (d && Array.isArray(d.suggestions)) ? d.suggestions : [];
+      if (!sugs.length) {
+        menu.classList.add('hidden');
+        return;
+      }
+      menu.innerHTML = sugs.map((s) => {
+        const finalTxt = kwPrefix ? `${kwPrefix} in ${s.name || s.city || s.state}` : (s.name || s.label);
+        return `
+          <button type="button" class="photon-item-btn" onclick="pickPhotonSuggestion('${escapeHtml(finalTxt.replace(/'/g, ''))}')">
+            <span style="font-weight:700;color:var(--ink);">📍 ${escapeHtml(s.name || s.city || '')}</span>
+            <span style="font-size:0.69rem;opacity:0.68;">${escapeHtml(s.label || '')}</span>
+          </button>
+        `;
+      }).join('');
+      menu.classList.remove('hidden');
+    } catch (e) {}
+  }, 260);
+}
+window.handlePhotonSearchHint = handlePhotonSearchHint;
+
+window.pickPhotonSuggestion = function pickPhotonSuggestion(text) {
+  const inp = document.getElementById('district-search-input');
+  const menu = document.getElementById('photon-autocomplete-menu');
+  if (inp) inp.value = text;
+  if (menu) menu.classList.add('hidden');
+  applyUnifiedFilters({ searchQuery: text });
+};
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.search-photon-wrap')) {
+    const m = document.getElementById('photon-autocomplete-menu');
+    if (m) m.classList.add('hidden');
+  }
+});
+
+// Add / Claim Business Modal
+window.openClaimBusinessModal = function openClaimBusinessModal() {
+  const m = document.getElementById('claim-business-modal');
+  const stEl = document.getElementById('claim-form-status');
+  if (stEl) stEl.textContent = '';
+  if (m) m.classList.remove('hidden');
+};
+
+window.closeClaimBusinessModal = function closeClaimBusinessModal() {
+  const m = document.getElementById('claim-business-modal');
+  if (m) m.classList.add('hidden');
+};
+
+window.submitClaimBusinessForm = async function submitClaimBusinessForm(ev) {
+  if (ev) ev.preventDefault();
+  const btn = document.getElementById('btn-claim-submit');
+  const stEl = document.getElementById('claim-form-status');
+  const payload = {
+    name: (document.getElementById('claim-name') || {}).value || '',
+    category: (document.getElementById('claim-category') || {}).value || '',
+    phone: (document.getElementById('claim-phone') || {}).value || '',
+    email: (document.getElementById('claim-email') || {}).value || '',
+    website: (document.getElementById('claim-website') || {}).value || '',
+    area: (document.getElementById('claim-area') || {}).value || '',
+    city: (document.getElementById('claim-city') || {}).value || '',
+    state: (document.getElementById('claim-state') || {}).value || '',
+    pincode: (document.getElementById('claim-pincode') || {}).value || '',
+    countryCode: (document.getElementById('claim-country') || {}).value || 'IN'
+  };
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving & Geocoding...'; }
+  try {
+    const r = await fetch('/api/leads/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const d = await r.json();
+    if (d && d.ok) {
+      if (stEl) stEl.textContent = '✓ Business verified & added to live directory!';
+      showToast(`✓ Added "${payload.name}" to VIMS WebStudio!`);
+      setTimeout(() => {
+        closeClaimBusinessModal();
+        const form = document.getElementById('claim-business-form');
+        if (form) form.reset();
+        fetchState();
+      }, 650);
+    } else {
+      if (stEl) stEl.textContent = (d && d.error) || 'Failed to add business.';
+    }
+  } catch (e) {
+    if (stEl) stEl.textContent = 'Network error saving business.';
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '✓ Add to Directory'; }
+  }
+};

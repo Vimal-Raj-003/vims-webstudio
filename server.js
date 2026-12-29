@@ -21,6 +21,7 @@ const { buildAuthenticWebsiteHTML, pickBrandPalette } = require('./engine/authen
 const { ALL_TN_DISTRICTS, ALL_US_CITIES, scanMokkaBatch } = require('./engine/mokkaScanner');
 const gmapsScraper = require('./engine/gmapsScraper');
 const worldGeo = require('./engine/worldGeo');
+const geoPipeline = require('./engine/geoPipeline');
 const {
   loadAll20SkillDocuments,
   resolveAvailableAiKeys,
@@ -2886,9 +2887,18 @@ function isGmapsScraperLead(item) {
   if (!item) return false;
   return item.sourceEngine === 'gosom/google-maps-scraper' ||
     item.sourceEngine === 'osm-overpass' ||
+    item.sourceEngine === 'overture_maps' ||
+    item.sourceEngine === 'foursquare_os_places' ||
+    item.sourceEngine === 'osm_geofabrik_pbf' ||
+    item.sourceEngine === 'gov_open_data' ||
+    item.sourceEngine === 'claimed_business' ||
+    (Array.isArray(item.sources) && item.sources.length > 0) ||
     String(item.placeId || '').startsWith('gmaps:') ||
     String(item.placeId || '').startsWith('osm:') ||
-    /Google Maps Scraper|OpenStreetMap Overpass/i.test(String(item.proofBadge || ''));
+    String(item.placeId || '').startsWith('overture:') ||
+    String(item.placeId || '').startsWith('fsq:') ||
+    String(item.placeId || '').startsWith('claimed:') ||
+    /Google Maps Scraper|OpenStreetMap Overpass|overture_maps|foursquare_os_places|osm_geofabrik_pbf|gov_open_data|User Added/i.test(String(item.proofBadge || ''));
 }
 
 let isEmailSweepBusy = false;
@@ -3102,21 +3112,27 @@ async function startGmapsBulkAnalyzeJob({ countryCode = 'ALL', region = 'ALL', s
   gmapsJobState.error = '';
   gmapsJobState.lastMessage = `Starting fast scraper for ${[districtFilter, stateFilter, worldGeo.getCountryDisplayName(effCc)].filter((x) => x && x !== 'ALL' && x !== 'All Countries').join(', ') || 'World'}...`;
 
-  const passKey = `gmaps_pass_${effCc}_${stateFilter || 'ALL'}_${districtFilter || 'ALL'}`;
+  const parsedAnalyzeQ = query ? geoPipeline.parseNaturalBusinessQuery(query) : null;
+  const analyzeCountry = (effCc && effCc !== 'ALL') ? effCc : ((parsedAnalyzeQ && parsedAnalyzeQ.countryCode) ? parsedAnalyzeQ.countryCode : effCc);
+  const analyzeState = (stateFilter && stateFilter !== 'ALL') ? stateFilter : ((parsedAnalyzeQ && parsedAnalyzeQ.stateFilter) ? parsedAnalyzeQ.stateFilter : stateFilter);
+  const analyzeDistrict = (districtFilter && districtFilter !== 'ALL') ? districtFilter : ((parsedAnalyzeQ && parsedAnalyzeQ.districtFilter) ? parsedAnalyzeQ.districtFilter : districtFilter);
+  const analyzeKeyword = (parsedAnalyzeQ && parsedAnalyzeQ.keyword) ? parsedAnalyzeQ.keyword : query;
+
+  const passKey = `gmaps_pass_${analyzeCountry}_${analyzeState || 'ALL'}_${analyzeDistrict || 'ALL'}`;
   const passOffset = parseInt(engineDb.getSetting(passKey, '0'), 10) || 0;
   engineDb.setSetting(passKey, String(passOffset + 1));
 
-  const resolvedAnchor = await gmapsScraper.resolveGeoAnchor({ countryCode: effCc, stateFilter, districtFilter }).catch(() => null);
+  const resolvedAnchor = await gmapsScraper.resolveGeoAnchor({ countryCode: analyzeCountry, stateFilter: analyzeState, districtFilter: analyzeDistrict }).catch(() => null);
   if (gmapsJobState.jobId !== jobId || gmapsJobState.stopRequested) {
     return { ok: true, job: getGmapsJobSnapshot() };
   }
   const tasks = gmapsScraper.buildScanTasks({
-    countryCode: effCc,
+    countryCode: analyzeCountry,
     region,
-    stateFilter,
-    districtFilter,
+    stateFilter: analyzeState,
+    districtFilter: analyzeDistrict,
     businessCategory,
-    searchQuery: query,
+    searchQuery: analyzeKeyword || query,
     targetCount: effTarget,
     passOffset,
     resolvedAnchor
@@ -3138,6 +3154,39 @@ async function startGmapsBulkAnalyzeJob({ countryCode = 'ALL', region = 'ALL', s
   // Return immediately (<50ms) and stream 4 chunks in parallel every wave!
   setImmediate(async () => {
     try {
+      // Optionally trigger 4-Source Geospatial Pipeline (Overture + FSQ + Geofabrik OSM PBF + ST_Within) in background when targeting India/TN or keyword queries
+      if ((effCc === 'IN' || effCc === 'ALL' || !effCc) && !gmapsJobState.stopRequested) {
+        const parsedQ = query ? geoPipeline.parseNaturalBusinessQuery(query) : { keyword: '', synonyms: [] };
+        const kwPipe = (parsedQ.synonyms && parsedQ.synonyms.length)
+          ? parsedQ.synonyms.slice(0, 5).join('|')
+          : (query ? query.split(/\s+/).filter(Boolean).slice(0, 3).join('|') : '');
+        const pipeBbox = (resolvedAnchor && resolvedAnchor.lat && resolvedAnchor.lon)
+          ? worldGeo.computeGridBbox(resolvedAnchor.lat, resolvedAnchor.lon, (districtFilter && districtFilter !== 'ALL') ? 16.0 : 35.0)
+          : (/tamil\s*nadu/i.test(stateFilter) || !stateFilter ? '76.2,8.0,80.4,13.6' : '74.0,8.0,84.8,19.9');
+        if (!geoPipeline._bgRunning) {
+          geoPipeline._bgRunning = true;
+          geoPipeline.runGeoPipelineSyncOrAsync({
+            bbox: pipeBbox,
+            country: 'IN',
+            keywords: kwPipe,
+            limit: 12000,
+            skipFsq: false,
+            outJsonl: `/data/geodata/golden_bg_${jobId}.jsonl`
+          }).then((pRes) => {
+            if (pRes && Array.isArray(pRes.records)) {
+              let addPipe = 0;
+              for (const rec of pRes.records) {
+                const lead = geoPipeline.goldenRecordToWebStudioLead(rec);
+                if (ingestVerifiedMokkaItem(lead, lead.region || 'TN', true)) addPipe++;
+              }
+              if (addPipe > 0 && gmapsJobState.jobId === jobId) {
+                gmapsJobState.ingestedCount += addPipe;
+              }
+            }
+          }).catch(() => {}).finally(() => { geoPipeline._bgRunning = false; });
+        }
+      }
+
       for (let i = 0; i < chunks.length; i += 4) {
         if (gmapsJobState.stopRequested || gmapsJobState.jobId !== jobId) break;
         if (gmapsJobState.ingestedCount >= gmapsJobState.targetCount) break;
@@ -3251,15 +3300,28 @@ function getDisplayedLeads(overrides = {}) {
     evaluateTrafficReviewQualification
   } = require('./engine/vimsJudgeAndSeoEngine');
 
-  const effCountry = overrides.countryCode !== undefined
+  const effQuery = overrides.districtQuery !== undefined ? overrides.districtQuery : activeDistrictQuery;
+  const parsedNatural = effQuery ? geoPipeline.parseNaturalBusinessQuery(effQuery) : {
+    raw: '', keyword: '', synonyms: [], countryCode: '', stateFilter: '', districtFilter: '', areaOrSuburb: '', pincode: ''
+  };
+
+  let effCountry = overrides.countryCode !== undefined
     ? worldGeo.normalizeCountryCode(overrides.countryCode, 'ALL')
     : activeCountryCode;
+  if ((!effCountry || effCountry === 'ALL') && parsedNatural.countryCode) {
+    effCountry = parsedNatural.countryCode;
+  }
   const reg = overrides.region !== undefined ? overrides.region : (activeAnalyzedRegion || 'ALL');
-  const effState = overrides.stateFilter !== undefined ? overrides.stateFilter : activeStateFilter;
-  const effDistrict = overrides.districtFilter !== undefined ? overrides.districtFilter : activeDistrictFilter;
+  let effState = overrides.stateFilter !== undefined ? overrides.stateFilter : activeStateFilter;
+  if ((!effState || effState === 'ALL') && parsedNatural.stateFilter) {
+    effState = parsedNatural.stateFilter;
+  }
+  let effDistrict = overrides.districtFilter !== undefined ? overrides.districtFilter : activeDistrictFilter;
+  if ((!effDistrict || effDistrict === 'ALL') && parsedNatural.districtFilter) {
+    effDistrict = parsedNatural.districtFilter;
+  }
   const effCat = overrides.businessCategory !== undefined ? overrides.businessCategory : activeBusinessCategory;
   const effWeb = overrides.websiteFilter !== undefined ? overrides.websiteFilter : activeWebsiteFilter;
-  const effQuery = overrides.districtQuery !== undefined ? overrides.districtQuery : activeDistrictQuery;
   const effMinRating = overrides.minRating !== undefined ? Number(overrides.minRating) : activeMinRating;
   const effMinReviews = overrides.minReviews !== undefined ? Number(overrides.minReviews) : activeMinReviews;
   const effHasEmail = overrides.hasEmail !== undefined ? Boolean(overrides.hasEmail) : activeHasEmail;
@@ -3344,21 +3406,35 @@ function getDisplayedLeads(overrides = {}) {
     );
   }
 
-  // 3. Free-text Search query (supports typo stem + synonyms like dentel->dental/dentist, matching ALL businesses)
+  // 3. Free-text Search query (supports typo stem + category synonyms + natural location/pincode parsing)
+  const effectiveKeyword = parsedNatural.keyword || '';
   if (effQuery) {
-    const kwInfo = worldGeo.expandBusinessKeywordVariants(effQuery);
-    const dq = (kwInfo.normalized || effQuery).toLowerCase().trim();
+    const queryBase = effectiveKeyword || effQuery;
+    const kwInfo = worldGeo.expandBusinessKeywordVariants(queryBase);
+    const dq = (kwInfo.normalized || queryBase).toLowerCase().trim();
     const dqClean = dq.replace(/[.\-_]+/g, ' ').replace(/\s+/g, ' ').trim();
     const dqTokens = dqClean.split(' ').filter((t) => t.length >= 2 && !/^(the|and|for|in|at|of|official|website)$/.test(t));
-    const synTokens = (kwInfo.matchTokens && kwInfo.matchTokens.length > 1) ? kwInfo.matchTokens : [];
-    const isWholeRegionWord = /^(tamil\s*nadu|tamilnadu|tamizhnadu|tn|india|united\s*states|usa|us|dubai|db|uae|australia|aus|au|all)$/i.test(dq);
+    const synSet = new Set([
+      ...((kwInfo.matchTokens && kwInfo.matchTokens.length) ? kwInfo.matchTokens : []),
+      ...(parsedNatural.synonyms || [])
+    ].map((s) => String(s || '').toLowerCase().trim()).filter((s) => s.length >= 2));
+    const synTokens = Array.from(synSet);
+    const isWholeRegionWord = !effectiveKeyword && /^(tamil\s*nadu|tamilnadu|tamizhnadu|tn|india|united\s*states|usa|us|dubai|db|uae|australia|aus|au|all)$/i.test(dq);
+    const areaTok = String(parsedNatural.areaOrSuburb || '').toLowerCase().trim();
+    const pinTok = String(parsedNatural.pincode || '').trim();
+
     if (!isWholeRegionWord) {
       list = list.filter((item) => {
         const name = (item.businessName || '').toLowerCase();
         const url = (item.oldWebsiteUrl || '').toLowerCase();
-        const hay = `${item.district || ''} ${item.city || ''} ${name} ${item.category || ''} ${url} ${item.email || ''}`.toLowerCase();
-        if (hay.includes(dq)) return true;
+        const hay = `${item.district || ''} ${item.stateName || ''} ${item.city || ''} ${item.area || ''} ${item.pincode || ''} ${item.address || ''} ${name} ${item.category || ''} ${Array.isArray(item.categories) ? item.categories.join(' ') : ''} ${url} ${item.email || ''}`.toLowerCase();
         const hayClean = hay.replace(/[.\-_]+/g, ' ').replace(/\s+/g, ' ');
+        if (pinTok && !hay.includes(pinTok)) return false;
+        if (areaTok && !hayClean.includes(areaTok)) return false;
+        if (!effectiveKeyword && (pinTok || areaTok || parsedNatural.districtFilter || parsedNatural.stateFilter || parsedNatural.countryCode)) {
+          return true;
+        }
+        if (dq && hay.includes(dq)) return true;
         if (dqClean && hayClean.includes(dqClean)) return true;
         if (synTokens.length && synTokens.some((st) => hayClean.includes(st))) return true;
         if (dqTokens.length >= 2) {
@@ -3637,6 +3713,14 @@ function ingestVerifiedMokkaItem(item, regionCode, unshiftTop = false) {
     stateName: item.stateName || '',
     districtName: item.districtName || item.district || '',
     district: item.district || item.districtName || '',
+    area: String(item.area || '').trim(),
+    pincode: String(item.pincode || '').trim(),
+    address: String(item.address || '').trim(),
+    lat: Number(item.lat) || 0,
+    lng: Number(item.lng) || 0,
+    sources: Array.isArray(item.sources) ? item.sources : (item.sourceEngine ? [item.sourceEngine] : []),
+    confidenceScore: Number(item.confidenceScore) || 0,
+    categories: Array.isArray(item.categories) ? item.categories : undefined,
     slug,
     shortSubdomain: slugBase.slice(0, 12) || slug,
     dnsType: 'A',
@@ -4812,6 +4896,201 @@ const server = http.createServer(async (req, res) => {
     const cc = parsedUrl.searchParams.get('country') || 'ALL';
     const st = parsedUrl.searchParams.get('state') || '';
     return sendJson(res, 200, { ok: true, country: worldGeo.normalizeCountryCode(cc, 'ALL'), state: st, districts: worldGeo.getDistrictsForState(cc, st) });
+  }
+
+  // GET /api/geocode/photon?q=... — Free OpenStreetMap Photon Location Autocomplete
+  if (req.method === 'GET' && pathname === '/api/geocode/photon') {
+    const q = (parsedUrl.searchParams.get('q') || '').trim();
+    const limit = parseInt(parsedUrl.searchParams.get('limit') || '6', 10) || 6;
+    const suggestions = await geoPipeline.queryPhotonGeocode(q, limit);
+    return sendJson(res, 200, { ok: true, q, suggestions });
+  }
+
+  // GET /api/businesses/geojson — Fast Clustered GeoJSON FeatureCollection for MapLibre GL JS
+  if (req.method === 'GET' && pathname === '/api/businesses/geojson') {
+    ensureAllRegionsSeeded();
+    const ov = {};
+    if (parsedUrl.searchParams.has('country')) ov.countryCode = worldGeo.normalizeCountryCode(parsedUrl.searchParams.get('country'), 'ALL');
+    if (parsedUrl.searchParams.has('region')) ov.region = normalizeRegion(parsedUrl.searchParams.get('region'), activeAnalyzedRegion || 'ALL');
+    if (parsedUrl.searchParams.has('state')) {
+      const sv = (parsedUrl.searchParams.get('state') || '').trim();
+      ov.stateFilter = (!sv || sv === 'ALL') ? '' : sv;
+    }
+    if (parsedUrl.searchParams.has('district')) {
+      const dv = (parsedUrl.searchParams.get('district') || '').trim();
+      ov.districtFilter = (!dv || dv === 'ALL') ? '' : dv;
+    }
+    if (parsedUrl.searchParams.has('category')) ov.businessCategory = parsedUrl.searchParams.get('category') || 'ALL';
+    if (parsedUrl.searchParams.has('website')) ov.websiteFilter = parsedUrl.searchParams.get('website') || 'ALL';
+    if (parsedUrl.searchParams.has('q')) ov.districtQuery = parsedUrl.searchParams.get('q') || '';
+    if (parsedUrl.searchParams.has('minRating')) ov.minRating = parseFloat(parsedUrl.searchParams.get('minRating')) || 0;
+    if (parsedUrl.searchParams.has('minReviews')) ov.minReviews = parseInt(parsedUrl.searchParams.get('minReviews'), 10) || 0;
+    if (parsedUrl.searchParams.has('hasEmail')) ov.hasEmail = parsedUrl.searchParams.get('hasEmail') === '1' || parsedUrl.searchParams.get('hasEmail') === 'true';
+    if (parsedUrl.searchParams.has('hasPhone')) ov.hasPhone = parsedUrl.searchParams.get('hasPhone') === '1' || parsedUrl.searchParams.get('hasPhone') === 'true';
+
+    const maxPts = Math.max(50, Math.min(15000, parseInt(parsedUrl.searchParams.get('limit') || '6000', 10) || 6000));
+    const leads = getDisplayedLeads(ov);
+    const slice = leads.slice(0, maxPts);
+
+    const resolveFallbackPoint = (item) => {
+      const lat0 = Number(item.lat) || 0;
+      const lng0 = Number(item.lng) || 0;
+      if (Math.abs(lat0) > 0.01 && Math.abs(lng0) > 0.01) return [lng0, lat0];
+      const hay = `${item.districtName || item.district || ''} ${item.city || ''} ${item.stateName || ''}`.toLowerCase();
+      for (const d of (worldGeo.TN_OFFICIAL_DISTRICTS || [])) {
+        if (hay.includes(d.name.toLowerCase())) {
+          const h = [...String(item.id || item.businessName || '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) & 0xffff, 7);
+          const jLat = ((h % 100) - 50) * 0.00028;
+          const jLng = (((h >> 6) % 100) - 50) * 0.00028;
+          return [d.lon + jLng, d.lat + jLat];
+        }
+      }
+      const g = worldGeo.deriveLeadGeo(item);
+      const stList = worldGeo.getDistrictsForState(g.countryCode || 'IN', g.stateName || '');
+      if (stList && stList.length) {
+        const hit = stList.find((x) => hay.includes(x.name.toLowerCase())) || stList[0];
+        if (hit && hit.lat && hit.lon) {
+          const h = [...String(item.id || item.businessName || '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) & 0xffff, 11);
+          return [hit.lon + (((h % 80) - 40) * 0.0003), hit.lat + ((((h >> 5) % 80) - 40) * 0.0003)];
+        }
+      }
+      if (item.region === 'US' || g.countryCode === 'US') return [-95.7129, 37.0902];
+      if (item.region === 'DUBAI' || g.countryCode === 'AE') return [55.2708, 25.2048];
+      if (item.region === 'AU' || g.countryCode === 'AU') return [133.7751, -25.2744];
+      return [78.6569, 11.1271];
+    };
+
+    let minLng = 180, minLat = 90, maxLng = -180, maxLat = -90;
+    const features = [];
+    for (const item of slice) {
+      const [lng, lat] = resolveFallbackPoint(item);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      if (lng < minLng) minLng = lng;
+      if (lat < minLat) minLat = lat;
+      if (lng > maxLng) maxLng = lng;
+      if (lat > maxLat) maxLat = lat;
+      const srcs = Array.isArray(item.sources) && item.sources.length ? item.sources : [item.sourceEngine || 'google-maps'];
+      features.push({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [Number(lng.toFixed(6)), Number(lat.toFixed(6))] },
+        properties: {
+          id: item.id,
+          name: item.businessName || 'Business',
+          category: item.category || 'Local Business',
+          city: item.city || item.district || '',
+          state: item.stateName || '',
+          pincode: item.pincode || '',
+          phone: item.phone || '',
+          email: item.email || '',
+          website: (item.hasWebsite && /^https?:\/\//i.test(item.oldWebsiteUrl || '')) ? item.oldWebsiteUrl : '',
+          rating: item.rating || '',
+          sources: srcs.join(' + '),
+          mapsUrl: item.mapsUrl || ''
+        }
+      });
+    }
+    const bounds = features.length ? [minLng, minLat, maxLng, maxLat] : null;
+    return sendJson(res, 200, {
+      ok: true,
+      totalMatched: leads.length,
+      returned: features.length,
+      bounds,
+      geojson: { type: 'FeatureCollection', features }
+    });
+  }
+
+  // POST /api/leads/claim — Add / Claim Business Submission
+  if (req.method === 'POST' && pathname === '/api/leads/claim') {
+    const body = await readJsonBody(req);
+    const name = String(body.name || body.businessName || '').trim();
+    if (!name || name.length < 2) {
+      return sendJson(res, 400, { ok: false, error: 'Business name is required.' });
+    }
+    let lat = Number(body.lat) || 0;
+    let lng = Number(body.lng) || 0;
+    const area = String(body.area || '').trim();
+    const city = String(body.city || body.district || '').trim();
+    const district = String(body.district || body.city || '').trim();
+    const state = String(body.state || body.stateName || '').trim();
+    const pincode = String(body.pincode || '').trim();
+    const cc = worldGeo.normalizeCountryCode(body.countryCode || 'IN', 'IN');
+
+    if ((!lat || !lng) && (area || city || district || state || pincode)) {
+      const geo = await geoPipeline.queryPhotonGeocode([name, area, city, state, pincode].filter(Boolean).join(', '), 1);
+      if (geo && geo[0] && geo[0].lat && geo[0].lng) {
+        lat = geo[0].lat;
+        lng = geo[0].lng;
+      } else {
+        const gCity = await geoPipeline.queryPhotonGeocode([city || district, state].filter(Boolean).join(', '), 1);
+        if (gCity && gCity[0]) { lat = gCity[0].lat; lng = gCity[0].lng; }
+      }
+    }
+
+    const rec = geoPipeline.goldenRecordToWebStudioLead({
+      id: `claimed:${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      name,
+      primary_category: String(body.category || 'Local Business').trim(),
+      address: String(body.address || [area, city || district, state, pincode].filter(Boolean).join(', ')).trim(),
+      area,
+      city: city || district,
+      district: district || city,
+      state,
+      pincode,
+      country: cc,
+      lat,
+      lng,
+      phone: String(body.phone || '').trim(),
+      website: String(body.website || '').trim(),
+      email: String(body.email || '').trim(),
+      sources: ['claimed_business'],
+      confidence_score: 0.96
+    });
+    rec.sourceEngine = 'claimed_business';
+    rec.proofBadge = '✓ User Added / Claimed Business';
+    const reg = rec.region || 'TN';
+    const added = ingestVerifiedMokkaItem(rec, reg, true);
+    return sendJson(res, 200, { ok: true, added, lead: rec });
+  }
+
+  // POST /api/pipeline/ingest — Run 4-Source Geospatial Pipeline OR Ingest Existing Golden JSONL into SQLite
+  if (req.method === 'POST' && pathname === '/api/pipeline/ingest') {
+    const body = await readJsonBody(req);
+    const jsonlPath = String(body.jsonlPath || '').trim();
+    const ingestRecords = (recs) => {
+      let ingested = 0;
+      for (const r of recs) {
+        const lead = geoPipeline.goldenRecordToWebStudioLead(r);
+        if (ingestVerifiedMokkaItem(lead, lead.region || 'TN', false)) ingested++;
+      }
+      return ingested;
+    };
+
+    if (jsonlPath && fs.existsSync(jsonlPath)) {
+      const recs = [];
+      for (const line of fs.readFileSync(jsonlPath, 'utf8').split(/\r?\n/)) {
+        if (!line.trim()) continue;
+        try { recs.push(JSON.parse(line)); } catch (e) {}
+      }
+      const ingested = ingestRecords(recs);
+      return sendJson(res, 200, { ok: true, mode: 'jsonl_import', golden_total: recs.length, newly_ingested: ingested });
+    }
+
+    const pRes = await geoPipeline.runGeoPipelineSyncOrAsync({
+      bbox: String(body.bbox || '76.2,8.0,80.4,13.6'),
+      country: String(body.country || 'IN'),
+      keywords: String(body.keywords || ''),
+      limit: Math.max(100, Math.min(50000, parseInt(body.limit || '15000', 10) || 15000)),
+      skipFsq: Boolean(body.skipFsq),
+      outJsonl: String(body.outJsonl || '/data/geodata/golden_api_run.jsonl')
+    });
+    const ingested = ingestRecords(pRes.records || []);
+    return sendJson(res, 200, {
+      ok: Boolean(pRes.ok),
+      summary: pRes.summary || null,
+      golden_total: (pRes.records || []).length,
+      newly_ingested: ingested,
+      error: pRes.error || ''
+    });
   }
 
   // GET /api/state (Only overwrites persisted filters when ?sync=1 or explicit API query params are passed; initial load returns saved filters!)

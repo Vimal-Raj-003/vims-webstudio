@@ -10,7 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Tamil:wght@400;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261229_2col_persist_v35" />
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" defer></script>
+  <link rel="stylesheet" href="styles.css?v=20261229_geopipeline_v36" />
   <style>
     body, input, textarea, select, button { font-family: 'Inter', 'Noto Sans Tamil', system-ui, sans-serif; }
     /* Permanent Violet (#7c3aed) Theme */
@@ -1304,14 +1306,19 @@
             </div>
 
             <!-- SEARCH + ANALYZE + FILTER (RIGHT SIDE) -->
-            <input
-              type="text"
-              id="district-search-input"
-              class="flt-search-inline"
-              placeholder="Search business, college, school..."
-              title="Type any business, college, school, hospital, or city and click Analyze"
-              autocomplete="off"
-            />
+            <div class="search-photon-wrap" style="position:relative;flex:1;min-width:190px;display:flex;">
+              <input
+                type="text"
+                id="district-search-input"
+                class="flt-search-inline"
+                style="width:100%;"
+                placeholder="Search business, dental in Chennai, 600040..."
+                title="Type any business, natural query ('dental in Chennai', 'dentel chennai', '600040'), or city and click Analyze"
+                autocomplete="off"
+                oninput="handlePhotonSearchHint(this.value)"
+              />
+              <div id="photon-autocomplete-menu" class="flt-popover hidden" style="left:0;top:100%;margin-top:4px;min-width:260px;max-width:380px;z-index:260;"></div>
+            </div>
 
             <button type="button" id="btn-district-search" class="btn-green" style="height:38px;padding:0 18px;" onclick="runDistrictSearch()">
               Analyze
@@ -1334,6 +1341,11 @@
               <button type="button" id="btn-gmaps-stop" class="btn-ghost sm hidden" onclick="stopGmapsBulkAnalyze()" style="height:24px;padding:0 8px;font-size:0.72rem;color:#dc2626;">Stop</button>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;">
+              <div class="view-mode-switch" role="group" aria-label="View Mode">
+                <button type="button" id="btn-view-table" class="view-mode-btn active" onclick="setRadarViewMode('table')" title="Table List View">☰ Table</button>
+                <button type="button" id="btn-view-map" class="view-mode-btn" onclick="setRadarViewMode('map')" title="Clustered Interactive Map View">🗺️ Map</button>
+              </div>
+              <button type="button" id="btn-open-claim-modal" class="btn-ghost sm" onclick="openClaimBusinessModal()" style="height:28px;padding:0 10px;font-size:0.74rem;font-weight:700;" title="Add or Claim a Business">+ Add Business</button>
               <div id="radar-pagination" class="hidden" style="display:flex;align-items:center;gap:6px;">
                 <button type="button" id="btn-page-prev" class="btn-ghost sm" onclick="changeRadarPage(-1)" style="height:26px;padding:0 9px;font-size:0.74rem;">◀ Prev</button>
                 <span id="radar-page-label" style="font-weight:700;font-size:0.75rem;">Page 1 / 1</span>
@@ -1360,6 +1372,13 @@
 
           <!-- NUMBERED 1-LINE BUSINESS ROWS (NO SECONDARY ALL/OLD/NO-WEBSITE BAR!) -->
           <div id="radar-list" class="radar-list" style="margin-top:10px;"></div>
+          <div id="radar-map-view" class="radar-map-view hidden" style="margin-top:10px;">
+            <div id="radar-map-cards" class="radar-map-cards"></div>
+            <div id="radar-map-canvas-wrap" class="radar-map-canvas-wrap">
+              <div id="radar-map-canvas" style="width:100%;height:100%;"></div>
+              <div id="radar-map-legend" class="radar-map-legend">OpenStreetMap • MapLibre Clustered Pins</div>
+            </div>
+          </div>
           <div id="radar-load-more-wrap" class="hidden" style="margin-top:12px;text-align:center;">
             <button type="button" id="btn-discover-more" class="btn-ghost" onclick="changeRadarPage(1)">
               Next 5,000 Businesses ▶
@@ -1581,6 +1600,60 @@
     </div>
   </div>
 
+  <!-- ADD / CLAIM BUSINESS MODAL -->
+  <div id="claim-business-modal" class="studio-modal-backdrop hidden" onclick="if(event.target===this) closeClaimBusinessModal()">
+    <div class="studio-modal-card" style="max-width:540px;">
+      <div class="studio-modal-head">
+        <h3 style="font-size:1rem;font-weight:800;color:var(--ink);margin:0;">+ Add / Claim Business</h3>
+        <button type="button" class="btn-ghost sm" onclick="closeClaimBusinessModal()">✕</button>
+      </div>
+      <form id="claim-business-form" onsubmit="submitClaimBusinessForm(event)" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px;">
+        <div class="field-block" style="grid-column:1 / -1;">
+          <label class="mini-label">BUSINESS NAME *</label>
+          <input type="text" id="claim-name" class="field-input" required placeholder="e.g. Sri Murugan Dental Clinic" />
+        </div>
+        <div class="field-block">
+          <label class="mini-label">CATEGORY *</label>
+          <input type="text" id="claim-category" class="field-input" required placeholder="e.g. Dental Clinic, Hospital, Silk Saree..." />
+        </div>
+        <div class="field-block">
+          <label class="mini-label">PHONE</label>
+          <input type="text" id="claim-phone" class="field-input" placeholder="+91 98400 00000" />
+        </div>
+        <div class="field-block">
+          <label class="mini-label">EMAIL</label>
+          <input type="email" id="claim-email" class="field-input" placeholder="contact@business.com" />
+        </div>
+        <div class="field-block">
+          <label class="mini-label">WEBSITE (OPTIONAL)</label>
+          <input type="text" id="claim-website" class="field-input" placeholder="https://..." />
+        </div>
+        <div class="field-block">
+          <label class="mini-label">AREA / STREET</label>
+          <input type="text" id="claim-area" class="field-input" placeholder="e.g. Anna Nagar East" />
+        </div>
+        <div class="field-block">
+          <label class="mini-label">CITY / DISTRICT *</label>
+          <input type="text" id="claim-city" class="field-input" required placeholder="e.g. Chennai" />
+        </div>
+        <div class="field-block">
+          <label class="mini-label">STATE</label>
+          <input type="text" id="claim-state" class="field-input" value="Tamil Nadu" placeholder="e.g. Tamil Nadu" />
+        </div>
+        <div class="field-block">
+          <label class="mini-label">PINCODE</label>
+          <input type="text" id="claim-pincode" class="field-input" placeholder="e.g. 600040" />
+        </div>
+        <input type="hidden" id="claim-country" value="IN" />
+        <div id="claim-form-status" style="grid-column:1 / -1;font-size:0.78rem;color:var(--green);min-height:18px;"></div>
+        <div style="grid-column:1 / -1;display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="btn-ghost sm" onclick="closeClaimBusinessModal()">Cancel</button>
+          <button type="submit" id="btn-claim-submit" class="btn-green">✓ Add to Directory</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- SETTINGS MODAL -->
   <div id="engine-settings-modal" class="studio-modal-backdrop hidden" onclick="if(event.target===this) closeEngineSettingsModal()">
     <div class="studio-modal-card">
@@ -1694,6 +1767,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261229_exhaustive_anybiz_v50"></script>
+  <script src="app.js?v=20261229_geopipeline_v51"></script>
 </body>
 </html>

@@ -102,6 +102,38 @@ db.exec(`
 `);
 try { db.exec("ALTER TABLE sent_business_locks ADD COLUMN region TEXT DEFAULT 'TN'"); } catch (e) {}
 
+let hasFts5Support = false;
+try {
+  db.exec(`
+    CREATE VIRTUAL TABLE IF NOT EXISTS businesses_fts USING fts5(
+      business_id UNINDEXED,
+      search_text
+    );
+  `);
+  hasFts5Support = true;
+} catch (e) {
+  hasFts5Support = false;
+}
+
+function buildFtsSearchText(lead = {}) {
+  return [
+    lead.businessName,
+    lead.category,
+    Array.isArray(lead.categories) ? lead.categories.join(' ') : '',
+    lead.area,
+    lead.city,
+    lead.district,
+    lead.districtName,
+    lead.stateName,
+    lead.countryName,
+    lead.pincode,
+    lead.address,
+    lead.phone,
+    lead.email,
+    lead.oldWebsiteUrl
+  ].filter(Boolean).join(' ');
+}
+
 function normalizeBrandKey(name) {
   return String(name || '')
     .toLowerCase()
@@ -298,6 +330,42 @@ function upsertBusiness(lead) {
     lead.emailStatus || 'not_sent'
   );
   registerFingerprints(lead);
+  if (hasFts5Support) {
+    try {
+      db.prepare('DELETE FROM businesses_fts WHERE business_id = ?').run(lead.id);
+      db.prepare('INSERT INTO businesses_fts (business_id, search_text) VALUES (?, ?)').run(lead.id, buildFtsSearchText(lead));
+    } catch (e) {}
+  }
+}
+
+function rebuildFtsIndex() {
+  if (!hasFts5Support) return { ok: false, count: 0 };
+  const rows = db.prepare('SELECT id, data_json FROM businesses').all();
+  db.exec('DELETE FROM businesses_fts');
+  const ins = db.prepare('INSERT INTO businesses_fts (business_id, search_text) VALUES (?, ?)');
+  let cnt = 0;
+  for (const r of rows) {
+    try {
+      ins.run(r.id, buildFtsSearchText(JSON.parse(r.data_json)));
+      cnt++;
+    } catch (e) {}
+  }
+  return { ok: true, count: cnt };
+}
+
+function searchBusinessIdsByFts(queryTerms = [], limit = 15000) {
+  if (!hasFts5Support || !Array.isArray(queryTerms) || !queryTerms.length) return null;
+  try {
+    const cleanTerms = queryTerms
+      .map((t) => String(t || '').replace(/[^a-zA-Z0-9\s]/g, ' ').trim())
+      .filter((t) => t.length >= 2);
+    if (!cleanTerms.length) return null;
+    const matchExpr = cleanTerms.map((t) => `"${t}"*`).join(' OR ');
+    const rows = db.prepare('SELECT business_id FROM businesses_fts WHERE businesses_fts MATCH ? LIMIT ?').all(matchExpr, Math.max(100, Number(limit) || 15000));
+    return new Set(rows.map((r) => r.business_id));
+  } catch (e) {
+    return null;
+  }
 }
 
 function loadAllBusinesses() {
@@ -607,5 +675,7 @@ module.exports = {
   markScheduledReminderSent,
   listScheduledReminders,
   recordBlueprintHistory,
-  getRecentBlueprintCodes
+  getRecentBlueprintCodes,
+  rebuildFtsIndex,
+  searchBusinessIdsByFts
 };
