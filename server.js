@@ -5739,6 +5739,18 @@ const server = http.createServer(async (req, res) => {
       }
       if (typeof body.searchQuery === 'string') {
         activeDistrictQuery = body.searchQuery.trim();
+        if (activeDistrictQuery) {
+          const pNat = geoPipeline.parseNaturalBusinessQuery(activeDistrictQuery);
+          if (pNat.countryCode && pNat.countryCode !== activeCountryCode) {
+            activeCountryCode = pNat.countryCode;
+            activeAnalyzedRegion = pNat.countryCode === 'IN' ? 'TN' : (pNat.countryCode === 'AE' ? 'DUBAI' : pNat.countryCode);
+            activeStateFilter = pNat.stateFilter || '';
+            activeDistrictFilter = pNat.districtFilter || '';
+          } else {
+            if (pNat.stateFilter) activeStateFilter = pNat.stateFilter;
+            if (pNat.districtFilter) activeDistrictFilter = pNat.districtFilter;
+          }
+        }
       }
       if (body.minRating !== undefined) activeMinRating = Math.max(0, Math.min(5, parseFloat(body.minRating) || 0));
       if (body.minReviews !== undefined) activeMinReviews = Math.max(0, parseInt(body.minReviews, 10) || 0);

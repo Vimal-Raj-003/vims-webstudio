@@ -3442,23 +3442,6 @@ async function fetchState() {
       activeId: activeLeadId || '',
       _t: String(Date.now())
     });
-    if (filtersHydrated) {
-      const reg = normalizeClientRegion(selectedRadarRegion);
-      const distInput = document.getElementById('district-search-input');
-      const qVal = distInput ? distInput.value.trim() : '';
-      qs.set('sync', '1');
-      qs.set('country', selectedCountryCode || 'ALL');
-      qs.set('region', reg);
-      qs.set('state', selectedStateFilter || 'ALL');
-      qs.set('district', selectedDistrictFilter || 'ALL');
-      qs.set('category', selectedBusinessCategory || 'ALL');
-      qs.set('website', selectedWebsiteFilter || 'ALL');
-      qs.set('q', qVal);
-      qs.set('minRating', String(selectedMinRating || 0));
-      qs.set('minReviews', String(selectedMinReviews || 0));
-      qs.set('hasEmail', selectedHasEmail ? '1' : '0');
-      qs.set('hasPhone', selectedHasPhone ? '1' : '0');
-    }
     const res = await fetch(`/api/state?${qs.toString()}`);
     if (res.status === 401) {
       let tok = '';
@@ -3496,7 +3479,7 @@ async function fetchState() {
       });
     }
     appState = nextState;
-    if (!filtersHydrated && appState) {
+    if (appState) {
       filtersHydrated = true;
       selectedCountryCode = appState.activeCountryCode || 'ALL';
       selectedRadarRegion = normalizeClientRegion(appState.activeAnalyzedRegion || 'ALL');
@@ -3510,7 +3493,9 @@ async function fetchState() {
       selectedHasPhone = Boolean(appState.activeHasPhone);
       selectedGmapsTarget = Number(appState.activeGmapsTarget) || 5000;
       const distInpInit = document.getElementById('district-search-input');
-      if (distInpInit && appState.activeDistrictQuery) distInpInit.value = appState.activeDistrictQuery;
+      if (distInpInit && document.activeElement !== distInpInit && appState.activeDistrictQuery !== undefined) {
+        distInpInit.value = appState.activeDistrictQuery || '';
+      }
       syncAdvancedFilterPopoverInputs();
     }
     syncPublicHostOrigin(appState);
@@ -6783,6 +6768,8 @@ async function refreshGeoMapClusters(fallbackLeads = []) {
 
   const fc = (geoData && geoData.geojson) ? geoData.geojson : { type: 'FeatureCollection', features: [] };
   const bounds = geoData && geoData.bounds;
+  window._vimsLatestGeoFc = fc;
+  window._vimsLatestGeoBounds = bounds;
   const legendEl = document.getElementById('radar-map-legend');
   if (legendEl) {
     legendEl.textContent = `OpenStreetMap • ${featList.length.toLocaleString('en-US')} Clustered Pins (${Number((geoData && geoData.totalMatched) || featList.length).toLocaleString('en-US')} matched)`;
@@ -6793,7 +6780,7 @@ async function refreshGeoMapClusters(fallbackLeads = []) {
       container: canvas,
       style: {
         version: 8,
-        glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
+        glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
         sources: {
           osm: {
             type: 'raster',
@@ -6810,9 +6797,12 @@ async function refreshGeoMapClusters(fallbackLeads = []) {
     vimsMapInstance.addControl(new window.maplibregl.NavigationControl(), 'top-right');
 
     vimsMapInstance.on('load', () => {
+      vimsMapInstance.resize();
+      const initFc = window._vimsLatestGeoFc || fc;
+      const initBounds = window._vimsLatestGeoBounds || bounds;
       vimsMapInstance.addSource('vims-businesses', {
         type: 'geojson',
-        data: fc,
+        data: initFc,
         cluster: true,
         clusterMaxZoom: 14,
         clusterRadius: 50
@@ -6825,7 +6815,7 @@ async function refreshGeoMapClusters(fallbackLeads = []) {
         paint: {
           'circle-color': ['step', ['get', 'point_count'], '#8b5cf6', 25, '#7c3aed', 150, '#5b21b6'],
           'circle-radius': ['step', ['get', 'point_count'], 18, 25, 24, 150, 30],
-          'circle-stroke-width': 2,
+          'circle-stroke-width': 2.5,
           'circle-stroke-color': '#ffffff'
         }
       });
@@ -6836,7 +6826,7 @@ async function refreshGeoMapClusters(fallbackLeads = []) {
         filter: ['has', 'point_count'],
         layout: {
           'text-field': '{point_count_abbreviated}',
-          'text-font': ['Open Sans Regular'],
+          'text-font': ['Noto Sans Regular'],
           'text-size': 12
         },
         paint: { 'text-color': '#ffffff' }
@@ -6887,8 +6877,8 @@ async function refreshGeoMapClusters(fallbackLeads = []) {
       vimsMapInstance.on('mouseenter', 'unclustered-point', () => { vimsMapInstance.getCanvas().style.cursor = 'pointer'; });
       vimsMapInstance.on('mouseleave', 'unclustered-point', () => { vimsMapInstance.getCanvas().style.cursor = ''; });
 
-      if (bounds && bounds.length === 4) {
-        vimsMapInstance.fitBounds([[bounds[0], bounds[1]], [bounds[2], bounds[3]]], { padding: 45, maxZoom: 13, duration: 500 });
+      if (initBounds && initBounds.length === 4) {
+        vimsMapInstance.fitBounds([[initBounds[0], initBounds[1]], [initBounds[2], initBounds[3]]], { padding: 45, maxZoom: 13, duration: 500 });
       }
     });
   } else {
