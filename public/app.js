@@ -1445,6 +1445,7 @@ let selectedGmapsTarget = 5000;
 let radarPage = 1;
 let radarPageSize = 5000;
 let gmapsPollTimer = null;
+const autoScrapedLocKeys = new Set();
 const geoStatesCache = new Map();
 const geoDistrictsCache = new Map();
 
@@ -2028,6 +2029,36 @@ async function applyUnifiedFilters(patch = {}) {
       })
     });
     await fetchState();
+
+    // Auto-scrape seamlessly whenever user clicks ANY unscraped Country / State / District (0 in DB yet)
+    const isGeoPick = (patch.countryCode !== undefined || patch.stateFilter !== undefined || patch.districtFilter !== undefined);
+    const hasSpecificGeo = (selectedCountryCode && selectedCountryCode !== 'ALL') ||
+      (selectedStateFilter && selectedStateFilter !== 'ALL') ||
+      (selectedDistrictFilter && selectedDistrictFilter !== 'ALL');
+    const isQualityFilterOff = !(selectedMinRating > 0 || selectedMinReviews > 0 || selectedHasEmail || selectedHasPhone);
+    const curTotal = Number((appState && appState.counts && appState.counts.filteredTotal) || 0);
+    const locKey = `${selectedCountryCode || 'ALL'}|${selectedStateFilter || 'ALL'}|${selectedDistrictFilter || 'ALL'}`;
+    if (isGeoPick && hasSpecificGeo && isQualityFilterOff && curTotal === 0 && !autoScrapedLocKeys.has(locKey)) {
+      autoScrapedLocKeys.add(locKey);
+      const gmRes = await fetch('/api/gmaps/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          countryCode: selectedCountryCode || 'ALL',
+          region: selectedRadarRegion || 'ALL',
+          stateFilter: selectedStateFilter,
+          districtFilter: selectedDistrictFilter,
+          businessCategory: selectedBusinessCategory,
+          query: searchQuery,
+          targetCount: selectedGmapsTarget || 5000
+        })
+      }).then(r => r.ok ? r.json() : null).catch(() => null);
+      if (gmRes && gmRes.job && gmRes.job.running) {
+        await fetchState();
+        ensureGmapsProgressPolling();
+        showToast('Auto-scraping live businesses via Google Maps + OpenStreetMap...');
+      }
+    }
   } catch (err) {
     console.error(err);
   } finally {
@@ -2277,6 +2308,36 @@ async function loadMoreRadar() {
       body: JSON.stringify({ action: 'SCROLL_MORE' })
     });
     await fetchState();
+
+    // Auto-scrape seamlessly whenever user clicks ANY unscraped Country / State / District (0 in DB yet)
+    const isGeoPick = (patch.countryCode !== undefined || patch.stateFilter !== undefined || patch.districtFilter !== undefined);
+    const hasSpecificGeo = (selectedCountryCode && selectedCountryCode !== 'ALL') ||
+      (selectedStateFilter && selectedStateFilter !== 'ALL') ||
+      (selectedDistrictFilter && selectedDistrictFilter !== 'ALL');
+    const isQualityFilterOff = !(selectedMinRating > 0 || selectedMinReviews > 0 || selectedHasEmail || selectedHasPhone);
+    const curTotal = Number((appState && appState.counts && appState.counts.filteredTotal) || 0);
+    const locKey = `${selectedCountryCode || 'ALL'}|${selectedStateFilter || 'ALL'}|${selectedDistrictFilter || 'ALL'}`;
+    if (isGeoPick && hasSpecificGeo && isQualityFilterOff && curTotal === 0 && !autoScrapedLocKeys.has(locKey)) {
+      autoScrapedLocKeys.add(locKey);
+      const gmRes = await fetch('/api/gmaps/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          countryCode: selectedCountryCode || 'ALL',
+          region: selectedRadarRegion || 'ALL',
+          stateFilter: selectedStateFilter,
+          districtFilter: selectedDistrictFilter,
+          businessCategory: selectedBusinessCategory,
+          query: searchQuery,
+          targetCount: selectedGmapsTarget || 5000
+        })
+      }).then(r => r.ok ? r.json() : null).catch(() => null);
+      if (gmRes && gmRes.job && gmRes.job.running) {
+        await fetchState();
+        ensureGmapsProgressPolling();
+        showToast('Auto-scraping live businesses via Google Maps + OpenStreetMap...');
+      }
+    }
   } catch (err) {
     console.error(err);
   } finally {
@@ -3869,10 +3930,18 @@ function renderRadar() {
       activeState || '',
       (activeCountry !== 'ALL' && cObj && cObj.name) ? cObj.name : ''
     ].filter(Boolean).join(', ') || 'this selection';
-    listEl.innerHTML = `
+    const isScrapingNow = Boolean(gJob && gJob.running);
+    listEl.innerHTML = isScrapingNow
+      ? `
+      <div style="padding:26px 16px;text-align:center;border:1px solid var(--border);border-radius:12px;background:var(--bg-soft,#f8fafc);">
+        <div style="font-size:0.95rem;font-weight:800;color:var(--green);margin-bottom:6px;">⚡ Scraping real businesses for ${escapeHtml(locLabel)}...</div>
+        <div style="font-size:0.8rem;opacity:0.78;">${escapeHtml(gJob.lastMessage || 'Running Google Maps Scraper (-grid-bbox) + OpenStreetMap Overpass — rows will stream in live in a few seconds!')}</div>
+      </div>
+    `
+      : `
       <div style="padding:26px 16px;text-align:center;border:1px dashed var(--border);border-radius:12px;background:var(--bg-soft,#f8fafc);">
-        <div style="font-size:0.92rem;font-weight:700;margin-bottom:6px;">No businesses scraped yet for ${escapeHtml(locLabel)}</div>
-        <div style="font-size:0.78rem;opacity:0.72;margin-bottom:14px;">Select Country / State / District and click <strong>Analyze</strong> to scrape live via Google Maps Scraper + OpenStreetMap Overpass.</div>
+        <div style="font-size:0.92rem;font-weight:700;margin-bottom:6px;">No businesses matched for ${escapeHtml(locLabel)}</div>
+        <div style="font-size:0.78rem;opacity:0.72;margin-bottom:14px;">Click below to scrape live via Google Maps Scraper + OpenStreetMap Overpass.</div>
         <button type="button" class="btn-green" style="height:36px;padding:0 18px;font-size:0.82rem;" onclick="runDistrictSearch()">⚡ Scrape ${escapeHtml(locLabel)} Now</button>
       </div>
     `;
