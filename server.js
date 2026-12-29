@@ -2810,7 +2810,7 @@ async function writeWebsiteAndStageGitRepo(lead) {
   }
 }
 
-// Runtime State
+// Runtime State (Persisted permanently in SQLite engine_settings!)
 let selectedProvider = 'chatgpt';
 let analyzeMenuOpen = true;
 let activeAnalyzedRegion = 'ALL';
@@ -2818,13 +2818,95 @@ let activeStateFilter = '';
 let activeBusinessCategory = 'ALL';
 let activeWebsiteFilter = 'ALL';
 let activeDistrictQuery = '';
-let activeMinRating = 0;
-let activeMinReviews = 0;
-let activeHasEmail = false;
-let activeHasPhone = false;
+let activeMinRating = 4.5;
+let activeMinReviews = 100;
+let activeHasEmail = true;
+let activeHasPhone = true;
 let activeGmapsTarget = 5000;
 let chatHistory = [];
 let noWebsiteCatalogSeeded = false;
+
+function savePersistedFilters() {
+  try {
+    engineDb.setSetting('saved_discover_filters_v1', JSON.stringify({
+      region: activeAnalyzedRegion,
+      stateFilter: activeStateFilter,
+      businessCategory: activeBusinessCategory,
+      websiteFilter: activeWebsiteFilter,
+      districtQuery: activeDistrictQuery,
+      minRating: activeMinRating,
+      minReviews: activeMinReviews,
+      hasEmail: activeHasEmail,
+      hasPhone: activeHasPhone,
+      gmapsTarget: activeGmapsTarget
+    }));
+  } catch (e) {}
+}
+
+(function loadPersistedFilters() {
+  try {
+    const raw = engineDb.getSetting('saved_discover_filters_v1', '');
+    if (raw) {
+      const f = JSON.parse(raw);
+      if (f.region) activeAnalyzedRegion = normalizeRegion(f.region, 'ALL');
+      if (typeof f.stateFilter === 'string') activeStateFilter = f.stateFilter;
+      if (typeof f.businessCategory === 'string') activeBusinessCategory = f.businessCategory || 'ALL';
+      if (typeof f.websiteFilter === 'string') activeWebsiteFilter = f.websiteFilter || 'ALL';
+      if (typeof f.districtQuery === 'string') activeDistrictQuery = f.districtQuery;
+      if (f.minRating !== undefined) activeMinRating = Math.max(0, Math.min(5, Number(f.minRating) || 0));
+      if (f.minReviews !== undefined) activeMinReviews = Math.max(0, parseInt(f.minReviews, 10) || 0);
+      if (f.hasEmail !== undefined) activeHasEmail = Boolean(f.hasEmail);
+      if (f.hasPhone !== undefined) activeHasPhone = Boolean(f.hasPhone);
+      if (f.gmapsTarget !== undefined) activeGmapsTarget = Math.max(50, Math.min(5000, parseInt(f.gmapsTarget, 10) || 5000));
+    } else {
+      savePersistedFilters();
+    }
+  } catch (e) {}
+})();
+
+let isEmailSweepBusy = false;
+async function runBackgroundWebsiteEmailSweep() {
+  if (isEmailSweepBusy) return;
+  isEmailSweepBusy = true;
+  try {
+    const batch = [];
+    for (const rk of ['TN', 'DUBAI', 'AU', 'US']) {
+      for (const l of (REGION_LISTS[rk] || [])) {
+        if (!l || l._emailSwept || l.websiteDeveloped) continue;
+        if (!l.hasWebsite || !/^https?:\/\//i.test(l.oldWebsiteUrl || '')) continue;
+        const em = String(l.email || '').trim();
+        if (em.includes('@') && !/^contact form/i.test(em)) continue;
+        batch.push(l);
+        if (batch.length >= 12) break;
+      }
+      if (batch.length >= 12) break;
+    }
+    if (batch.length === 0) return;
+    await Promise.all(batch.map(async (lead) => {
+      lead._emailSwept = true;
+      try {
+        const res = await gmapsScraper.extractEmailAndFlawsFromWebsite(lead.oldWebsiteUrl);
+        let changed = false;
+        if (res.email && !lead.email) {
+          lead.email = res.email;
+          changed = true;
+        }
+        if (res.ok && res.flaws.length > 0 && lead.statusCategory !== 'OLD_WEBSITE') {
+          lead.statusCategory = 'OLD_WEBSITE';
+          lead.websiteAgeAndFlaws = res.flaws.slice(0, 3).join(' • ');
+          changed = true;
+        }
+        if (changed) engineDb.upsertBusiness(lead);
+      } catch (e) {}
+    }));
+  } finally {
+    isEmailSweepBusy = false;
+  }
+}
+setTimeout(() => {
+  runBackgroundWebsiteEmailSweep().catch(() => {});
+  setInterval(() => { runBackgroundWebsiteEmailSweep().catch(() => {}); }, 3500);
+}, 3000);
 
 const gmapsJobState = {
   running: false,
@@ -3842,6 +3924,7 @@ const server = http.createServer(async (req, res) => {
     activeDistrictQuery = query;
     activeGmapsTarget = targetCount;
     analyzeMenuOpen = true;
+    savePersistedFilters();
     ensureAllRegionsSeeded();
 
     const startRes = await startGmapsBulkAnalyzeJob({
@@ -4553,39 +4636,42 @@ const server = http.createServer(async (req, res) => {
     return res.end(htmlDoc);
   }
 
-  // GET /api/state (Strictly honors ?region=&state=&category=&website=&q=&page=&minRating=&minReviews=&hasEmail=&hasPhone= from client!)
+  // GET /api/state (Only overwrites persisted filters when ?sync=1 or explicit API query params are passed; initial load returns saved filters!)
   if (req.method === 'GET' && pathname === '/api/state') {
-    const qRegRaw = parsedUrl.searchParams.get('region');
-    if (qRegRaw) {
-      const mapped = qRegRaw.toUpperCase() === 'DB' ? 'DUBAI' : normalizeRegion(qRegRaw, activeAnalyzedRegion || 'ALL');
-      activeAnalyzedRegion = mapped;
+    const syncSave = parsedUrl.searchParams.get('sync') === '1';
+    if (syncSave) {
+      const qRegRaw = parsedUrl.searchParams.get('region');
+      if (qRegRaw) {
+        activeAnalyzedRegion = qRegRaw.toUpperCase() === 'DB' ? 'DUBAI' : normalizeRegion(qRegRaw, activeAnalyzedRegion || 'ALL');
+      }
+      if (parsedUrl.searchParams.has('state')) {
+        const sv = (parsedUrl.searchParams.get('state') || '').trim();
+        activeStateFilter = (!sv || sv === 'ALL') ? '' : sv;
+      }
+      if (parsedUrl.searchParams.has('category')) {
+        activeBusinessCategory = (parsedUrl.searchParams.get('category') || '').trim() || 'ALL';
+      }
+      if (parsedUrl.searchParams.has('website')) {
+        activeWebsiteFilter = (parsedUrl.searchParams.get('website') || '').trim() || 'ALL';
+      }
+      if (parsedUrl.searchParams.has('q')) {
+        activeDistrictQuery = (parsedUrl.searchParams.get('q') || '').trim();
+      }
+      if (parsedUrl.searchParams.has('minRating')) {
+        activeMinRating = Math.max(0, Math.min(5, parseFloat(parsedUrl.searchParams.get('minRating')) || 0));
+      }
+      if (parsedUrl.searchParams.has('minReviews')) {
+        activeMinReviews = Math.max(0, parseInt(parsedUrl.searchParams.get('minReviews'), 10) || 0);
+      }
+      if (parsedUrl.searchParams.has('hasEmail')) {
+        activeHasEmail = parsedUrl.searchParams.get('hasEmail') === '1' || parsedUrl.searchParams.get('hasEmail') === 'true';
+      }
+      if (parsedUrl.searchParams.has('hasPhone')) {
+        activeHasPhone = parsedUrl.searchParams.get('hasPhone') === '1' || parsedUrl.searchParams.get('hasPhone') === 'true';
+      }
+      savePersistedFilters();
     }
     ensureAllRegionsSeeded();
-    if (parsedUrl.searchParams.has('state')) {
-      const sv = (parsedUrl.searchParams.get('state') || '').trim();
-      activeStateFilter = (!sv || sv === 'ALL') ? '' : sv;
-    }
-    if (parsedUrl.searchParams.has('category')) {
-      activeBusinessCategory = (parsedUrl.searchParams.get('category') || '').trim() || 'ALL';
-    }
-    if (parsedUrl.searchParams.has('website')) {
-      activeWebsiteFilter = (parsedUrl.searchParams.get('website') || '').trim() || 'ALL';
-    }
-    if (parsedUrl.searchParams.has('q')) {
-      activeDistrictQuery = (parsedUrl.searchParams.get('q') || '').trim();
-    }
-    if (parsedUrl.searchParams.has('minRating')) {
-      activeMinRating = Math.max(0, Math.min(5, parseFloat(parsedUrl.searchParams.get('minRating')) || 0));
-    }
-    if (parsedUrl.searchParams.has('minReviews')) {
-      activeMinReviews = Math.max(0, parseInt(parsedUrl.searchParams.get('minReviews'), 10) || 0);
-    }
-    if (parsedUrl.searchParams.has('hasEmail')) {
-      activeHasEmail = parsedUrl.searchParams.get('hasEmail') === '1' || parsedUrl.searchParams.get('hasEmail') === 'true';
-    }
-    if (parsedUrl.searchParams.has('hasPhone')) {
-      activeHasPhone = parsedUrl.searchParams.get('hasPhone') === '1' || parsedUrl.searchParams.get('hasPhone') === 'true';
-    }
 
     const page = Math.max(1, parseInt(parsedUrl.searchParams.get('page') || '1', 10) || 1);
     const pageSize = Math.max(50, Math.min(500, parseInt(parsedUrl.searchParams.get('pageSize') || '200', 10) || 200));
@@ -5152,6 +5238,7 @@ const server = http.createServer(async (req, res) => {
       if (body.hasEmail !== undefined) activeHasEmail = Boolean(body.hasEmail && body.hasEmail !== '0' && body.hasEmail !== 'false');
       if (body.hasPhone !== undefined) activeHasPhone = Boolean(body.hasPhone && body.hasPhone !== '0' && body.hasPhone !== 'false');
       if (body.gmapsTarget !== undefined) activeGmapsTarget = Math.max(50, Math.min(5000, parseInt(body.gmapsTarget, 10) || 5000));
+      savePersistedFilters();
       const matchedNow = getDisplayedLeads();
       return sendJson(res, 200, {
         ok: true,

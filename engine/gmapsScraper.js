@@ -602,27 +602,67 @@ function mapRawPlaceToCandidate(raw, taskRegion, fallbackCity) {
   };
 }
 
+async function extractEmailAndFlawsFromWebsite(urlStr) {
+  if (!urlStr || !/^https?:\/\//i.test(urlStr)) return { ok: false, flaws: [], email: '' };
+  let res = await fetchHtmlQuick(urlStr, 2500);
+  if (!res.ok && urlStr.startsWith('https://')) {
+    res = await fetchHtmlQuick(urlStr.replace(/^https:\/\//i, 'http://'), 2200);
+  }
+  if (!res.ok) {
+    return {
+      ok: false,
+      flaws: ['Website slow, down, or broken SSL'],
+      email: ''
+    };
+  }
+  const baseCheck = detectSiteFlawsAndEmail(res.html, res.finalUrl);
+  let foundEmail = baseCheck.email;
+
+  if (!foundEmail && res.html) {
+    const linkMatches = [...res.html.matchAll(/href\s*=\s*["']([^"']*(?:contact|about|enquir|reach|support)[^"']*)["']/gi)]
+      .map(m => m[1])
+      .filter(Boolean);
+    const uniqueSubUrls = [];
+    for (const rawH of linkMatches) {
+      try {
+        const abs = new URL(rawH, res.finalUrl || urlStr).href;
+        if (/^https?:\/\//i.test(abs) && abs !== urlStr && !uniqueSubUrls.includes(abs)) {
+          uniqueSubUrls.push(abs);
+        }
+      } catch (e) {}
+      if (uniqueSubUrls.length >= 2) break;
+    }
+    for (const subUrl of uniqueSubUrls) {
+      const subRes = await fetchHtmlQuick(subUrl, 2200);
+      if (subRes.ok && subRes.html) {
+        const subCheck = detectSiteFlawsAndEmail(subRes.html, subRes.finalUrl);
+        if (subCheck.email) {
+          foundEmail = subCheck.email;
+          break;
+        }
+      }
+    }
+  }
+  return { ok: true, flaws: baseCheck.flaws, email: foundEmail };
+}
+
 async function enrichCandidateSitesBatch(items = [], concurrency = 12) {
   let idx = 0;
   async function worker() {
     while (idx < items.length) {
       const cur = items[idx++];
       if (!cur || !cur.hasWebsite || !cur._rawUrl) continue;
-      let res = await fetchHtmlQuick(cur._rawUrl, 2500);
-      if (!res.ok && cur._rawUrl.startsWith('https://')) {
-        res = await fetchHtmlQuick(cur._rawUrl.replace(/^https:\/\//i, 'http://'), 2200);
-      }
-      if (!res.ok) {
+      const siteInfo = await extractEmailAndFlawsFromWebsite(cur._rawUrl);
+      if (!siteInfo.ok) {
         cur.statusCategory = 'OLD_WEBSITE';
         cur.statusBadge = 'Broken / Unreachable Site';
         cur.websiteAgeAndFlaws = 'Website slow, down, or broken SSL — high-urgency 2026 rebuild candidate';
       } else {
-        const { flaws, email } = detectSiteFlawsAndEmail(res.html, res.finalUrl);
-        if (email && !cur.email) cur.email = email;
-        if (flaws.length > 0) {
+        if (siteInfo.email && !cur.email) cur.email = siteInfo.email;
+        if (siteInfo.flaws.length > 0) {
           cur.statusCategory = 'OLD_WEBSITE';
           cur.statusBadge = `Old Website (${new URL(cur._rawUrl).hostname.replace(/^www\./i, '')})`;
-          cur.websiteAgeAndFlaws = flaws.slice(0, 3).join(' • ');
+          cur.websiteAgeAndFlaws = siteInfo.flaws.slice(0, 3).join(' • ');
         } else {
           cur.statusCategory = 'HAS_WEBSITE';
           cur.statusBadge = `Website (${new URL(cur._rawUrl).hostname.replace(/^www\./i, '')})`;
@@ -641,6 +681,7 @@ module.exports = {
   runScraperChunk,
   mapRawPlaceToCandidate,
   enrichCandidateSitesBatch,
+  extractEmailAndFlawsFromWebsite,
   CITY_POOLS,
   STATE_TIER_HIERARCHY,
   getTierMatchTokens

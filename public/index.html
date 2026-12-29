@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Tamil:wght@400;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261229_cascading_state_v34" />
+  <link rel="stylesheet" href="styles.css?v=20261229_2col_persist_v35" />
   <style>
     body, input, textarea, select, button { font-family: 'Inter', 'Noto Sans Tamil', system-ui, sans-serif; }
     /* Permanent Violet (#7c3aed) Theme */
@@ -305,8 +305,8 @@
     }
 
     .flt-popover.csm-popover {
-      width: min(600px, 94vw);
-      min-width: 540px;
+      width: min(445px, 94vw);
+      min-width: 410px;
       max-width: none;
       max-height: none;
       overflow: hidden;
@@ -1246,7 +1246,7 @@
               </button>
               <div id="flt-menu-state" class="flt-popover csm-popover hidden" onclick="event.stopPropagation()">
                 <div class="csm-search-wrap">
-                  <input type="text" id="flt-state-search" class="flt-pop-search" style="margin-bottom:0;" placeholder="Search state, city, zone, or tier..." oninput="renderStateMenuOptions()" />
+                  <input type="text" id="flt-state-search" class="flt-pop-search" style="margin-bottom:0;" placeholder="Search state, city, or sub-area..." oninput="renderStateMenuOptions()" />
                 </div>
                 <div id="flt-state-options" class="csm-columns"></div>
               </div>
@@ -1744,6 +1744,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261229_cascading_state_v34"></script>
+  <script src="app.js?v=20261229_2col_persist_v35"></script>
 </body>
 </html>

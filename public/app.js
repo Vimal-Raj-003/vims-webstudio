@@ -1430,14 +1430,15 @@ async function runNextAutoBusiness() {
 // ============================================================================
 // SECTION 01: ICON FILTER CONTROLLERS (STRICT REGION -> STATE -> BUSINESS -> WEBSITE)
 // ============================================================================
+let filtersHydrated = false;
 let selectedRadarRegion = 'ALL';
 let selectedStateFilter = 'ALL';
 let selectedBusinessCategory = 'ALL';
 let selectedWebsiteFilter = 'ALL';
-let selectedMinRating = 0;
-let selectedMinReviews = 0;
-let selectedHasEmail = false;
-let selectedHasPhone = false;
+let selectedMinRating = 4.5;
+let selectedMinReviews = 100;
+let selectedHasEmail = true;
+let selectedHasPhone = true;
 let selectedGmapsTarget = 5000;
 let radarPage = 1;
 let gmapsPollTimer = null;
@@ -1657,70 +1658,62 @@ const FALLBACK_TIER_HIERARCHY = {
   ]
 };
 
-function setStateTierTab(tabVal) {
-  activeStateTierTab = String(tabVal || '1');
-  activeMenuCityName = '';
-  renderStateMenuOptions();
-}
-
-function selectCascadingCity(cityName) {
+async function selectCityAndShowSubs(cityName) {
   activeMenuCityName = cityName || '';
+  selectedStateFilter = cityName || 'ALL';
+  radarPage = 1;
   renderStateMenuOptions();
-}
-
-function pickTierOnly(tierNum) {
-  activeStateTierTab = String(tierNum);
-  activeMenuCityName = '';
-  pickStateFilter(`TIER:${tierNum}`);
-}
-
-function getTierGroupsForActiveRegion() {
-  const reg = normalizeClientRegion(selectedRadarRegion);
-  const src = (appState && appState.stateTierHierarchy) || FALLBACK_TIER_HIERARCHY;
-  if (reg === 'ALL') {
-    return [1, 2, 3].map((tNum) => {
-      const merged = [];
-      for (const rk of ['TN', 'DUBAI', 'US', 'AU']) {
-        const g = (src[rk] || []).find((x) => x.tier === tNum);
-        if (g && Array.isArray(g.cities)) {
-          for (const c of g.cities) merged.push({ ...c, regTag: REGION_SHORT_CODE[rk] || rk });
-        }
-      }
-      return {
-        tier: tNum,
-        title: tNum === 1 ? 'Tier 1' : (tNum === 2 ? 'Tier 2' : 'Tier 3'),
-        subtitle: tNum === 1 ? 'Metro Hubs' : (tNum === 2 ? 'Growth Cities' : 'Districts & Towns'),
-        cities: merged
-      };
+  const distInput = document.getElementById('district-search-input');
+  const searchQuery = distInput ? distInput.value.trim() : '';
+  try {
+    await fetch('/api/analyze-action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'SET_FILTERS',
+        region: selectedRadarRegion,
+        stateFilter: selectedStateFilter,
+        businessCategory: selectedBusinessCategory,
+        websiteFilter: selectedWebsiteFilter,
+        searchQuery,
+        minRating: selectedMinRating,
+        minReviews: selectedMinReviews,
+        hasEmail: selectedHasEmail,
+        hasPhone: selectedHasPhone,
+        gmapsTarget: selectedGmapsTarget
+      })
     });
+    await fetchState();
+    renderStateMenuOptions();
+  } catch (err) {
+    console.error(err);
   }
-  return (src[reg] || FALLBACK_TIER_HIERARCHY[reg] || FALLBACK_TIER_HIERARCHY.TN).map((g) => ({
-    ...g,
-    title: `Tier ${g.tier}`,
-    subtitle: g.tier === 1 ? 'Metro Hubs' : (g.tier === 2 ? 'Growth Cities' : 'Districts & Towns'),
-    cities: (g.cities || []).map((c) => ({ ...c, regTag: '' }))
-  }));
+}
+
+function getAllCitiesForActiveRegion() {
+  const tierGroups = getTierGroupsForActiveRegion();
+  const seen = new Set();
+  const out = [];
+  for (const g of tierGroups) {
+    for (const c of (g.cities || [])) {
+      if (seen.has(c.name)) continue;
+      seen.add(c.name);
+      out.push(c);
+    }
+  }
+  return out;
 }
 
 function syncCascadingMenuInitialSelection() {
   const cur = selectedStateFilter || 'ALL';
-  const tierGroups = getTierGroupsForActiveRegion();
-  if (!cur || cur === 'ALL') return;
-  const tm = cur.match(/^TIER:([123])$/i);
-  if (tm) {
-    activeStateTierTab = tm[1];
+  if (!cur || cur === 'ALL') {
     activeMenuCityName = '';
     return;
   }
   const curCityPart = cur.includes(',') ? cur.split(',').pop().trim() : cur;
-  for (const grp of tierGroups) {
-    const hit = (grp.cities || []).find(c => c.name === cur || c.name.split(',')[0].trim() === curCityPart);
-    if (hit) {
-      activeStateTierTab = String(grp.tier);
-      activeMenuCityName = hit.name;
-      return;
-    }
-  }
+  const allCities = getAllCitiesForActiveRegion();
+  const hit = allCities.find(c => c.name === cur || c.name.split(',')[0].trim() === curCityPart);
+  if (hit) activeMenuCityName = hit.name;
 }
 
 function renderStateMenuOptions() {
@@ -1728,60 +1721,25 @@ function renderStateMenuOptions() {
   if (!wrap) return;
   const q = ((document.getElementById('flt-state-search') || {}).value || '').trim().toLowerCase();
   const cur = selectedStateFilter || 'ALL';
-  const tierGroups = getTierGroupsForActiveRegion();
-  if (!activeStateTierTab || activeStateTierTab === 'ALL') activeStateTierTab = '1';
+  const allCities = getAllCitiesForActiveRegion();
 
-  // Column 1: Tiers
-  const col1Html = `
-    <div class="csm-col">
-      <div class="csm-col-head">Tier</div>
-      <button type="button" class="csm-item ${cur === 'ALL' ? 'active' : ''}" onclick="pickStateFilter('ALL')">
-        <span>All Locations</span>
-        ${cur === 'ALL' ? '<span>✓</span>' : ''}
-      </button>
-      ${tierGroups.map((g) => {
-        const isFocus = !q && String(g.tier) === String(activeStateTierTab);
-        const isTierFiltered = cur === `TIER:${g.tier}`;
-        return `
-          <button type="button" class="csm-item ${isFocus || isTierFiltered ? 'active' : ''}" onclick="setStateTierTab('${g.tier}')">
-            <div>
-              <div>${escapeHtml(g.title)}</div>
-              <div class="csm-item-sub">${escapeHtml(g.subtitle)}</div>
-            </div>
-            <span class="csm-arrow">›</span>
-          </button>
-        `;
-      }).join('')}
-    </div>
-  `;
-
-  // Column 2: States / Cities in focused Tier (or all search matches)
-  const activeGrp = tierGroups.find(g => String(g.tier) === String(activeStateTierTab)) || tierGroups[0];
-  let visibleCities = [];
-  if (q) {
-    for (const g of tierGroups) {
-      for (const c of (g.cities || [])) {
-        const hitCity = c.name.toLowerCase().includes(q) || `tier ${g.tier}`.includes(q);
-        const hitSub = (c.subStates || []).some(s => s.toLowerCase().includes(q));
-        if (hitCity || hitSub) visibleCities.push({ ...c, _tier: g.tier });
-      }
-    }
-  } else if (activeGrp) {
-    visibleCities = (activeGrp.cities || []).map(c => ({ ...c, _tier: activeGrp.tier }));
-  }
+  const visibleCities = q
+    ? allCities.filter(c => c.name.toLowerCase().includes(q) || (c.subStates || []).some(s => s.toLowerCase().includes(q)))
+    : allCities;
 
   let focusedCityObj = visibleCities.find(c => c.name === activeMenuCityName) || visibleCities[0] || null;
-  if (focusedCityObj && !activeMenuCityName) {
+  if (focusedCityObj && !activeMenuCityName && visibleCities.length) {
     activeMenuCityName = focusedCityObj.name;
   }
 
-  const col2Html = `
+  // Column 1: Clean States / Cities list (NO Tier 1/2/3!)
+  const col1Html = `
     <div class="csm-col">
-      <div class="csm-col-head">${q ? 'Matching Cities' : `Tier ${activeGrp ? activeGrp.tier : 1} Cities`}</div>
-      ${!q && activeGrp ? `
-        <button type="button" class="csm-item ${cur === `TIER:${activeGrp.tier}` ? 'active' : ''}" style="border:1px dashed var(--border);margin-bottom:4px;" onclick="pickTierOnly('${activeGrp.tier}')">
-          <span>All Tier ${activeGrp.tier} (${visibleCities.length})</span>
-          ${cur === `TIER:${activeGrp.tier}` ? '<span>✓</span>' : '<span class="csm-item-sub">Filter</span>'}
+      <div class="csm-col-head">State / City</div>
+      ${!q ? `
+        <button type="button" class="csm-item ${cur === 'ALL' ? 'active' : ''}" onclick="pickStateFilter('ALL')">
+          <span>All States</span>
+          ${cur === 'ALL' ? '<span>✓</span>' : ''}
         </button>
       ` : ''}
       ${visibleCities.length ? visibleCities.map((c) => {
@@ -1790,7 +1748,7 @@ function renderStateMenuOptions() {
         const isCityFiltered = cur === c.name || cur.endsWith(`, ${shortLbl}`);
         const cityEsc = escapeHtml(c.name.replace(/'/g, "\\'"));
         return `
-          <button type="button" class="csm-item ${isFocus || isCityFiltered ? 'active' : ''}" onclick="selectCascadingCity('${cityEsc}')">
+          <button type="button" class="csm-item ${isFocus || isCityFiltered ? 'active' : ''}" onclick="selectCityAndShowSubs('${cityEsc}')">
             <span>${escapeHtml(shortLbl)}${c.regTag ? ` <span class="csm-item-sub">(${escapeHtml(c.regTag)})</span>` : ''}</span>
             <span class="csm-arrow">›</span>
           </button>
@@ -1799,8 +1757,8 @@ function renderStateMenuOptions() {
     </div>
   `;
 
-  // Column 3: Sub-States / Zones for clicked City
-  let col3Html = '';
+  // Column 2: Sub-Areas of selected City (optional — user picks if needed!)
+  let col2Html = '';
   if (focusedCityObj) {
     const cityShort = focusedCityObj.name.split(',')[0].trim();
     const cityEsc = escapeHtml(focusedCityObj.name.replace(/'/g, "\\'"));
@@ -1810,7 +1768,7 @@ function renderStateMenuOptions() {
       if (subHits.length) subs = subHits;
     }
     const isAllCityAct = cur === focusedCityObj.name;
-    col3Html = `
+    col2Html = `
       <div class="csm-col">
         <div class="csm-col-head">${escapeHtml(cityShort)} Sub-Areas</div>
         <button type="button" class="csm-item ${isAllCityAct ? 'active' : ''}" style="border-bottom:1px solid var(--border);border-radius:8px 8px 0 0;margin-bottom:4px;" onclick="pickStateFilter('${cityEsc}')">
@@ -1830,10 +1788,10 @@ function renderStateMenuOptions() {
       </div>
     `;
   } else {
-    col3Html = `<div class="csm-col"><div class="csm-col-head">Sub-Areas</div><div style="padding:10px;font-size:0.75rem;opacity:0.6;">Pick a city</div></div>`;
+    col2Html = `<div class="csm-col"><div class="csm-col-head">Sub-Areas</div><div style="padding:10px;font-size:0.75rem;opacity:0.6;">Pick a city</div></div>`;
   }
 
-  wrap.innerHTML = `${col1Html}${col2Html}${col3Html}`;
+  wrap.innerHTML = `${col1Html}${col2Html}`;
 }
 
 function renderBusinessMenuOptions() {
@@ -3249,24 +3207,27 @@ window.openSeniorAgentAuditModal = function openSeniorAgentAuditModal() {
 // ============================================================================
 async function fetchState() {
   try {
-    const reg = normalizeClientRegion(selectedRadarRegion);
-    const distInput = document.getElementById('district-search-input');
-    const qVal = distInput ? distInput.value.trim() : '';
     const qs = new URLSearchParams({
-      region: reg,
-      state: selectedStateFilter || 'ALL',
-      category: selectedBusinessCategory || 'ALL',
-      website: selectedWebsiteFilter || 'ALL',
-      q: qVal,
-      minRating: String(selectedMinRating || 0),
-      minReviews: String(selectedMinReviews || 0),
-      hasEmail: selectedHasEmail ? '1' : '0',
-      hasPhone: selectedHasPhone ? '1' : '0',
       page: String(radarPage || 1),
       pageSize: '200',
       activeId: activeLeadId || '',
       _t: String(Date.now())
     });
+    if (filtersHydrated) {
+      const reg = normalizeClientRegion(selectedRadarRegion);
+      const distInput = document.getElementById('district-search-input');
+      const qVal = distInput ? distInput.value.trim() : '';
+      qs.set('sync', '1');
+      qs.set('region', reg);
+      qs.set('state', selectedStateFilter || 'ALL');
+      qs.set('category', selectedBusinessCategory || 'ALL');
+      qs.set('website', selectedWebsiteFilter || 'ALL');
+      qs.set('q', qVal);
+      qs.set('minRating', String(selectedMinRating || 0));
+      qs.set('minReviews', String(selectedMinReviews || 0));
+      qs.set('hasEmail', selectedHasEmail ? '1' : '0');
+      qs.set('hasPhone', selectedHasPhone ? '1' : '0');
+    }
     const res = await fetch(`/api/state?${qs.toString()}`);
     if (res.status === 401) {
       let tok = '';
@@ -3304,6 +3265,21 @@ async function fetchState() {
       });
     }
     appState = nextState;
+    if (!filtersHydrated && appState) {
+      filtersHydrated = true;
+      selectedRadarRegion = normalizeClientRegion(appState.activeAnalyzedRegion || 'ALL');
+      selectedStateFilter = appState.activeStateFilter || 'ALL';
+      selectedBusinessCategory = appState.activeBusinessCategory || 'ALL';
+      selectedWebsiteFilter = appState.activeWebsiteFilter || 'ALL';
+      selectedMinRating = Number(appState.activeMinRating) || 0;
+      selectedMinReviews = Number(appState.activeMinReviews) || 0;
+      selectedHasEmail = Boolean(appState.activeHasEmail);
+      selectedHasPhone = Boolean(appState.activeHasPhone);
+      selectedGmapsTarget = Number(appState.activeGmapsTarget) || 5000;
+      const distInpInit = document.getElementById('district-search-input');
+      if (distInpInit && appState.activeDistrictQuery) distInpInit.value = appState.activeDistrictQuery;
+      syncAdvancedFilterPopoverInputs();
+    }
     syncPublicHostOrigin(appState);
     renderAll();
   } catch (err) {

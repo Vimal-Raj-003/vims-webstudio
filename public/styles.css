@@ -1915,11 +1915,11 @@ body:has(.studio-modal-backdrop:not(.hidden)) {
   border-bottom: 1px solid var(--border);
 }
 
-/* Cascading 3-Column State / Tier / Sub-State Dropdown */
+/* Cascading 2-Column State -> Sub-Areas Dropdown */
 .flt-popover.csm-popover {
   padding: 0;
-  width: min(590px, 94vw);
-  min-width: 540px;
+  width: min(445px, 94vw);
+  min-width: 410px;
   overflow: hidden;
   border-radius: 14px;
 }
@@ -1932,8 +1932,8 @@ body:has(.studio-modal-backdrop:not(.hidden)) {
 
 .csm-columns {
   display: grid;
-  grid-template-columns: 148px 195px minmax(185px, 1fr);
-  height: 300px;
+  grid-template-columns: 195px minmax(195px, 1fr);
+  height: 310px;
 }
 
 .csm-col {
