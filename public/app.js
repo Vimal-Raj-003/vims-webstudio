@@ -3682,17 +3682,111 @@ window.openBusinessFullDetailsModal = function openBusinessFullDetailsModal(lead
       }
     </div>
 
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:14px;margin-top:4px;border-top:1px solid var(--border);">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:14px;margin-top:4px;border-top:1px solid var(--border);flex-wrap:wrap;">
       <button type="button" class="btn-ghost sm" onclick="document.getElementById('clean-biz-details-modal').classList.add('hidden');openBusinessSeoModal('${escapeHtml(lead.id)}')">
         📊 SEO Report
       </button>
-      <button type="button" class="btn-green" onclick="document.getElementById('clean-biz-details-modal').classList.add('hidden');pendingTickBuildLeadId='${escapeHtml(lead.id)}';confirmTickBuildOk()">
-        Build Website
-      </button>
+      <div style="display:flex;align-items:center;gap:8px;margin-left:auto;">
+        <button type="button" class="btn-ghost sm" style="height:36px;padding:0 14px;font-weight:700;border-color:var(--green);color:var(--green);" onclick="document.getElementById('clean-biz-details-modal').classList.add('hidden');openDirectBusinessMailModal('${escapeHtml(lead.id)}')">
+          ✉️ Mail
+        </button>
+        <button type="button" class="btn-green" onclick="document.getElementById('clean-biz-details-modal').classList.add('hidden');pendingTickBuildLeadId='${escapeHtml(lead.id)}';confirmTickBuildOk()">
+          Build Website
+        </button>
+      </div>
     </div>
   `;
 
   m.classList.remove('hidden');
+};
+
+function ensureDirectBizMailModal() {
+  let m = document.getElementById('direct-biz-mail-modal');
+  if (m) return m;
+  m = document.createElement('div');
+  m.id = 'direct-biz-mail-modal';
+  m.className = 'studio-modal hidden';
+  m.onclick = (e) => { if (e.target === m) m.classList.add('hidden'); };
+  m.innerHTML = `
+    <div class="studio-modal-card" style="max-width:540px;" onclick="event.stopPropagation()">
+      <div class="studio-modal-head">
+        <div>
+          <strong id="dbm-title" style="font-size:1rem;">Send Mail</strong>
+          <div id="dbm-subtitle" style="font-size:0.74rem;opacity:0.72;margin-top:2px;">Direct outreach via BillionMail (vimal@vimsenterprise.com)</div>
+        </div>
+        <button type="button" class="modal-x" onclick="document.getElementById('direct-biz-mail-modal').classList.add('hidden')">✕</button>
+      </div>
+      <div class="studio-modal-body" style="display:grid;gap:10px;padding:16px 20px;">
+        <input type="hidden" id="dbm-lead-id" />
+        <div class="field-block">
+          <label class="mini-label">TO EMAIL</label>
+          <input type="email" id="dbm-to" class="field-input" placeholder="client@domain.com" />
+        </div>
+        <div class="field-block">
+          <label class="mini-label">SUBJECT</label>
+          <input type="text" id="dbm-subject" class="field-input" placeholder="Email subject..." />
+        </div>
+        <div class="field-block">
+          <label class="mini-label">MESSAGE</label>
+          <textarea id="dbm-body" class="field-input" rows="8" style="resize:vertical;line-height:1.5;font-family:inherit;" placeholder="Write your message..."></textarea>
+        </div>
+      </div>
+      <div class="studio-modal-foot">
+        <button type="button" class="btn-ghost sm" onclick="document.getElementById('direct-biz-mail-modal').classList.add('hidden')">Cancel</button>
+        <button type="button" id="dbm-send-btn" class="btn-green" onclick="submitDirectBusinessMail()">✉️ Send Mail</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(m);
+  return m;
+}
+
+window.openDirectBusinessMailModal = function openDirectBusinessMailModal(leadId) {
+  const lead = findLeadAny(leadId);
+  if (!lead) return;
+  const m = ensureDirectBizMailModal();
+  document.getElementById('dbm-lead-id').value = lead.id;
+  document.getElementById('dbm-title').textContent = `Mail — ${lead.businessName}`;
+  document.getElementById('dbm-to').value = (lead.email && !/^contact form/i.test(lead.email)) ? lead.email : '';
+  document.getElementById('dbm-subject').value = `Quick question about ${lead.businessName}'s website`;
+  document.getElementById('dbm-body').value =
+    `Hi ${lead.businessName} Team,\n\n` +
+    `I noticed ${lead.businessName} in ${lead.city || lead.district || ''} and wanted to reach out directly regarding your online presence and website.\n\n` +
+    `Reply to this email if you'd like to discuss further.\n\n` +
+    `Best regards,\nVIMS Enterprise\nvimal@vimsenterprise.com`;
+  m.classList.remove('hidden');
+};
+
+window.submitDirectBusinessMail = async function submitDirectBusinessMail() {
+  const id = (document.getElementById('dbm-lead-id') || {}).value || '';
+  const recipientEmail = ((document.getElementById('dbm-to') || {}).value || '').trim();
+  const subject = ((document.getElementById('dbm-subject') || {}).value || '').trim();
+  const bodyText = ((document.getElementById('dbm-body') || {}).value || '').trim();
+  if (!recipientEmail || !recipientEmail.includes('@')) {
+    showToast('Please enter a valid recipient email address');
+    return;
+  }
+  const btn = document.getElementById('dbm-send-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Sending...'; }
+  try {
+    const r = await fetch('/api/lead/send-direct-mail', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, recipientEmail, subject, bodyText })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d.ok) {
+      document.getElementById('direct-biz-mail-modal').classList.add('hidden');
+      showToast(d.notification || `✉️ Mail sent to ${recipientEmail}!`);
+      await fetchState();
+    } else {
+      showToast(d.error || d.notification || 'Failed to send mail');
+    }
+  } catch (err) {
+    showToast('Network error sending mail');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '✉️ Send Mail'; }
+  }
 }; /*
 
 

@@ -5756,6 +5756,89 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
+  // POST /api/lead/send-direct-mail — Send direct email from Business Details Mail button via BillionMail
+  if (req.method === 'POST' && pathname === '/api/lead/send-direct-mail') {
+    const body = await readJsonBody(req);
+    const lead = ALL_CATALOG_MAP.get(body.id);
+    if (!lead) return sendJson(res, 404, { ok: false, error: 'Business not found' });
+
+    const toAddr = String(body.recipientEmail || lead.ownerEmail || lead.email || '').trim();
+    if (!toAddr || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(toAddr)) {
+      return sendJson(res, 400, { ok: false, error: 'Please enter a valid recipient email address.' });
+    }
+    const subj = String(body.subject || '').trim() || `Regarding website for ${lead.businessName}`;
+    const msgBody = String(body.bodyText || '').trim();
+    if (!msgBody) {
+      return sendJson(res, 400, { ok: false, error: 'Please enter an email message.' });
+    }
+
+    const smtpResult = await sendRealEmailViaGmail({
+      to: toAddr,
+      subject: subj,
+      bodyText: msgBody,
+      leadId: lead.id,
+      businessName: lead.businessName,
+      skipSeoReport: true
+    });
+
+    const nowStr = formatIstTimeLabel();
+    const nowLocalD = new Date();
+    const todayYmdStr = `${nowLocalD.getFullYear()}-${String(nowLocalD.getMonth() + 1).padStart(2, '0')}-${String(nowLocalD.getDate()).padStart(2, '0')}`;
+    lead.lastSentEmail = toAddr;
+    lead.sentRecipients = Array.isArray(lead.sentRecipients) ? lead.sentRecipients : [];
+    if (!lead.sentRecipients.includes(toAddr)) lead.sentRecipients.push(toAddr);
+    lead.emailStatus = 'sent';
+    lead.emailSentDay = todayYmdStr;
+    lead.emailSentAt = nowStr;
+    lead.realSmtpDelivered = !!smtpResult.ok;
+    lead.billionMailSentSynced = !!smtpResult.billionMailSentSynced;
+    lead.smtpSenderUsed = PRIMARY_COMPANY_EMAIL;
+    lead.emailSendHistory = Array.isArray(lead.emailSendHistory) ? lead.emailSendHistory : [];
+    lead.emailSendHistory.unshift({
+      to: toAddr,
+      sentAt: `${nowStr} (Direct Mail)`,
+      smtpOk: !!smtpResult.ok,
+      billionMailSentSynced: !!smtpResult.billionMailSentSynced,
+      sender: PRIMARY_COMPANY_EMAIL,
+      mailServer: BILLIONMAIL_HOST,
+      subject: subj
+    });
+    if (lead.emailSendHistory.length > 20) lead.emailSendHistory = lead.emailSendHistory.slice(0, 20);
+
+    if (smtpResult.ok) {
+      engineDb.lockEmailedBusiness(lead, toAddr, false);
+      const tNoReply = followUpEngine.parseRequestedTiming('', 'unopened_no_reply');
+      lead.nextReminderAt = tNoReply.dueAtLabel;
+      lead.nextReminderTiming = tNoReply.timingLabel;
+      engineDb.scheduleLeadReminder({
+        leadId: lead.id,
+        businessName: lead.businessName,
+        recipientEmail: toAddr,
+        scenarioKey: 'unopened_no_reply',
+        timingLabel: tNoReply.timingLabel,
+        clientReplySnippet: subj,
+        dueAtMs: tNoReply.dueAtMs,
+        dueAtLabel: tNoReply.dueAtLabel
+      });
+    }
+    engineDb.upsertBusiness(lead);
+    engineDb.logTrackingEvent(lead.id, 'email_sent', {
+      to: toAddr,
+      sender: PRIMARY_COMPANY_EMAIL,
+      smtpOk: !!smtpResult.ok,
+      directMail: true
+    });
+
+    return sendJson(res, smtpResult.ok ? 200 : 500, {
+      ok: !!smtpResult.ok,
+      smtpResult,
+      notification: smtpResult.ok
+        ? `✉️ Mail sent to ${toAddr}!`
+        : `⚠️ Mail error: ${smtpResult.error || 'failed to send'}`,
+      lead
+    });
+  }
+
   // POST /api/select-provider
   if (req.method === 'POST' && pathname === '/api/select-provider') {
     const body = await readJsonBody(req);
