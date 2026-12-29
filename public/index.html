@@ -1214,7 +1214,7 @@
         <!-- TOP ICON FILTER BAR + CLEAN 1-LINE NUMBERED ROWS -->
         <section id="sec-radar" class="studio-card">
           <div class="icon-filter-bar">
-            <!-- 1. COUNTRY (All Countries / TN / US / DB / AU) -->
+            <!-- 1. COUNTRY (ALL 250 COUNTRIES WORLDWIDE) -->
             <div class="flt-drop-wrap">
               <button type="button" id="flt-btn-region" class="flt-icon-pill" onclick="toggleFilterMenu('region', event)" title="Country">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1225,18 +1225,15 @@
                 <span id="flt-lbl-region">Country</span>
                 <span class="flt-caret">▾</span>
               </button>
-              <div id="flt-menu-region" class="flt-popover hidden" onclick="event.stopPropagation()" style="min-width:195px;">
-                <button type="button" class="flt-opt-btn active" data-reg-opt="ALL" onclick="pickRegionFilter('ALL')"><span>All Countries</span></button>
-                <button type="button" class="flt-opt-btn" data-reg-opt="TN" onclick="pickRegionFilter('TN')"><span>Tamil Nadu (TN)</span></button>
-                <button type="button" class="flt-opt-btn" data-reg-opt="US" onclick="pickRegionFilter('US')"><span>United States (US)</span></button>
-                <button type="button" class="flt-opt-btn" data-reg-opt="DUBAI" onclick="pickRegionFilter('DUBAI')"><span>Dubai / UAE (DB)</span></button>
-                <button type="button" class="flt-opt-btn" data-reg-opt="AU" onclick="pickRegionFilter('AU')"><span>Australia (AU)</span></button>
+              <div id="flt-menu-region" class="flt-popover hidden" onclick="event.stopPropagation()" style="min-width:250px;padding:8px;">
+                <input type="text" id="flt-country-search" class="flt-pop-search" placeholder="Search country (India, UAE, US, UK...)" oninput="renderCountryMenuOptions()" />
+                <div id="flt-country-options" style="max-height:290px;overflow-y:auto;"></div>
               </div>
             </div>
 
-            <!-- 2. STATE (TIER 1 / TIER 2 / TIER 3 + SUB-STATES BY COUNTRY) -->
+            <!-- 2. STATE (ALL STATES / EMIRATES / PROVINCES OF SELECTED COUNTRY) -->
             <div class="flt-drop-wrap">
-              <button type="button" id="flt-btn-state" class="flt-icon-pill" onclick="toggleFilterMenu('state', event)" title="State & Tiers">
+              <button type="button" id="flt-btn-state" class="flt-icon-pill" onclick="toggleFilterMenu('state', event)" title="State / Province">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
                   <circle cx="12" cy="10" r="3"/>
@@ -1244,11 +1241,26 @@
                 <span id="flt-lbl-state">State</span>
                 <span class="flt-caret">▾</span>
               </button>
-              <div id="flt-menu-state" class="flt-popover csm-popover hidden" onclick="event.stopPropagation()">
+              <div id="flt-menu-state" class="flt-popover hidden" onclick="event.stopPropagation()" style="min-width:255px;padding:8px;">
+                <input type="text" id="flt-state-search" class="flt-pop-search" placeholder="Search state (Tamil Nadu, Dubai, Texas...)" oninput="renderStateMenuOptions()" />
+                <div id="flt-state-options" style="max-height:290px;overflow-y:auto;"></div>
+              </div>
+            </div>
+
+            <!-- 2b. DISTRICT (ALL DISTRICTS & SUB-AREAS OF SELECTED STATE) -->
+            <div class="flt-drop-wrap">
+              <button type="button" id="flt-btn-district" class="flt-icon-pill" onclick="toggleFilterMenu('district', event)" title="District / City">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+                </svg>
+                <span id="flt-lbl-district">District</span>
+                <span class="flt-caret">▾</span>
+              </button>
+              <div id="flt-menu-district" class="flt-popover csm-popover hidden" onclick="event.stopPropagation()">
                 <div class="csm-search-wrap">
-                  <input type="text" id="flt-state-search" class="flt-pop-search" style="margin-bottom:0;" placeholder="Search state, city, or sub-area..." oninput="renderStateMenuOptions()" />
+                  <input type="text" id="flt-district-search" class="flt-pop-search" style="margin-bottom:0;" placeholder="Search district, town, or sub-area..." oninput="renderDistrictMenuOptions()" />
                 </div>
-                <div id="flt-state-options" class="csm-columns"></div>
+                <div id="flt-district-options" class="csm-columns"></div>
               </div>
             </div>
 
@@ -1682,6 +1694,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261229_preserve_top_filters_v43"></script>
+  <script src="app.js?v=20261229_world_geo_dual_v44"></script>
 </body>
 </html>
