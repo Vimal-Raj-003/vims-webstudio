@@ -19,6 +19,7 @@ const { proxyBusinessAsset, fetchBufferSafe, extractMediaVideosFromHtml, collect
 const { searchDistrictFamousMokkaBusinesses, FAMOUS_VERIFIED_DIRECTORY, buildProofEnrichedCandidate } = require('./engine/districtSearch');
 const { buildAuthenticWebsiteHTML, pickBrandPalette } = require('./engine/authenticBuilder');
 const { ALL_TN_DISTRICTS, ALL_US_CITIES, scanMokkaBatch } = require('./engine/mokkaScanner');
+const gmapsScraper = require('./engine/gmapsScraper');
 const {
   loadAll20SkillDocuments,
   resolveAvailableAiKeys,
@@ -1618,9 +1619,10 @@ const ALL_AU_CITIES = [
 
 function normalizeRegion(code, fallback = 'TN') {
   const up = String(code || '').trim().toUpperCase();
+  if (up === 'ALL' || up === 'COUNTRY') return 'ALL';
   if (up === 'TN' || up === 'US' || up === 'DUBAI' || up === 'AU') return up;
-  if (up === 'UAE') return 'DUBAI';
-  if (up === 'AUSTRALIA') return 'AU';
+  if (up === 'DB' || up === 'UAE') return 'DUBAI';
+  if (up === 'AUSTRALIA' || up === 'AUS') return 'AU';
   return fallback;
 }
 
@@ -2811,13 +2813,202 @@ async function writeWebsiteAndStageGitRepo(lead) {
 // Runtime State
 let selectedProvider = 'chatgpt';
 let analyzeMenuOpen = true;
-let activeAnalyzedRegion = 'TN';
+let activeAnalyzedRegion = 'ALL';
 let activeStateFilter = '';
 let activeBusinessCategory = 'ALL';
 let activeWebsiteFilter = 'ALL';
 let activeDistrictQuery = '';
+let activeMinRating = 0;
+let activeMinReviews = 0;
+let activeHasEmail = false;
+let activeHasPhone = false;
+let activeGmapsTarget = 5000;
 let chatHistory = [];
 let noWebsiteCatalogSeeded = false;
+
+const gmapsJobState = {
+  running: false,
+  stopRequested: false,
+  jobId: '',
+  region: 'ALL',
+  stateFilter: '',
+  businessCategory: 'ALL',
+  query: '',
+  targetCount: 5000,
+  scannedRaw: 0,
+  ingestedCount: 0,
+  chunksDone: 0,
+  totalChunks: 0,
+  binaryAvailable: Boolean(gmapsScraper.findGmapsScraperBinary()),
+  startedAt: '',
+  finishedAt: '',
+  lastMessage: '',
+  error: ''
+};
+
+function getGmapsJobSnapshot() {
+  return {
+    ...gmapsJobState,
+    binaryAvailable: Boolean(gmapsScraper.findGmapsScraperBinary())
+  };
+}
+
+function getParsedStarAndReview(item = {}) {
+  const numRating = Number(item.ratingNum) || (() => {
+    const m = String(item.rating || '').match(/(\d+(?:\.\d+)?)\s*★/);
+    return m ? parseFloat(m[1]) : 0;
+  })();
+  const numReviews = Number(item.reviewCount) || (() => {
+    const txt = String(item.rating || '');
+    const km = txt.match(/(\d+(?:\.\d+)?)\s*k\+?\s*reviews?/i);
+    if (km) return Math.round(parseFloat(km[1]) * 1000);
+    const rm = txt.match(/([\d,]+)\+?\s*reviews?/i);
+    return rm ? (parseInt(rm[1].replace(/,/g, ''), 10) || 0) : 0;
+  })();
+  return { numRating, numReviews };
+}
+
+function ensureAllRegionsSeeded() {
+  ensureNoWebsiteHighTrafficLeadsSeeded();
+  for (const rk of ['TN', 'DUBAI', 'AU', 'US']) {
+    if (!REGION_LISTS[rk] || REGION_LISTS[rk].length === 0) {
+      seedRealVerifiedCompanies(rk);
+    }
+  }
+}
+
+async function runGmapsChunkTaskGroup(tasksChunk = []) {
+  const binPath = gmapsScraper.findGmapsScraperBinary();
+  if (!binPath || !tasksChunk.length) return { ok: false, rawCount: 0, ingested: 0, error: 'Binary unavailable' };
+
+  const byGeo = new Map();
+  for (const t of tasksChunk) {
+    const k = `${t.geo}|${t.radius || 22000}`;
+    if (!byGeo.has(k)) byGeo.set(k, { geo: t.geo, radius: t.radius || 22000, tasks: [] });
+    byGeo.get(k).tasks.push(t);
+  }
+
+  let rawCount = 0;
+  let ingested = 0;
+  for (const group of byGeo.values()) {
+    if (gmapsJobState.stopRequested) break;
+    const queries = group.tasks.map((t) => t.query);
+    const res = await gmapsScraper.runScraperChunk({
+      binPath,
+      queries,
+      geo: group.geo,
+      radius: group.radius,
+      depth: 5,
+      concurrency: 2,
+      timeoutMs: 42000
+    });
+    const recs = Array.isArray(res.records) ? res.records : [];
+    rawCount += recs.length;
+
+    const refTask = group.tasks[0] || { region: 'TN', city: '' };
+    const candidates = [];
+    for (const raw of recs) {
+      const cand = gmapsScraper.mapRawPlaceToCandidate(raw, refTask.region, refTask.city);
+      if (!cand) continue;
+      if (engineDb.hasAnyFingerprint(cand)) continue;
+      candidates.push(cand);
+    }
+
+    if (candidates.length > 0) {
+      await gmapsScraper.enrichCandidateSitesBatch(candidates.filter((c) => c.hasWebsite), 12).catch(() => {});
+      for (const cand of candidates) {
+        if (ingestVerifiedMokkaItem(cand, cand.region || 'TN', false)) {
+          ingested++;
+        }
+      }
+    }
+  }
+  return { ok: true, rawCount, ingested };
+}
+
+async function startGmapsBulkAnalyzeJob({ region = 'ALL', stateFilter = '', businessCategory = 'ALL', query = '', targetCount = 5000 } = {}) {
+  const binPath = gmapsScraper.findGmapsScraperBinary();
+  if (!binPath) {
+    gmapsJobState.error = 'google-maps-scraper binary not found on server';
+    return { ok: false, error: gmapsJobState.error, job: getGmapsJobSnapshot() };
+  }
+
+  if (gmapsJobState.running) {
+    gmapsJobState.stopRequested = true;
+    await new Promise((r) => setTimeout(r, 350));
+  }
+
+  const effTarget = Math.max(50, Math.min(5000, parseInt(targetCount, 10) || 5000));
+  const tasks = gmapsScraper.buildScanTasks({
+    region,
+    stateFilter,
+    businessCategory,
+    searchQuery: query,
+    targetCount: effTarget
+  });
+  const chunkSize = 6;
+  const chunks = [];
+  for (let i = 0; i < tasks.length; i += chunkSize) {
+    chunks.push(tasks.slice(i, i + chunkSize));
+  }
+
+  const jobId = `gmaps_${Date.now()}`;
+  gmapsJobState.running = true;
+  gmapsJobState.stopRequested = false;
+  gmapsJobState.jobId = jobId;
+  gmapsJobState.region = region;
+  gmapsJobState.stateFilter = stateFilter;
+  gmapsJobState.businessCategory = businessCategory;
+  gmapsJobState.query = query;
+  gmapsJobState.targetCount = effTarget;
+  gmapsJobState.scannedRaw = 0;
+  gmapsJobState.ingestedCount = 0;
+  gmapsJobState.chunksDone = 0;
+  gmapsJobState.totalChunks = chunks.length;
+  gmapsJobState.startedAt = formatIstTimeLabel();
+  gmapsJobState.finishedAt = '';
+  gmapsJobState.error = '';
+  gmapsJobState.lastMessage = `Starting Google Maps Scraper (target ${effTarget.toLocaleString('en-US')} businesses)...`;
+
+  if (chunks.length > 0) {
+    try {
+      const c0 = await runGmapsChunkTaskGroup(chunks[0]);
+      gmapsJobState.scannedRaw += c0.rawCount;
+      gmapsJobState.ingestedCount += c0.ingested;
+      gmapsJobState.chunksDone = 1;
+      gmapsJobState.lastMessage = `Analyzed ${gmapsJobState.ingestedCount.toLocaleString('en-US')} unique / ${gmapsJobState.scannedRaw.toLocaleString('en-US')} scanned (step 1/${chunks.length})...`;
+    } catch (e) {
+      gmapsJobState.error = e.message;
+    }
+  }
+
+  setImmediate(async () => {
+    try {
+      for (let i = 1; i < chunks.length; i++) {
+        if (gmapsJobState.stopRequested || gmapsJobState.jobId !== jobId) break;
+        if (gmapsJobState.ingestedCount >= gmapsJobState.targetCount) break;
+        const cr = await runGmapsChunkTaskGroup(chunks[i]);
+        if (gmapsJobState.jobId !== jobId) break;
+        gmapsJobState.scannedRaw += cr.rawCount;
+        gmapsJobState.ingestedCount += cr.ingested;
+        gmapsJobState.chunksDone = i + 1;
+        gmapsJobState.lastMessage = `Analyzing via Google Maps Scraper: ${gmapsJobState.ingestedCount.toLocaleString('en-US')} unique added (${gmapsJobState.scannedRaw.toLocaleString('en-US')} scanned, step ${i + 1}/${chunks.length})`;
+      }
+    } catch (err) {
+      if (gmapsJobState.jobId === jobId) gmapsJobState.error = err.message;
+    } finally {
+      if (gmapsJobState.jobId === jobId) {
+        gmapsJobState.running = false;
+        gmapsJobState.finishedAt = formatIstTimeLabel();
+        gmapsJobState.lastMessage = gmapsJobState.stopRequested
+          ? `Stopped — ${gmapsJobState.ingestedCount.toLocaleString('en-US')} unique Google Maps businesses added`
+          : `Completed — ${gmapsJobState.ingestedCount.toLocaleString('en-US')} unique Google Maps businesses analyzed (${gmapsJobState.scannedRaw.toLocaleString('en-US')} scanned)`;
+      }
+    }
+  });
+
+  return { ok: true, job: getGmapsJobSnapshot() };
+}
 
 function ensureNoWebsiteHighTrafficLeadsSeeded() {
   if (noWebsiteCatalogSeeded) return;
@@ -2894,7 +3085,7 @@ function ensureNoWebsiteHighTrafficLeadsSeeded() {
 }
 
 function getDisplayedLeads(overrides = {}) {
-  ensureNoWebsiteHighTrafficLeadsSeeded();
+  ensureAllRegionsSeeded();
   const {
     isFalsePositiveCaughtByAgent2,
     evaluateSingleBusinessWithThreeAgents,
@@ -2902,14 +3093,23 @@ function getDisplayedLeads(overrides = {}) {
     evaluateTrafficReviewQualification
   } = require('./engine/vimsJudgeAndSeoEngine');
 
-  const reg = overrides.region !== undefined ? overrides.region : (activeAnalyzedRegion || 'TN');
+  const reg = overrides.region !== undefined ? overrides.region : (activeAnalyzedRegion || 'ALL');
   const effState = overrides.stateFilter !== undefined ? overrides.stateFilter : activeStateFilter;
   const effCat = overrides.businessCategory !== undefined ? overrides.businessCategory : activeBusinessCategory;
   const effWeb = overrides.websiteFilter !== undefined ? overrides.websiteFilter : activeWebsiteFilter;
   const effQuery = overrides.districtQuery !== undefined ? overrides.districtQuery : activeDistrictQuery;
+  const effMinRating = overrides.minRating !== undefined ? Number(overrides.minRating) : activeMinRating;
+  const effMinReviews = overrides.minReviews !== undefined ? Number(overrides.minReviews) : activeMinReviews;
+  const effHasEmail = overrides.hasEmail !== undefined ? Boolean(overrides.hasEmail) : activeHasEmail;
+  const effHasPhone = overrides.hasPhone !== undefined ? Boolean(overrides.hasPhone) : activeHasPhone;
+
+  const rawPool = reg === 'ALL'
+    ? ['TN', 'DUBAI', 'AU', 'US'].flatMap((rk) => REGION_LISTS[rk] || [])
+    : (REGION_LISTS[reg] || []);
+
   const seenDisplayBrands = new Set();
   const seenDisplayDomains = new Set();
-  let list = (REGION_LISTS[reg] || []).filter(item => {
+  let list = rawPool.filter(item => {
     if (!item || item.websiteDeveloped || item.approvedOk || (item.emailStatus && item.emailStatus !== 'not_sent')) return false;
     if (engineDb.isBusinessAlreadyEmailed(item)) return false;
     if (isFalsePositiveCaughtByAgent2(item).blocked) return false;
@@ -2964,11 +3164,30 @@ function getDisplayedLeads(overrides = {}) {
     }
   }
 
-  // 4. Website Status filter (Has Website vs No Website)
+  // 4. Website Status filter (Old Website vs Any Website vs No Website)
   if (effWeb === 'NO_WEBSITE') {
     list = list.filter(item => !item.hasWebsite);
   } else if (effWeb === 'OLD_WEBSITE') {
+    list = list.filter(item => item.hasWebsite && item.statusCategory !== 'HAS_WEBSITE');
+  } else if (effWeb === 'HAS_WEBSITE') {
     list = list.filter(item => item.hasWebsite);
+  }
+
+  // 4b. Rich Advanced Filters (Rating, Reviews, Email, Phone)
+  if (effMinRating > 0) {
+    list = list.filter(item => getParsedStarAndReview(item).numRating >= effMinRating);
+  }
+  if (effMinReviews > 0) {
+    list = list.filter(item => getParsedStarAndReview(item).numReviews >= effMinReviews);
+  }
+  if (effHasEmail) {
+    list = list.filter(item => {
+      const em = String(item.email || '').trim();
+      return em.includes('@') && !/^contact form/i.test(em);
+    });
+  }
+  if (effHasPhone) {
+    list = list.filter(item => String(item.phone || '').replace(/\D/g, '').length >= 7);
   }
 
   // 5. Compute Traffic, Reviews & Selection Qualification Signals + Rank Best Buyers First
@@ -2978,7 +3197,9 @@ function getDisplayedLeads(overrides = {}) {
       const ev = evaluateSingleBusinessWithThreeAgents(it);
       it.judgeSummary = { judgeScore: ev.judgeScore, verdictBadge: ev.verdictBadge };
     }
-    it.qualification = evaluateTrafficReviewQualification(it);
+    if (!it.qualification) {
+      it.qualification = evaluateTrafficReviewQualification(it);
+    }
   }
 
   list.sort((a, b) => {
@@ -3275,10 +3496,10 @@ async function runBackgroundScannerTick() {
 
   isBgStepBusy = true;
   try {
-    // Rotate across TN, DUBAI, AU, and US (giving activeAnalyzedRegion priority when user clicks Dubai/Australia!)
+    // Rotate across TN, DUBAI, AU, and US (giving activeAnalyzedRegion priority when a specific country is chosen!)
     const cycle = ['TN', 'DUBAI', 'AU', 'TN', 'US', 'DUBAI', 'AU', 'TN'];
     let reg = cycle[(scannerState.scansCompleted / 2) % cycle.length | 0] || 'TN';
-    if (activeAnalyzedRegion && REGION_LISTS[activeAnalyzedRegion] && REGION_LISTS[activeAnalyzedRegion].length < 40) {
+    if (activeAnalyzedRegion && activeAnalyzedRegion !== 'ALL' && REGION_LISTS[activeAnalyzedRegion] && REGION_LISTS[activeAnalyzedRegion].length < 40) {
       reg = activeAnalyzedRegion;
     }
     const curKey = `mokka_cursor_${reg}`;
@@ -3420,13 +3641,16 @@ const server = http.createServer(async (req, res) => {
     return res.end(asset.buffer);
   }
 
-  // POST /api/search-district — Unified Region (TN / US / DUBAI / AU) -> City OR Any Business/College/School Website Search!
+  // POST /api/search-district — Unified Country (ALL / TN / US / DUBAI / AU) -> City OR Any Business/College/School Website Search!
   if (req.method === 'POST' && pathname === '/api/search-district') {
     const body = await readJsonBody(req);
-    const regionCode = normalizeRegion(body.region, activeAnalyzedRegion || 'TN');
+    const regionCode = normalizeRegion(body.region, activeAnalyzedRegion || 'ALL');
     let districtQuery = String(body.district || '').trim();
-    if (/^(tamil\s*nadu|tamilnadu|tamizhnadu|tn|india|all)$/i.test(districtQuery)) {
+    if (/^(tamil\s*nadu|tamilnadu|tamizhnadu|tn|india)$/i.test(districtQuery)) {
       activeAnalyzedRegion = 'TN';
+      districtQuery = '';
+    } else if (/^all$/i.test(districtQuery)) {
+      activeAnalyzedRegion = 'ALL';
       districtQuery = '';
     } else if (/^(tamil\s*nadu|tamilnadu|tn)\s+(.+)$/i.test(districtQuery)) {
       activeAnalyzedRegion = 'TN';
@@ -3444,6 +3668,8 @@ const server = http.createServer(async (req, res) => {
       activeAnalyzedRegion = regionCode;
     }
 
+    const effectiveDiscoveryReg = activeAnalyzedRegion === 'ALL' ? 'TN' : activeAnalyzedRegion;
+
     const reqState = typeof body.stateFilter === 'string'
       ? (body.stateFilter === 'ALL' ? '' : body.stateFilter.trim())
       : activeStateFilter;
@@ -3451,9 +3677,7 @@ const server = http.createServer(async (req, res) => {
     activeDistrictQuery = districtQuery;
     analyzeMenuOpen = true;
 
-    if (REGION_LISTS[activeAnalyzedRegion].length === 0) {
-      seedRealVerifiedCompanies(activeAnalyzedRegion);
-    }
+    ensureAllRegionsSeeded();
 
     // Distinguish pure District/City search vs Specific Business / College / School search
     const dqNorm = districtQuery.toLowerCase().trim();
@@ -3511,7 +3735,7 @@ const server = http.createServer(async (req, res) => {
       const [searchRes, m1, m2] = await Promise.all([
         districtQuery
           ? searchDistrictFamousMokkaBusinesses({
-              regionCode: activeAnalyzedRegion,
+              regionCode: effectiveDiscoveryReg,
               stateHint: effectiveStateHint,
               districtQuery,
               exactSearch: isEntitySearch,
@@ -3520,7 +3744,7 @@ const server = http.createServer(async (req, res) => {
           : Promise.resolve({ places: [] }),
         isKnownCitySearch || !districtQuery
           ? scanMokkaBatch({
-              regionCode: activeAnalyzedRegion,
+              regionCode: effectiveDiscoveryReg,
               specificDistrict: districtQuery || effectiveStateHint,
               stepCursor: 0,
               serperKey: settings.serperApiKey || '',
@@ -3529,7 +3753,7 @@ const server = http.createServer(async (req, res) => {
           : Promise.resolve({ foundMokkaSites: [] }),
         isKnownCitySearch || !districtQuery
           ? scanMokkaBatch({
-              regionCode: activeAnalyzedRegion,
+              regionCode: effectiveDiscoveryReg,
               specificDistrict: districtQuery || effectiveStateHint,
               stepCursor: 1,
               serperKey: settings.serperApiKey || '',
@@ -3546,7 +3770,7 @@ const server = http.createServer(async (req, res) => {
 
       let newly = 0;
       for (const item of combinedFound) {
-        if (ingestVerifiedMokkaItem(item, activeAnalyzedRegion, !!districtQuery)) {
+        if (ingestVerifiedMokkaItem(item, item.region || effectiveDiscoveryReg, !!districtQuery)) {
           newly++;
         }
       }
@@ -3595,8 +3819,11 @@ const server = http.createServer(async (req, res) => {
       websiteFilter: curWebForReq,
       districtQuery
     });
+    const builtCheckPool = activeAnalyzedRegion === 'ALL'
+      ? ['TN', 'DUBAI', 'AU', 'US'].flatMap((rk) => REGION_LISTS[rk] || [])
+      : (REGION_LISTS[activeAnalyzedRegion] || []);
     const alreadyBuiltMatches = (isEntitySearch && shown.length === 0)
-      ? (REGION_LISTS[activeAnalyzedRegion] || []).filter((l) => l.websiteDeveloped && `${l.businessName || ''} ${l.oldWebsiteUrl || ''}`.toLowerCase().replace(/[.\-_]+/g, ' ').includes(dqCleanMatch)).slice(0, 5).map((l) => ({ id: l.id, businessName: l.businessName, oldWebsiteUrl: l.oldWebsiteUrl, localPreviewUrl: `/hosted/${l.slug || l.shortSubdomain || l.id}` }))
+      ? builtCheckPool.filter((l) => l.websiteDeveloped && `${l.businessName || ''} ${l.oldWebsiteUrl || ''}`.toLowerCase().replace(/[.\-_]+/g, ' ').includes(dqCleanMatch)).slice(0, 5).map((l) => ({ id: l.id, businessName: l.businessName, oldWebsiteUrl: l.oldWebsiteUrl, localPreviewUrl: `/hosted/${l.slug || l.shortSubdomain || l.id}` }))
       : [];
 
     return sendJson(res, 200, {
@@ -3607,7 +3834,57 @@ const server = http.createServer(async (req, res) => {
       addedCount,
       totalMatching: shown.length,
       alreadyBuiltMatches,
-      leads: shown
+      leads: shown.slice(0, 200)
+    });
+  }
+
+  // POST /api/gmaps/analyze — Run gosom/google-maps-scraper up to 5,000 businesses streaming live!
+  if (req.method === 'POST' && pathname === '/api/gmaps/analyze') {
+    const body = await readJsonBody(req);
+    const region = normalizeRegion(body.region, activeAnalyzedRegion || 'ALL');
+    const stateFilter = typeof body.stateFilter === 'string' ? (body.stateFilter === 'ALL' ? '' : body.stateFilter.trim()) : activeStateFilter;
+    const businessCategory = typeof body.businessCategory === 'string' ? (body.businessCategory.trim() || 'ALL') : activeBusinessCategory;
+    const query = typeof body.query === 'string' ? body.query.trim() : activeDistrictQuery;
+    const targetCount = Math.max(50, Math.min(5000, parseInt(body.targetCount || activeGmapsTarget || 5000, 10) || 5000));
+
+    activeAnalyzedRegion = region;
+    activeStateFilter = stateFilter;
+    activeBusinessCategory = businessCategory;
+    activeDistrictQuery = query;
+    activeGmapsTarget = targetCount;
+    analyzeMenuOpen = true;
+    ensureAllRegionsSeeded();
+
+    const startRes = await startGmapsBulkAnalyzeJob({
+      region,
+      stateFilter,
+      businessCategory,
+      query,
+      targetCount
+    });
+    const shown = getDisplayedLeads();
+    return sendJson(res, startRes.ok ? 200 : 500, {
+      ...startRes,
+      totalMatching: shown.length,
+      analyzedPoolCount: ['TN', 'DUBAI', 'AU', 'US'].reduce((acc, rk) => acc + (REGION_LISTS[rk] || []).length, 0)
+    });
+  }
+
+  // POST /api/gmaps/stop — Stop active gosom/google-maps-scraper job
+  if (req.method === 'POST' && pathname === '/api/gmaps/stop') {
+    gmapsJobState.stopRequested = true;
+    return sendJson(res, 200, { ok: true, job: getGmapsJobSnapshot() });
+  }
+
+  // GET /api/gmaps/status — Live progress of gosom/google-maps-scraper bulk job
+  if (req.method === 'GET' && pathname === '/api/gmaps/status') {
+    const shown = getDisplayedLeads();
+    const analyzedPoolCount = ['TN', 'DUBAI', 'AU', 'US'].reduce((acc, rk) => acc + (REGION_LISTS[rk] || []).length, 0);
+    return sendJson(res, 200, {
+      ok: true,
+      job: getGmapsJobSnapshot(),
+      filteredTotal: shown.length,
+      analyzedPoolCount
     });
   }
 
@@ -4287,16 +4564,14 @@ const server = http.createServer(async (req, res) => {
     return res.end(htmlDoc);
   }
 
-  // GET /api/state (Strictly honors ?region=&state=&category=&website=&q= from client!)
+  // GET /api/state (Strictly honors ?region=&state=&category=&website=&q=&page=&minRating=&minReviews=&hasEmail=&hasPhone= from client!)
   if (req.method === 'GET' && pathname === '/api/state') {
     const qRegRaw = parsedUrl.searchParams.get('region');
     if (qRegRaw) {
-      const mapped = qRegRaw.toUpperCase() === 'DB' ? 'DUBAI' : normalizeRegion(qRegRaw, activeAnalyzedRegion || 'TN');
+      const mapped = qRegRaw.toUpperCase() === 'DB' ? 'DUBAI' : normalizeRegion(qRegRaw, activeAnalyzedRegion || 'ALL');
       activeAnalyzedRegion = mapped;
-      if (REGION_LISTS[mapped] && REGION_LISTS[mapped].length === 0) {
-        seedRealVerifiedCompanies(mapped);
-      }
     }
+    ensureAllRegionsSeeded();
     if (parsedUrl.searchParams.has('state')) {
       const sv = (parsedUrl.searchParams.get('state') || '').trim();
       activeStateFilter = (!sv || sv === 'ALL') ? '' : sv;
@@ -4310,6 +4585,21 @@ const server = http.createServer(async (req, res) => {
     if (parsedUrl.searchParams.has('q')) {
       activeDistrictQuery = (parsedUrl.searchParams.get('q') || '').trim();
     }
+    if (parsedUrl.searchParams.has('minRating')) {
+      activeMinRating = Math.max(0, Math.min(5, parseFloat(parsedUrl.searchParams.get('minRating')) || 0));
+    }
+    if (parsedUrl.searchParams.has('minReviews')) {
+      activeMinReviews = Math.max(0, parseInt(parsedUrl.searchParams.get('minReviews'), 10) || 0);
+    }
+    if (parsedUrl.searchParams.has('hasEmail')) {
+      activeHasEmail = parsedUrl.searchParams.get('hasEmail') === '1' || parsedUrl.searchParams.get('hasEmail') === 'true';
+    }
+    if (parsedUrl.searchParams.has('hasPhone')) {
+      activeHasPhone = parsedUrl.searchParams.get('hasPhone') === '1' || parsedUrl.searchParams.get('hasPhone') === 'true';
+    }
+
+    const page = Math.max(1, parseInt(parsedUrl.searchParams.get('page') || '1', 10) || 1);
+    const pageSize = Math.max(50, Math.min(500, parseInt(parsedUrl.searchParams.get('pageSize') || '200', 10) || 200));
 
     const { runThreeAgentAnalyzeBatch, BUSINESS_FILTER_CATEGORIES } = require('./engine/vimsJudgeAndSeoEngine');
     const allTracked = getAllTrackedLeads();
@@ -4318,10 +4608,18 @@ const server = http.createServer(async (req, res) => {
     const viewedLeads = allTracked.filter(l => l.emailStatus === 'viewed' || l.emailStatus === 'replied');
     const repliedLeads = allTracked.filter(l => l.emailStatus === 'replied');
     const displayedLeads = getDisplayedLeads();
-    const curReg = activeAnalyzedRegion || 'TN';
-    const rawRegionAll = REGION_LISTS[curReg] || [];
-    const judgeRun = runThreeAgentAnalyzeBatch(rawRegionAll, curReg, activeDistrictQuery);
+    const curReg = activeAnalyzedRegion || 'ALL';
+    const rawRegionAll = curReg === 'ALL'
+      ? ['TN', 'DUBAI', 'AU', 'US'].flatMap((rk) => REGION_LISTS[rk] || [])
+      : (REGION_LISTS[curReg] || []);
+    const judgeRun = curReg === 'ALL'
+      ? { approvedLeads: rawRegionAll, judgeBatchSummary: null }
+      : runThreeAgentAnalyzeBatch(rawRegionAll, curReg, activeDistrictQuery);
     const regionAll = judgeRun.approvedLeads;
+    const totalFiltered = displayedLeads.length;
+    const totalPages = Math.max(1, Math.ceil(totalFiltered / pageSize));
+    const safePage = Math.min(page, totalPages);
+    const pagedLeads = displayedLeads.slice((safePage - 1) * pageSize, safePage * pageSize);
 
     const slimLead = (l) => {
       if (!l) return l;
@@ -4449,9 +4747,21 @@ const server = http.createServer(async (req, res) => {
       activeBusinessCategory,
       activeWebsiteFilter,
       activeDistrictQuery,
+      activeMinRating,
+      activeMinReviews,
+      activeHasEmail,
+      activeHasPhone,
+      activeGmapsTarget,
       businessCategories: BUSINESS_FILTER_CATEGORIES,
       activeSkillProfile: loadActiveSkillProfile(),
       judgeBatchSummary: judgeRun.judgeBatchSummary,
+      gmapsJob: getGmapsJobSnapshot(),
+      pagination: {
+        page: safePage,
+        pageSize,
+        totalFiltered,
+        totalPages
+      },
       scannerState: {
         ...scannerState,
         tnTotal: REGION_LISTS.TN.length,
@@ -4466,6 +4776,8 @@ const server = http.createServer(async (req, res) => {
       engineStatus: getEngineStatusSummary(),
       counts: {
         totalLeads: displayedLeads.length,
+        filteredTotal: displayedLeads.length,
+        analyzedTotal: ['TN', 'DUBAI', 'AU', 'US'].reduce((acc, rk) => acc + (REGION_LISTS[rk] || []).length, 0),
         regionTotal: regionAll.length,
         regionOldWebsiteCount: regionAll.filter(l => l.hasWebsite).length,
         regionNoWebsiteCount: regionAll.filter(l => !l.hasWebsite).length,
@@ -4484,7 +4796,7 @@ const server = http.createServer(async (req, res) => {
       instaboxPublicUrl: INSTABOX_PUBLIC_URL,
       followUpScenarios: followUpEngine.REPLY_SCENARIOS,
       regionCategories,
-      leads: displayedLeads.map(slimLead),
+      leads: pagedLeads.map(slimLead),
       allLeads: builtAndTrackedLeads,
       chatHistory
     };
@@ -4735,15 +5047,13 @@ const server = http.createServer(async (req, res) => {
 
     if (action === 'SET_FILTERS') {
       analyzeMenuOpen = true;
-      if (body.region) {
-        const mappedReg = body.region === 'DB' ? 'DUBAI' : normalizeRegion(body.region, activeAnalyzedRegion || 'TN');
+      if (body.region !== undefined) {
+        const mappedReg = body.region === 'DB' ? 'DUBAI' : normalizeRegion(body.region, activeAnalyzedRegion || 'ALL');
         if (mappedReg !== activeAnalyzedRegion) {
           activeStateFilter = '';
         }
         activeAnalyzedRegion = mappedReg;
-        if (REGION_LISTS[activeAnalyzedRegion] && REGION_LISTS[activeAnalyzedRegion].length === 0) {
-          seedRealVerifiedCompanies(activeAnalyzedRegion);
-        }
+        ensureAllRegionsSeeded();
       }
       if (typeof body.stateFilter === 'string') {
         activeStateFilter = body.stateFilter === 'ALL' ? '' : body.stateFilter.trim();
@@ -4757,6 +5067,12 @@ const server = http.createServer(async (req, res) => {
       if (typeof body.searchQuery === 'string') {
         activeDistrictQuery = body.searchQuery.trim();
       }
+      if (body.minRating !== undefined) activeMinRating = Math.max(0, Math.min(5, parseFloat(body.minRating) || 0));
+      if (body.minReviews !== undefined) activeMinReviews = Math.max(0, parseInt(body.minReviews, 10) || 0);
+      if (body.hasEmail !== undefined) activeHasEmail = Boolean(body.hasEmail && body.hasEmail !== '0' && body.hasEmail !== 'false');
+      if (body.hasPhone !== undefined) activeHasPhone = Boolean(body.hasPhone && body.hasPhone !== '0' && body.hasPhone !== 'false');
+      if (body.gmapsTarget !== undefined) activeGmapsTarget = Math.max(50, Math.min(5000, parseInt(body.gmapsTarget, 10) || 5000));
+      const matchedNow = getDisplayedLeads();
       return sendJson(res, 200, {
         ok: true,
         activeAnalyzedRegion,
@@ -4764,7 +5080,13 @@ const server = http.createServer(async (req, res) => {
         activeBusinessCategory,
         activeWebsiteFilter,
         activeDistrictQuery,
-        leads: getDisplayedLeads()
+        activeMinRating,
+        activeMinReviews,
+        activeHasEmail,
+        activeHasPhone,
+        activeGmapsTarget,
+        totalMatching: matchedNow.length,
+        leads: matchedNow.slice(0, 200)
       });
     }
 
@@ -4815,14 +5137,13 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (action === 'SCROLL_MORE') {
-      const region = activeAnalyzedRegion || 'TN';
-      activeAnalyzedRegion = region;
+      const region = (!activeAnalyzedRegion || activeAnalyzedRegion === 'ALL') ? 'TN' : activeAnalyzedRegion;
       analyzeMenuOpen = true;
       const newlyAdded = appendUniqueBusinessesToRegion(region, 12, activeWebsiteFilter);
       return sendJson(res, 200, {
         ok: true,
         addedCount: newlyAdded.length,
-        leads: getDisplayedLeads()
+        leads: getDisplayedLeads().slice(0, 200)
       });
     }
 

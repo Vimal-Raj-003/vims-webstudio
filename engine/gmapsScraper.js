@@ -1,0 +1,418 @@
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const http = require('http');
+const https = require('https');
+const { spawn } = require('child_process');
+
+const BIN_CANDIDATES = [
+  process.env.GMAPS_SCRAPER_BIN || '',
+  '/data/tools/gmaps/google-maps-scraper',
+  '/usr/local/bin/google-maps-scraper',
+  path.join(__dirname, '..', 'bin', process.platform === 'win32' ? 'google-maps-scraper.exe' : 'google-maps-scraper')
+].filter(Boolean);
+
+const CITY_POOLS = {
+  TN: [
+    { name: 'Chennai', lat: 13.0827, lon: 80.2707 },
+    { name: 'Coimbatore', lat: 11.0168, lon: 76.9558 },
+    { name: 'Madurai', lat: 9.9252, lon: 78.1198 },
+    { name: 'Tiruchirappalli', lat: 10.7905, lon: 78.7047 },
+    { name: 'Salem', lat: 11.6643, lon: 78.1460 },
+    { name: 'Tiruppur', lat: 11.1085, lon: 77.3411 },
+    { name: 'Erode', lat: 11.3410, lon: 77.7172 },
+    { name: 'Vellore', lat: 12.9165, lon: 79.1325 },
+    { name: 'Tirunelveli', lat: 8.7139, lon: 77.7567 },
+    { name: 'Thoothukudi', lat: 8.7642, lon: 78.1348 },
+    { name: 'Thanjavur', lat: 10.7870, lon: 79.1378 },
+    { name: 'Dindigul', lat: 10.3673, lon: 77.9803 },
+    { name: 'Hosur', lat: 12.7409, lon: 77.8253 },
+    { name: 'Cuddalore', lat: 11.7480, lon: 79.7714 },
+    { name: 'Karur', lat: 10.9601, lon: 78.0766 },
+    { name: 'Kanchipuram', lat: 12.8342, lon: 79.7036 },
+    { name: 'Nagercoil', lat: 8.1833, lon: 77.4119 },
+    { name: 'Kumbakonam', lat: 10.9602, lon: 79.3845 },
+    { name: 'Sivakasi', lat: 9.4533, lon: 77.8024 },
+    { name: 'Namakkal', lat: 11.2189, lon: 78.1674 },
+    { name: 'Pollachi', lat: 10.6609, lon: 77.0048 },
+    { name: 'Tiruvannamalai', lat: 12.2253, lon: 79.0747 },
+    { name: 'Villupuram', lat: 11.9401, lon: 79.4861 },
+    { name: 'Virudhunagar', lat: 9.5680, lon: 77.9624 },
+    { name: 'Pudukkottai', lat: 10.3833, lon: 78.8001 },
+    { name: 'Chidambaram', lat: 11.3992, lon: 79.6935 },
+    { name: 'Krishnagiri', lat: 12.5186, lon: 78.2137 },
+    { name: 'Dharmapuri', lat: 12.1211, lon: 78.1582 }
+  ],
+  US: [
+    { name: 'Chicago, IL', lat: 41.8781, lon: -87.6298 },
+    { name: 'Dallas, TX', lat: 32.7767, lon: -96.7970 },
+    { name: 'Houston, TX', lat: 29.7604, lon: -95.3698 },
+    { name: 'Atlanta, GA', lat: 33.7490, lon: -84.3880 },
+    { name: 'Miami, FL', lat: 25.7617, lon: -80.1918 },
+    { name: 'Austin, TX', lat: 30.2672, lon: -97.7431 },
+    { name: 'Phoenix, AZ', lat: 33.4484, lon: -112.0740 },
+    { name: 'Charlotte, NC', lat: 35.2271, lon: -80.8431 },
+    { name: 'Tampa, FL', lat: 27.9506, lon: -82.4572 },
+    { name: 'Orlando, FL', lat: 28.5383, lon: -81.3792 },
+    { name: 'Denver, CO', lat: 39.7392, lon: -104.9903 },
+    { name: 'Nashville, TN', lat: 36.1627, lon: -86.7816 },
+    { name: 'Columbus, OH', lat: 39.9612, lon: -82.9988 },
+    { name: 'Philadelphia, PA', lat: 39.9526, lon: -75.1652 }
+  ],
+  DUBAI: [
+    { name: 'Deira, Dubai', lat: 25.2711, lon: 55.3175 },
+    { name: 'Bur Dubai, Dubai', lat: 25.2532, lon: 55.2974 },
+    { name: 'Al Karama, Dubai', lat: 25.2446, lon: 55.3025 },
+    { name: 'Business Bay, Dubai', lat: 25.1850, lon: 55.2650 },
+    { name: 'Al Quoz, Dubai', lat: 25.1336, lon: 55.2272 },
+    { name: 'Dubai Marina, Dubai', lat: 25.0763, lon: 55.1408 },
+    { name: 'Al Barsha, Dubai', lat: 25.1112, lon: 55.2003 },
+    { name: 'Al Qusais, Dubai', lat: 25.2842, lon: 55.3855 },
+    { name: 'Jebel Ali, Dubai', lat: 24.9857, lon: 55.0913 },
+    { name: 'Sharjah, UAE', lat: 25.3463, lon: 55.4209 },
+    { name: 'Abu Dhabi, UAE', lat: 24.4539, lon: 54.3773 },
+    { name: 'Ajman, UAE', lat: 25.3995, lon: 55.4797 },
+    { name: 'Al Ain, UAE', lat: 24.2075, lon: 55.7447 }
+  ],
+  AU: [
+    { name: 'Sydney, NSW', lat: -33.8688, lon: 151.2093 },
+    { name: 'Melbourne, VIC', lat: -37.8136, lon: 144.9631 },
+    { name: 'Brisbane, QLD', lat: -27.4705, lon: 153.0260 },
+    { name: 'Perth, WA', lat: -31.9523, lon: 115.8613 },
+    { name: 'Adelaide, SA', lat: -34.9285, lon: 138.6007 },
+    { name: 'Gold Coast, QLD', lat: -28.0167, lon: 153.4000 },
+    { name: 'Canberra, ACT', lat: -35.2809, lon: 149.1300 },
+    { name: 'Parramatta, NSW', lat: -33.8150, lon: 151.0011 },
+    { name: 'Newcastle, NSW', lat: -32.9283, lon: 151.7817 },
+    { name: 'Geelong, VIC', lat: -38.1499, lon: 144.3617 },
+    { name: 'Hobart, TAS', lat: -42.8821, lon: 147.3272 }
+  ]
+};
+
+const CATEGORY_KEYWORDS = {
+  ALL: [
+    'hospitals', 'dental clinics', 'jewellers', 'silk sarees', 'hotels',
+    'restaurants', 'bakery sweets', 'supermarkets', 'builders construction',
+    'manufacturers', 'diagnostic labs', 'furniture showrooms', 'electronics stores',
+    'colleges', 'schools', 'plumbing hvac', 'car repair', 'opticals clinics',
+    'textile shops', 'catering services', 'real estate agencies', 'interior designers',
+    'beauty salons', 'travel agencies', 'hardware stores'
+  ],
+  HOTELS: ['hotels', 'resorts', 'lodges', 'banquet halls', 'marriage halls', 'guest houses'],
+  HOSPITALS: ['hospitals', 'dental clinics', 'eye hospitals', 'diagnostic labs', 'medical clinics', 'fertility clinics', 'physiotherapy clinics'],
+  JEWELLERY_SILKS: ['jewellery shops', 'gold jewellers', 'silk sarees', 'textile showrooms', 'bridal boutiques', 'diamond jewellers'],
+  RESTAURANTS_SWEETS: ['restaurants', 'sweet shops', 'bakeries', 'cafes', 'catering services', 'biryani restaurants'],
+  RETAIL_SUPERMARKET: ['supermarkets', 'department stores', 'furniture stores', 'electronics showrooms', 'appliance stores', 'grocery stores'],
+  MANUFACTURING: ['manufacturers', 'cnc machining', 'engineering works', 'pumps motors', 'textile mills', 'packaging industries'],
+  SERVICES_CONTRACTORS: ['builders contractors', 'real estate', 'interior designers', 'plumbers', 'hvac air conditioning', 'roofing contractors', 'travel agencies', 'colleges schools']
+};
+
+const AGGREGATOR_DOMAINS = /\b(justdial|sulekha|indiamart|tradeindia|yelp|tripadvisor|makemytrip|goibibo|booking\.com|agoda|oyorooms|practo|zomato|swiggy|facebook|instagram|youtube|linkedin|twitter|x\.com|wikipedia|amazon\.|flipkart\.|wixsite\.com|wordpress\.com|blogspot\.com|sites\.google\.com|linktr\.ee|wa\.me)\b/i;
+
+function findGmapsScraperBinary() {
+  for (const p of BIN_CANDIDATES) {
+    try {
+      if (p && fs.existsSync(p)) return p;
+    } catch (e) {}
+  }
+  return '';
+}
+
+function getCountryCities(regionCode) {
+  const up = String(regionCode || 'ALL').toUpperCase();
+  if (up === 'ALL') {
+    const out = [];
+    const maxLen = Math.max(CITY_POOLS.TN.length, CITY_POOLS.US.length, CITY_POOLS.DUBAI.length, CITY_POOLS.AU.length);
+    for (let i = 0; i < maxLen; i++) {
+      for (const rk of ['TN', 'DUBAI', 'US', 'AU']) {
+        if (CITY_POOLS[rk][i]) out.push({ ...CITY_POOLS[rk][i], region: rk });
+      }
+    }
+    return out;
+  }
+  const key = up === 'DB' || up === 'UAE' ? 'DUBAI' : up;
+  return (CITY_POOLS[key] || CITY_POOLS.TN).map((c) => ({ ...c, region: key }));
+}
+
+function buildScanTasks({ region = 'ALL', stateFilter = '', businessCategory = 'ALL', searchQuery = '', targetCount = 5000 }) {
+  const reg = String(region || 'ALL').toUpperCase();
+  const cleanSearch = String(searchQuery || '').trim();
+  const cleanState = String(stateFilter || '').replace(/^ALL$/i, '').trim();
+  const cities = getCountryCities(reg);
+
+  let matchedCities = cities;
+  if (cleanState) {
+    const sfLow = cleanState.toLowerCase().split(',')[0].split('&')[0].trim();
+    const hits = cities.filter((c) => c.name.toLowerCase().includes(sfLow));
+    matchedCities = hits.length ? hits : [{ name: cleanState, lat: cities[0].lat, lon: cities[0].lon, region: reg === 'ALL' ? 'TN' : reg }];
+  }
+
+  const catList = CATEGORY_KEYWORDS[businessCategory] || (
+    businessCategory && businessCategory !== 'ALL' ? [businessCategory.toLowerCase()] : CATEGORY_KEYWORDS.ALL
+  );
+
+  const tasks = [];
+  if (cleanSearch) {
+    const loc = cleanState || (reg === 'TN' ? 'Tamil Nadu' : reg === 'DUBAI' ? 'Dubai UAE' : reg === 'AU' ? 'Australia' : reg === 'US' ? 'United States' : '');
+    const anchor = matchedCities[0] || cities[0];
+    tasks.push({
+      query: loc ? `${cleanSearch} in ${loc}` : cleanSearch,
+      geo: `${anchor.lat},${anchor.lon}`,
+      city: cleanState || anchor.name,
+      region: anchor.region || (reg === 'ALL' ? 'TN' : reg),
+      radius: 35000
+    });
+    if (matchedCities.length > 1 && targetCount >= 200) {
+      for (const c of matchedCities.slice(1, 18)) {
+        tasks.push({
+          query: `${cleanSearch} in ${c.name}`,
+          geo: `${c.lat},${c.lon}`,
+          city: c.name,
+          region: c.region,
+          radius: 25000
+        });
+      }
+    }
+    return tasks;
+  }
+
+  // Spread across cities x categories so ~120 tasks at ~45 listings each reaches 5,000+ businesses!
+  const estTasksNeeded = Math.max(12, Math.min(180, Math.ceil((Number(targetCount) || 5000) / 38)));
+  for (let kwIdx = 0; kwIdx < catList.length && tasks.length < estTasksNeeded; kwIdx++) {
+    for (let cIdx = 0; cIdx < matchedCities.length && tasks.length < estTasksNeeded; cIdx++) {
+      const c = matchedCities[cIdx];
+      tasks.push({
+        query: `${catList[kwIdx]} in ${c.name}`,
+        geo: `${c.lat},${c.lon}`,
+        city: c.name,
+        region: c.region,
+        radius: 22000
+      });
+    }
+  }
+  return tasks;
+}
+
+function runScraperChunk({ binPath, queries, geo, radius = 22000, depth = 5, concurrency = 2, timeoutMs = 45000 }) {
+  return new Promise((resolve) => {
+    if (!binPath || !queries.length) return resolve({ ok: false, records: [], error: 'Missing binary or queries' });
+    const stamp = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const qFile = path.join(os.tmpdir(), `gmaps_q_${stamp}.txt`);
+    const outFile = path.join(os.tmpdir(), `gmaps_out_${stamp}.jsonl`);
+    fs.writeFileSync(qFile, queries.join('\n') + '\n', 'utf8');
+
+    const args = [
+      '-input', qFile,
+      '-results', outFile,
+      '-json',
+      '-fast-mode',
+      '-geo', geo,
+      '-radius', String(radius),
+      '-depth', String(depth),
+      '-c', String(concurrency),
+      '-exit-on-inactivity', '12s'
+    ];
+
+    let finished = false;
+    let stderrTail = '';
+    const proc = spawn(binPath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+
+    const done = (code, errMsg = '') => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(killTimer);
+      const records = [];
+      try {
+        if (fs.existsSync(outFile)) {
+          const raw = fs.readFileSync(outFile, 'utf8');
+          for (const line of raw.split(/\r?\n/)) {
+            const trimmed = line.trim();
+            if (!trimmed) continue;
+            try {
+              const parsed = JSON.parse(trimmed);
+              if (Array.isArray(parsed)) records.push(...parsed);
+              else if (parsed && typeof parsed === 'object') records.push(parsed);
+            } catch (e) {}
+          }
+        }
+      } catch (e) {}
+      try { fs.unlinkSync(qFile); } catch (e) {}
+      try { fs.unlinkSync(outFile); } catch (e) {}
+      resolve({ ok: records.length > 0 || code === 0, records, error: errMsg || stderrTail.slice(-220) });
+    };
+
+    proc.stderr.on('data', (d) => { stderrTail = (stderrTail + d.toString()).slice(-600); });
+    proc.stdout.on('data', () => {});
+    proc.on('error', (err) => done(1, err.message));
+    proc.on('close', (code) => done(code));
+
+    const killTimer = setTimeout(() => {
+      try { proc.kill('SIGKILL'); } catch (e) {}
+      done(0, 'chunk timeout');
+    }, timeoutMs);
+  });
+}
+
+function fetchHtmlQuick(urlStr, timeoutMs = 2800, depth = 0) {
+  return new Promise((resolve) => {
+    if (!urlStr || !/^https?:\/\//i.test(urlStr) || depth > 2) return resolve({ ok: false, html: '', finalUrl: urlStr || '' });
+    let parsed;
+    try { parsed = new URL(urlStr); } catch (e) { return resolve({ ok: false, html: '', finalUrl: urlStr }); }
+    const client = parsed.protocol === 'https:' ? https : http;
+    let settled = false;
+    const finish = (v) => { if (!settled) { settled = true; resolve(v); } };
+    const req = client.get({
+      hostname: parsed.hostname,
+      port: parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
+      path: parsed.pathname + parsed.search,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; VIMSWebAuditor/2.0)',
+        'Accept': 'text/html,application/xhtml+xml'
+      },
+      rejectUnauthorized: false,
+      timeout: timeoutMs
+    }, (res) => {
+      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location) {
+        res.resume();
+        try { return fetchHtmlQuick(new URL(res.headers.location, urlStr).href, timeoutMs, depth + 1).then(finish); }
+        catch (e) { return finish({ ok: false, html: '', finalUrl: urlStr }); }
+      }
+      let html = '';
+      res.on('data', (c) => { if (html.length < 95000) html += c.toString('utf8'); });
+      res.on('end', () => finish({ ok: res.statusCode >= 200 && res.statusCode < 400, html, finalUrl: urlStr }));
+    });
+    req.on('timeout', () => { req.destroy(); finish({ ok: false, html: '', finalUrl: urlStr }); });
+    req.on('error', () => finish({ ok: false, html: '', finalUrl: urlStr }));
+  });
+}
+
+function detectSiteFlawsAndEmail(html, finalUrl) {
+  const flaws = [];
+  if (/^http:\/\//i.test(finalUrl || '')) flaws.push('HTTP Not Secure (No SSL)');
+  if (!/<meta[^>]*name=["']viewport["']/i.test(html || '')) flaws.push('Not Mobile-Friendly');
+  if (((html || '').match(/<table\b/gi) || []).length >= 2) flaws.push('Legacy <table> Layout');
+  if (/jquery[-.]1\.|\.swf\b|<marquee|<frameset|bootstrap[./-][23]\./i.test(html || '')) flaws.push('Outdated 2011–2016 Scripts');
+  const copyM = (html || '').match(/(?:©|&copy;|copyright)\s*(?:199\d|200\d|201\d|202[0-3])\b/i);
+  if (copyM) flaws.push(`Outdated Footer (${copyM[0].replace(/&copy;/i, '©').trim()})`);
+  if ((html || '').length > 0 && (html || '').length < 22000 && !/__NEXT_DATA__|cdn\.shopify\.com/i.test(html || '')) {
+    flaws.push(`Thin Static Page (${Math.max(1, Math.round(html.length / 1024))}KB)`);
+  }
+
+  let email = '';
+  const mailtoM = (html || '').match(/href\s*=\s*["']mailto:([^"'?\s]+)["']/i);
+  if (mailtoM && mailtoM[1] && mailtoM[1].includes('@') && !/(example|sentry|wixpress|domain\.com)/i.test(mailtoM[1])) {
+    email = mailtoM[1].trim();
+  } else {
+    const all = ((html || '').match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || []).filter(
+      (e) => !/(example|sentry|wixpress|schema|w3\.org|\.png|\.jpg|\.webp|\.gif|\.svg|bootstrap|jquery|wordpress)/i.test(e)
+    );
+    email = all[0] || '';
+  }
+  return { flaws, email };
+}
+
+function mapRawPlaceToCandidate(raw, taskRegion, fallbackCity) {
+  if (!raw || !raw.title) return null;
+  const title = String(raw.title).trim();
+  if (title.length < 2) return null;
+
+  let rawUrl = String(raw.web_site || '').trim();
+  if (rawUrl && AGGREGATOR_DOMAINS.test(rawUrl)) rawUrl = '';
+  if (rawUrl && !/^https?:\/\//i.test(rawUrl)) rawUrl = 'https://' + rawUrl;
+
+  let host = '';
+  if (rawUrl) {
+    try { host = new URL(rawUrl).hostname.replace(/^www\./i, '').toLowerCase(); }
+    catch (e) { rawUrl = ''; }
+  }
+
+  const hasWebsite = Boolean(rawUrl && host);
+  const revRating = Number(raw.review_rating) || 0;
+  const revCount = Number(raw.review_count) || 0;
+  const ratingStr = revRating > 0
+    ? `${revRating.toFixed(1)} ★ (${revCount.toLocaleString('en-US')} reviews)`
+    : 'Verified Google Maps Listing';
+
+  const cat = String(raw.category || (Array.isArray(raw.categories) && raw.categories[0]) || 'Local Business').trim();
+  const addr = String(raw.address || fallbackCity || '').trim();
+  const cityPart = (raw.complete_address && raw.complete_address.city)
+    ? `${raw.complete_address.city}${raw.complete_address.state ? ', ' + raw.complete_address.state : ''}`
+    : (addr || fallbackCity || '');
+
+  const emails = Array.isArray(raw.emails) ? raw.emails.filter((e) => e && String(e).includes('@')) : [];
+  const shortSub = (host ? host.split('.')[0] : title).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12) || 'gmapsbiz';
+  const pid = raw.place_id || raw.cid || `${shortSub}_${Math.round((raw.latitude || 0) * 1000)}`;
+
+  return {
+    placeId: `gmaps:${pid}`,
+    region: taskRegion || 'TN',
+    district: String(cityPart || fallbackCity || '').split(',')[0].trim(),
+    businessName: title,
+    city: cityPart || fallbackCity || taskRegion,
+    rating: ratingStr,
+    ratingNum: revRating,
+    reviewCount: revCount,
+    category: cat,
+    yearsRunning: revCount >= 500 ? 'High-Traffic Local Leader' : 'Verified Google Maps Business',
+    businessStrength: `${ratingStr} • ${cat}`,
+    hasWebsite,
+    statusCategory: hasWebsite ? 'HAS_WEBSITE' : 'NO_WEBSITE',
+    statusBadge: hasWebsite ? `Website (${host})` : 'No Website Yet',
+    oldWebsiteUrl: hasWebsite ? rawUrl : 'No Website Yet',
+    websiteAgeAndFlaws: hasWebsite
+      ? 'Google Maps verified site — ready for 2026 audit & conversion redesign'
+      : 'Active Google Maps listing operating without an official website',
+    proofBadge: `✓ Google Maps Scraper (${revRating > 0 ? revRating.toFixed(1) + '★' : 'Verified'})`,
+    mapsUrl: raw.link || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${title} ${addr}`)}`,
+    googleProofUrl: `https://www.google.com/search?q=${encodeURIComponent(`"${title}" ${cityPart}`)}`,
+    email: emails[0] || '',
+    phone: String(raw.phone || '').trim(),
+    shortSubdomain: shortSub,
+    thumbnail: raw.thumbnail || '',
+    sourceEngine: 'gosom/google-maps-scraper',
+    verified: true,
+    _rawUrl: rawUrl
+  };
+}
+
+async function enrichCandidateSitesBatch(items = [], concurrency = 12) {
+  let idx = 0;
+  async function worker() {
+    while (idx < items.length) {
+      const cur = items[idx++];
+      if (!cur || !cur.hasWebsite || !cur._rawUrl) continue;
+      let res = await fetchHtmlQuick(cur._rawUrl, 2500);
+      if (!res.ok && cur._rawUrl.startsWith('https://')) {
+        res = await fetchHtmlQuick(cur._rawUrl.replace(/^https:\/\//i, 'http://'), 2200);
+      }
+      if (!res.ok) {
+        cur.statusCategory = 'OLD_WEBSITE';
+        cur.statusBadge = 'Broken / Unreachable Site';
+        cur.websiteAgeAndFlaws = 'Website slow, down, or broken SSL — high-urgency 2026 rebuild candidate';
+      } else {
+        const { flaws, email } = detectSiteFlawsAndEmail(res.html, res.finalUrl);
+        if (email && !cur.email) cur.email = email;
+        if (flaws.length > 0) {
+          cur.statusCategory = 'OLD_WEBSITE';
+          cur.statusBadge = `Old Website (${new URL(cur._rawUrl).hostname.replace(/^www\./i, '')})`;
+          cur.websiteAgeAndFlaws = flaws.slice(0, 3).join(' • ');
+        } else {
+          cur.statusCategory = 'HAS_WEBSITE';
+          cur.statusBadge = `Website (${new URL(cur._rawUrl).hostname.replace(/^www\./i, '')})`;
+          cur.websiteAgeAndFlaws = 'Active website • Eligible for modern 2026 UI & Razorpay booking upgrade';
+        }
+      }
+      delete cur._rawUrl;
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, () => worker()));
+}
+
+module.exports = {
+  findGmapsScraperBinary,
+  buildScanTasks,
+  runScraperChunk,
+  mapRawPlaceToCandidate,
+  enrichCandidateSitesBatch,
+  CITY_POOLS
+};

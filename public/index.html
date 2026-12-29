@@ -1199,22 +1199,23 @@
         <!-- TOP ICON FILTER BAR + CLEAN 1-LINE NUMBERED ROWS -->
         <section id="sec-radar" class="studio-card">
           <div class="icon-filter-bar">
-            <!-- 1. REGION (TN / US / DB / AU) -->
+            <!-- 1. COUNTRY (All Countries / TN / US / DB / AU) -->
             <div class="flt-drop-wrap">
-              <button type="button" id="flt-btn-region" class="flt-icon-pill has-selection" onclick="toggleFilterMenu('region', event)" title="Region">
+              <button type="button" id="flt-btn-region" class="flt-icon-pill" onclick="toggleFilterMenu('region', event)" title="Country">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="12" cy="12" r="10"/>
                   <line x1="2" y1="12" x2="22" y2="12"/>
                   <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
                 </svg>
-                <span id="flt-lbl-region">TN</span>
+                <span id="flt-lbl-region">Country</span>
                 <span class="flt-caret">▾</span>
               </button>
-              <div id="flt-menu-region" class="flt-popover compact-grid hidden" onclick="event.stopPropagation()">
-                <button type="button" class="flt-opt-btn active" data-reg-opt="TN" onclick="pickRegionFilter('TN')"><span>TN</span></button>
-                <button type="button" class="flt-opt-btn" data-reg-opt="US" onclick="pickRegionFilter('US')"><span>US</span></button>
-                <button type="button" class="flt-opt-btn" data-reg-opt="DUBAI" onclick="pickRegionFilter('DUBAI')"><span>DB</span></button>
-                <button type="button" class="flt-opt-btn" data-reg-opt="AU" onclick="pickRegionFilter('AU')"><span>AU</span></button>
+              <div id="flt-menu-region" class="flt-popover hidden" onclick="event.stopPropagation()" style="min-width:195px;">
+                <button type="button" class="flt-opt-btn active" data-reg-opt="ALL" onclick="pickRegionFilter('ALL')"><span>All Countries</span></button>
+                <button type="button" class="flt-opt-btn" data-reg-opt="TN" onclick="pickRegionFilter('TN')"><span>Tamil Nadu (TN)</span></button>
+                <button type="button" class="flt-opt-btn" data-reg-opt="US" onclick="pickRegionFilter('US')"><span>United States (US)</span></button>
+                <button type="button" class="flt-opt-btn" data-reg-opt="DUBAI" onclick="pickRegionFilter('DUBAI')"><span>Dubai / UAE (DB)</span></button>
+                <button type="button" class="flt-opt-btn" data-reg-opt="AU" onclick="pickRegionFilter('AU')"><span>Australia (AU)</span></button>
               </div>
             </div>
 
@@ -1262,24 +1263,21 @@
               </button>
               <div id="flt-menu-website" class="flt-popover hidden" onclick="event.stopPropagation()" style="min-width:210px;">
                 <button type="button" class="flt-opt-btn active" data-web-opt="ALL" onclick="pickWebsiteFilter('ALL')">
-                  <div>
-                    <span>All</span>
-                  </div>
+                  <div><span>All</span></div>
                 </button>
                 <button type="button" class="flt-opt-btn" data-web-opt="OLD_WEBSITE" onclick="pickWebsiteFilter('OLD_WEBSITE')">
-                  <div>
-                    <span>Has Website</span>
-                  </div>
+                  <div><span>Old Website</span></div>
+                </button>
+                <button type="button" class="flt-opt-btn" data-web-opt="HAS_WEBSITE" onclick="pickWebsiteFilter('HAS_WEBSITE')">
+                  <div><span>Has Any Website</span></div>
                 </button>
                 <button type="button" class="flt-opt-btn" data-web-opt="NO_WEBSITE" onclick="pickWebsiteFilter('NO_WEBSITE')">
-                  <div>
-                    <span>No Website</span>
-                  </div>
+                  <div><span>No Website</span></div>
                 </button>
               </div>
             </div>
 
-            <!-- SEARCH + ANALYZE -->
+            <!-- SEARCH + ANALYZE + FILTER (RIGHT SIDE) -->
             <input
               type="text"
               id="district-search-input"
@@ -1292,10 +1290,91 @@
             <button type="button" id="btn-district-search" class="btn-green" style="height:38px;padding:0 18px;" onclick="runDistrictSearch()">
               Analyze
             </button>
+
+            <div class="flt-drop-wrap">
+              <button type="button" id="flt-btn-advanced" class="flt-icon-pill" onclick="toggleFilterMenu('advanced', event)" title="Filter Analyzed Businesses">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+                </svg>
+                <span id="flt-lbl-advanced">Filter</span>
+                <span class="flt-caret">▾</span>
+              </button>
+              <div id="flt-menu-advanced" class="flt-popover hidden" onclick="event.stopPropagation()" style="right:0;left:auto;min-width:295px;padding:12px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--border);">
+                  <strong style="font-size:0.8rem;">Filter &amp; Bulk Scrape</strong>
+                  <span id="adv-flt-match-badge" style="font-size:0.72rem;font-weight:700;color:var(--green);">0 matched</span>
+                </div>
+                <div style="display:grid;gap:8px;font-size:0.78rem;">
+                  <div>
+                    <label style="display:block;font-weight:700;margin-bottom:3px;">Website Status</label>
+                    <select id="adv-flt-website" class="mini-select" style="width:100%;height:32px;">
+                      <option value="ALL">All Websites</option>
+                      <option value="OLD_WEBSITE">Old / Outdated Website Only</option>
+                      <option value="HAS_WEBSITE">Has Any Website</option>
+                      <option value="NO_WEBSITE">No Website Yet</option>
+                    </select>
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <div>
+                      <label style="display:block;font-weight:700;margin-bottom:3px;">Min Rating</label>
+                      <select id="adv-flt-rating" class="mini-select" style="width:100%;height:32px;">
+                        <option value="0">Any Rating</option>
+                        <option value="3.5">3.5+ ★</option>
+                        <option value="4">4.0+ ★</option>
+                        <option value="4.5">4.5+ ★</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label style="display:block;font-weight:700;margin-bottom:3px;">Min Reviews</label>
+                      <select id="adv-flt-reviews" class="mini-select" style="width:100%;height:32px;">
+                        <option value="0">Any Reviews</option>
+                        <option value="10">10+ Reviews</option>
+                        <option value="50">50+ Reviews</option>
+                        <option value="100">100+ Reviews</option>
+                        <option value="500">500+ Reviews</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:12px;align-items:center;padding:2px 0;">
+                    <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-weight:600;">
+                      <input type="checkbox" id="adv-flt-phone" /> With Phone
+                    </label>
+                    <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-weight:600;">
+                      <input type="checkbox" id="adv-flt-email" /> With Email
+                    </label>
+                  </div>
+                  <div>
+                    <label style="display:block;font-weight:700;margin-bottom:3px;">Google Maps Analyze Target</label>
+                    <select id="adv-flt-target" class="mini-select" style="width:100%;height:32px;">
+                      <option value="500">500 Businesses (Quick)</option>
+                      <option value="2000">2,000 Businesses</option>
+                      <option value="5000" selected>5,000 Businesses (Bulk)</option>
+                    </select>
+                  </div>
+                  <div style="display:flex;gap:6px;margin-top:4px;">
+                    <button type="button" class="btn-green" style="flex:1;height:33px;font-size:0.78rem;" onclick="applyAdvancedFilterPopover()">Apply Filter</button>
+                    <button type="button" class="btn-ghost sm" style="height:33px;padding:0 12px;font-size:0.76rem;" onclick="resetAllDiscoverFilters()">Reset</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="radar-status-strip" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:10px;padding:7px 12px;background:var(--bg-soft,#f8fafc);border:1px solid var(--border);border-radius:10px;font-size:0.78rem;">
+            <span id="radar-count-summary" style="font-weight:700;color:var(--text);">0 filtered businesses</span>
+            <div id="radar-gmaps-progress" class="hidden" style="display:flex;align-items:center;gap:8px;">
+              <span id="radar-gmaps-msg" style="color:var(--green);font-weight:600;"></span>
+              <button type="button" id="btn-gmaps-stop" class="btn-ghost sm hidden" onclick="stopGmapsBulkAnalyze()" style="height:24px;padding:0 8px;font-size:0.72rem;color:#dc2626;">Stop</button>
+            </div>
+            <div id="radar-pagination" class="hidden" style="display:flex;align-items:center;gap:6px;">
+              <button type="button" id="btn-page-prev" class="btn-ghost sm" onclick="changeRadarPage(-1)" style="height:26px;padding:0 9px;font-size:0.74rem;">◀ Prev</button>
+              <span id="radar-page-label" style="font-weight:700;font-size:0.75rem;">Page 1 / 1</span>
+              <button type="button" id="btn-page-next" class="btn-ghost sm" onclick="changeRadarPage(1)" style="height:26px;padding:0 9px;font-size:0.74rem;">Next ▶</button>
+            </div>
           </div>
 
           <!-- NUMBERED 1-LINE BUSINESS ROWS (NO SECONDARY ALL/OLD/NO-WEBSITE BAR!) -->
-          <div id="radar-list" class="radar-list" style="margin-top:14px;"></div>
+          <div id="radar-list" class="radar-list" style="margin-top:10px;"></div>
           <div id="radar-load-more-wrap" class="hidden" style="margin-top:12px;text-align:center;">
             <button type="button" id="btn-discover-more" class="btn-ghost" onclick="discoverLiveGoogleMaps()">
               + Load More
@@ -1630,6 +1709,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261224_search_fix_v28"></script>
+  <script src="app.js?v=20261229_gmaps_filter_v29"></script>
 </body>
 </html>

@@ -1430,13 +1430,21 @@ async function runNextAutoBusiness() {
 // ============================================================================
 // SECTION 01: ICON FILTER CONTROLLERS (STRICT REGION -> STATE -> BUSINESS -> WEBSITE)
 // ============================================================================
-let selectedRadarRegion = 'TN';
+let selectedRadarRegion = 'ALL';
 let selectedStateFilter = 'ALL';
 let selectedBusinessCategory = 'ALL';
 let selectedWebsiteFilter = 'ALL';
+let selectedMinRating = 0;
+let selectedMinReviews = 0;
+let selectedHasEmail = false;
+let selectedHasPhone = false;
+let selectedGmapsTarget = 5000;
+let radarPage = 1;
+let gmapsPollTimer = null;
 
 function normalizeClientRegion(raw) {
-  const up = String(raw || 'TN').toUpperCase().trim();
+  const up = String(raw || 'ALL').toUpperCase().trim();
+  if (up === 'ALL' || up === 'COUNTRY') return 'ALL';
   if (up === 'DB' || up === 'DUBAI' || up === 'UAE') return 'DUBAI';
   if (up === 'US' || up === 'USA') return 'US';
   if (up === 'AU' || up === 'AUS') return 'AU';
@@ -1444,6 +1452,7 @@ function normalizeClientRegion(raw) {
 }
 
 const REGION_SHORT_CODE = {
+  ALL: 'Country',
   TN: 'TN',
   US: 'US',
   DUBAI: 'DB',
@@ -1501,7 +1510,7 @@ document.addEventListener('click', (e) => {
 });
 
 function closeAllFilterMenus() {
-  ['region', 'state', 'business', 'website'].forEach(k => {
+  ['region', 'state', 'business', 'website', 'advanced'].forEach(k => {
     const m = document.getElementById('flt-menu-' + k);
     if (m) m.classList.add('hidden');
   });
@@ -1522,6 +1531,8 @@ function toggleFilterMenu(which, e) {
       }, 30);
     } else if (which === 'business') {
       renderBusinessMenuOptions();
+    } else if (which === 'advanced') {
+      syncAdvancedFilterPopoverInputs();
     }
     target.classList.remove('hidden');
   }
@@ -1529,6 +1540,13 @@ function toggleFilterMenu(which, e) {
 
 function getStatesForActiveRegion() {
   const reg = normalizeClientRegion(selectedRadarRegion);
+  if (reg === 'ALL') {
+    const tn = (appState && appState.tnDistricts) || STRICT_FALLBACK_PLACES.TN;
+    const us = (appState && appState.usCities) || STRICT_FALLBACK_PLACES.US;
+    const db = (appState && appState.dubaiAreas) || STRICT_FALLBACK_PLACES.DUBAI;
+    const au = (appState && appState.auCities) || STRICT_FALLBACK_PLACES.AU;
+    return [...tn.slice(0, 12), ...db.slice(0, 8), ...us.slice(0, 8), ...au.slice(0, 8)];
+  }
   if (appState) {
     const serverMap = {
       TN: appState.tnDistricts,
@@ -1580,14 +1598,14 @@ function renderBusinessMenuOptions() {
 
   const regionPool = [...((appState && appState.leads) || []), ...((appState && appState.allLeads) || [])];
   const regionLeads = regionPool.filter(l => {
-    if (l.region !== reg || l.websiteDeveloped || !l.category) return false;
+    if ((reg !== 'ALL' && l.region !== reg) || l.websiteDeveloped || !l.category) return false;
     if (sf) {
       return (l.district || '').toLowerCase().includes(sf) || (l.city || '').toLowerCase().includes(sf);
     }
     return true;
   });
 
-  const serverCats = (!sf && appState && appState.regionCategories && Array.isArray(appState.regionCategories[reg]))
+  const serverCats = (!sf && reg !== 'ALL' && appState && appState.regionCategories && Array.isArray(appState.regionCategories[reg]))
     ? appState.regionCategories[reg]
     : [];
   const regionRawCats = (serverCats.length
@@ -1614,24 +1632,31 @@ function renderBusinessMenuOptions() {
 }
 
 async function applyUnifiedFilters(patch = {}) {
-  if (patch.region) {
+  if (patch.region !== undefined) {
     const nextReg = normalizeClientRegion(patch.region);
     selectedRadarRegion = nextReg;
     selectedStateFilter = 'ALL';
     selectedBusinessCategory = 'ALL';
     selectedWebsiteFilter = 'ALL';
+    radarPage = 1;
     const stInp = document.getElementById('flt-state-search');
     if (stInp) stInp.value = '';
     const distInputEl = document.getElementById('district-search-input');
     if (distInputEl && patch.searchQuery === undefined) distInputEl.value = '';
   }
-  if (patch.stateFilter !== undefined) selectedStateFilter = patch.stateFilter || 'ALL';
-  if (patch.businessCategory !== undefined) selectedBusinessCategory = patch.businessCategory || 'ALL';
-  if (patch.websiteFilter !== undefined) selectedWebsiteFilter = patch.websiteFilter || 'ALL';
+  if (patch.stateFilter !== undefined) { selectedStateFilter = patch.stateFilter || 'ALL'; radarPage = 1; }
+  if (patch.businessCategory !== undefined) { selectedBusinessCategory = patch.businessCategory || 'ALL'; radarPage = 1; }
+  if (patch.websiteFilter !== undefined) { selectedWebsiteFilter = patch.websiteFilter || 'ALL'; radarPage = 1; }
+  if (patch.minRating !== undefined) { selectedMinRating = Number(patch.minRating) || 0; radarPage = 1; }
+  if (patch.minReviews !== undefined) { selectedMinReviews = Number(patch.minReviews) || 0; radarPage = 1; }
+  if (patch.hasEmail !== undefined) { selectedHasEmail = Boolean(patch.hasEmail); radarPage = 1; }
+  if (patch.hasPhone !== undefined) { selectedHasPhone = Boolean(patch.hasPhone); radarPage = 1; }
+  if (patch.gmapsTarget !== undefined) { selectedGmapsTarget = Number(patch.gmapsTarget) || 5000; }
 
   closeAllFilterMenus();
   renderStateMenuOptions();
   renderBusinessMenuOptions();
+  syncAdvancedFilterPopoverInputs();
 
   const distInput = document.getElementById('district-search-input');
   const searchQuery = patch.searchQuery !== undefined ? patch.searchQuery : (distInput ? distInput.value.trim() : '');
@@ -1647,7 +1672,12 @@ async function applyUnifiedFilters(patch = {}) {
         stateFilter: selectedStateFilter,
         businessCategory: selectedBusinessCategory,
         websiteFilter: selectedWebsiteFilter,
-        searchQuery
+        searchQuery,
+        minRating: selectedMinRating,
+        minReviews: selectedMinReviews,
+        hasEmail: selectedHasEmail,
+        hasPhone: selectedHasPhone,
+        gmapsTarget: selectedGmapsTarget
       })
     });
     await fetchState();
@@ -1656,6 +1686,94 @@ async function applyUnifiedFilters(patch = {}) {
   } finally {
     showTopLoader(false);
   }
+}
+
+function syncAdvancedFilterPopoverInputs() {
+  const webEl = document.getElementById('adv-flt-website');
+  const ratEl = document.getElementById('adv-flt-rating');
+  const revEl = document.getElementById('adv-flt-reviews');
+  const phEl = document.getElementById('adv-flt-phone');
+  const emEl = document.getElementById('adv-flt-email');
+  const tgtEl = document.getElementById('adv-flt-target');
+  const badgeEl = document.getElementById('adv-flt-match-badge');
+  if (webEl) webEl.value = selectedWebsiteFilter || 'ALL';
+  if (ratEl) ratEl.value = String(selectedMinRating || 0);
+  if (revEl) revEl.value = String(selectedMinReviews || 0);
+  if (phEl) phEl.checked = Boolean(selectedHasPhone);
+  if (emEl) emEl.checked = Boolean(selectedHasEmail);
+  if (tgtEl) tgtEl.value = String(selectedGmapsTarget || 5000);
+  if (badgeEl && appState && appState.counts) {
+    const fTotal = Number(appState.counts.filteredTotal ?? appState.counts.totalLeads ?? 0);
+    const aTotal = Number(appState.counts.analyzedTotal ?? fTotal);
+    badgeEl.textContent = `${fTotal.toLocaleString('en-US')} / ${aTotal.toLocaleString('en-US')}`;
+  }
+}
+
+function applyAdvancedFilterPopover() {
+  const webEl = document.getElementById('adv-flt-website');
+  const ratEl = document.getElementById('adv-flt-rating');
+  const revEl = document.getElementById('adv-flt-reviews');
+  const phEl = document.getElementById('adv-flt-phone');
+  const emEl = document.getElementById('adv-flt-email');
+  const tgtEl = document.getElementById('adv-flt-target');
+  applyUnifiedFilters({
+    websiteFilter: webEl ? webEl.value : 'ALL',
+    minRating: ratEl ? parseFloat(ratEl.value) : 0,
+    minReviews: revEl ? parseInt(revEl.value, 10) : 0,
+    hasPhone: phEl ? phEl.checked : false,
+    hasEmail: emEl ? emEl.checked : false,
+    gmapsTarget: tgtEl ? parseInt(tgtEl.value, 10) : 5000
+  });
+}
+
+function resetAllDiscoverFilters() {
+  const distInput = document.getElementById('district-search-input');
+  if (distInput) distInput.value = '';
+  applyUnifiedFilters({
+    region: 'ALL',
+    stateFilter: 'ALL',
+    businessCategory: 'ALL',
+    websiteFilter: 'ALL',
+    searchQuery: '',
+    minRating: 0,
+    minReviews: 0,
+    hasEmail: false,
+    hasPhone: false,
+    gmapsTarget: 5000
+  });
+}
+
+function changeRadarPage(delta) {
+  const totalPages = (appState && appState.pagination && appState.pagination.totalPages) || 1;
+  const next = Math.max(1, Math.min(totalPages, radarPage + delta));
+  if (next !== radarPage) {
+    radarPage = next;
+    fetchState();
+  }
+}
+
+function ensureGmapsProgressPolling() {
+  if (gmapsPollTimer) return;
+  gmapsPollTimer = setInterval(async () => {
+    try {
+      const r = await fetch('/api/gmaps/status');
+      if (!r.ok) return;
+      const d = await r.json();
+      await fetchState();
+      if (!d.job || !d.job.running) {
+        clearInterval(gmapsPollTimer);
+        gmapsPollTimer = null;
+      }
+    } catch (e) {}
+  }, 2600);
+}
+
+async function stopGmapsBulkAnalyze() {
+  try {
+    await fetch('/api/gmaps/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    showToast('Stopping Google Maps Scraper...');
+    await fetchState();
+  } catch (e) {}
 }
 
 function pickRegionFilter(regionCode) {
@@ -1689,23 +1807,45 @@ async function analyzeRegionRadar(regionCode) {
 async function runDistrictSearch() {
   const distInput = document.getElementById('district-search-input');
   const district = distInput ? distInput.value.trim() : '';
-  const region = selectedRadarRegion || (appState && appState.activeAnalyzedRegion) || 'TN';
+  const region = selectedRadarRegion || (appState && appState.activeAnalyzedRegion) || 'ALL';
   const btn = document.getElementById('btn-district-search');
+  radarPage = 1;
   if (btn) {
     btn.disabled = true;
-    btn.textContent = '...';
+    btn.textContent = 'Analyzing...';
   }
   showTopLoader(true);
   try {
+    const looksSpecificEntity = Boolean(district) && (/\.(com|in|org|edu|ac\.in|net)/i.test(district) || /\b(college|school|university|vidyalaya|polytechnic|institute)\b/i.test(district));
     let searchData = null;
-    if (district) {
-      const sdRes = await fetch('/api/search-district', {
+
+    const tasks = [
+      fetch('/api/gmaps/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ region, district, stateFilter: selectedStateFilter })
-      });
-      if (sdRes.ok) searchData = await sdRes.json();
+        body: JSON.stringify({
+          region,
+          stateFilter: selectedStateFilter,
+          businessCategory: selectedBusinessCategory,
+          query: district,
+          targetCount: selectedGmapsTarget || 5000
+        })
+      }).then(r => r.ok ? r.json() : null).catch(() => null)
+    ];
+
+    if (looksSpecificEntity || district) {
+      tasks.push(
+        fetch('/api/search-district', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ region, district, stateFilter: selectedStateFilter })
+        }).then(r => r.ok ? r.json() : null).catch(() => null)
+      );
     }
+
+    const [gmData, sdData] = await Promise.all(tasks);
+    searchData = sdData;
+
     if (searchData && searchData.clearedFilters) {
       selectedStateFilter = 'ALL';
       selectedBusinessCategory = 'ALL';
@@ -1722,18 +1862,21 @@ async function runDistrictSearch() {
         stateFilter: selectedStateFilter,
         businessCategory: selectedBusinessCategory,
         websiteFilter: selectedWebsiteFilter,
-        searchQuery: district
+        searchQuery: district,
+        minRating: selectedMinRating,
+        minReviews: selectedMinReviews,
+        hasEmail: selectedHasEmail,
+        hasPhone: selectedHasPhone,
+        gmapsTarget: selectedGmapsTarget
       })
     });
     await fetchState();
-    if (district && searchData) {
-      if (searchData.addedCount > 0 && Array.isArray(searchData.leads) && searchData.leads[0]) {
-        const topHost = String(searchData.leads[0].oldWebsiteUrl || '').replace(/^https?:\/\/(www\.)?/i, '').split('/')[0];
-        showToast(`✓ Found ${searchData.leads[0].businessName}${topHost ? ` (${topHost})` : ''}`);
-      } else if (Array.isArray(searchData.alreadyBuiltMatches) && searchData.alreadyBuiltMatches.length > 0 && searchData.totalMatching === 0) {
-        const ab = searchData.alreadyBuiltMatches[0];
-        showToast(`✓ ${ab.businessName} is already built — check Developed Library or Create from URL`);
-      }
+    if (gmData && gmData.job && gmData.job.running) {
+      ensureGmapsProgressPolling();
+      showToast(`Google Maps Scraper started (streaming up to ${(selectedGmapsTarget || 5000).toLocaleString('en-US')} businesses)...`);
+    } else if (district && searchData && searchData.addedCount > 0 && Array.isArray(searchData.leads) && searchData.leads[0]) {
+      const topHost = String(searchData.leads[0].oldWebsiteUrl || '').replace(/^https?:\/\/(www\.)?/i, '').split('/')[0];
+      showToast(`✓ Found ${searchData.leads[0].businessName}${topHost ? ` (${topHost})` : ''}`);
     }
   } catch (err) {
     console.error(err);
@@ -2861,6 +3004,12 @@ async function fetchState() {
       category: selectedBusinessCategory || 'ALL',
       website: selectedWebsiteFilter || 'ALL',
       q: qVal,
+      minRating: String(selectedMinRating || 0),
+      minReviews: String(selectedMinReviews || 0),
+      hasEmail: selectedHasEmail ? '1' : '0',
+      hasPhone: selectedHasPhone ? '1' : '0',
+      page: String(radarPage || 1),
+      pageSize: '200',
       activeId: activeLeadId || '',
       _t: String(Date.now())
     });
@@ -3197,12 +3346,13 @@ function renderRadar() {
   const activeState = (selectedStateFilter && selectedStateFilter !== 'ALL') ? selectedStateFilter : '';
   const activeCat = selectedBusinessCategory || 'ALL';
   const activeWeb = selectedWebsiteFilter || 'ALL';
-  // Hard client-side region lock: ONLY show businesses belonging to activeRegion!
-  const leads = ((appState && appState.leads) || []).filter(l => l.region === activeRegion);
+  const leads = ((appState && appState.leads) || []).filter(l => activeRegion === 'ALL' || l.region === activeRegion);
 
-  // 1. Sync Region Icon Button (TN / US / DB / AU)
+  // 1. Sync Country Icon Button (Country / TN / US / DB / AU)
   const regLbl = document.getElementById('flt-lbl-region');
+  const regBtn = document.getElementById('flt-btn-region');
   if (regLbl) regLbl.textContent = REGION_SHORT_CODE[activeRegion] || activeRegion;
+  if (regBtn) regBtn.classList.toggle('has-selection', activeRegion !== 'ALL');
   document.querySelectorAll('[data-reg-opt]').forEach(b => {
     b.classList.toggle('active', b.dataset.regOpt === activeRegion);
   });
@@ -3228,12 +3378,65 @@ function renderRadar() {
   // 4. Sync Website Icon Button
   const webLbl = document.getElementById('flt-lbl-website');
   const webBtn = document.getElementById('flt-btn-website');
-  const webMap = { ALL: 'Website', OLD_WEBSITE: 'Has Website', NO_WEBSITE: 'No Website' };
+  const webMap = { ALL: 'Website', OLD_WEBSITE: 'Old Website', HAS_WEBSITE: 'Has Website', NO_WEBSITE: 'No Website' };
   if (webLbl) webLbl.textContent = webMap[activeWeb] || 'Website';
   if (webBtn) webBtn.classList.toggle('has-selection', activeWeb && activeWeb !== 'ALL');
   document.querySelectorAll('[data-web-opt]').forEach(b => {
     b.classList.toggle('active', b.dataset.webOpt === activeWeb);
   });
+
+  // 4b. Sync Right-side Filter Button + Count + Pagination + Google Maps Job Status
+  const advBtn = document.getElementById('flt-btn-advanced');
+  const advLbl = document.getElementById('flt-lbl-advanced');
+  const activeAdvCount =
+    (activeWeb && activeWeb !== 'ALL' ? 1 : 0) +
+    (selectedMinRating > 0 ? 1 : 0) +
+    (selectedMinReviews > 0 ? 1 : 0) +
+    (selectedHasEmail ? 1 : 0) +
+    (selectedHasPhone ? 1 : 0);
+  if (advBtn) advBtn.classList.toggle('has-selection', activeAdvCount > 0);
+  if (advLbl) advLbl.textContent = activeAdvCount > 0 ? `Filter (${activeAdvCount})` : 'Filter';
+
+  const pag = (appState && appState.pagination) || { page: 1, pageSize: 200, totalFiltered: leads.length, totalPages: 1 };
+  const cntEl = document.getElementById('radar-count-summary');
+  if (cntEl) {
+    const fTot = Number((appState && appState.counts && appState.counts.filteredTotal) ?? pag.totalFiltered ?? leads.length);
+    const aTot = Number((appState && appState.counts && appState.counts.analyzedTotal) ?? fTot);
+    const startIdx = fTot > 0 ? ((pag.page - 1) * pag.pageSize + 1) : 0;
+    const endIdx = Math.min(fTot, (pag.page - 1) * pag.pageSize + leads.length);
+    cntEl.textContent = `Showing ${startIdx.toLocaleString('en-US')}–${endIdx.toLocaleString('en-US')} of ${fTot.toLocaleString('en-US')} filtered businesses (${aTot.toLocaleString('en-US')} analyzed pool)`;
+  }
+
+  const gJob = appState && appState.gmapsJob;
+  const gmWrap = document.getElementById('radar-gmaps-progress');
+  const gmMsg = document.getElementById('radar-gmaps-msg');
+  const gmStop = document.getElementById('btn-gmaps-stop');
+  if (gmWrap && gmMsg) {
+    if (gJob && (gJob.running || gJob.lastMessage)) {
+      gmWrap.classList.remove('hidden');
+      gmMsg.textContent = gJob.lastMessage || '';
+      if (gmStop) gmStop.classList.toggle('hidden', !gJob.running);
+      if (gJob.running) ensureGmapsProgressPolling();
+    } else {
+      gmWrap.classList.add('hidden');
+    }
+  }
+
+  const pagWrap = document.getElementById('radar-pagination');
+  const pagLbl = document.getElementById('radar-page-label');
+  const btnPrev = document.getElementById('btn-page-prev');
+  const btnNext = document.getElementById('btn-page-next');
+  if (pagWrap && pagLbl) {
+    if (pag.totalPages > 1) {
+      pagWrap.classList.remove('hidden');
+      pagLbl.textContent = `Page ${pag.page} / ${pag.totalPages}`;
+      if (btnPrev) btnPrev.disabled = pag.page <= 1;
+      if (btnNext) btnNext.disabled = pag.page >= pag.totalPages;
+    } else {
+      pagWrap.classList.add('hidden');
+    }
+  }
+  syncAdvancedFilterPopoverInputs();
 
   const listEl = document.getElementById('radar-list');
   const moreWrap = document.getElementById('radar-load-more-wrap');
@@ -3295,9 +3498,10 @@ function renderRadar() {
       ? `<a href="${escapeHtml(l.mapsUrl)}" target="_blank" rel="noopener" class="flat-cell-muted flat-city-cell" title="Open on Google Maps">${pinSvg}<span class="flat-city-text">${escapeHtml(cityRaw)}</span></a>`
       : `<span class="flat-cell-muted flat-city-cell" style="cursor:default;">${pinSvg}<span class="flat-city-text">${escapeHtml(cityRaw)}</span></span>`;
 
+    const rowSeq = ((pag.page - 1) * pag.pageSize) + idx + 1;
     return `
       <div class="flat-line-row">
-        <span class="flat-cell-num">${idx + 1}</span>
+        <span class="flat-cell-num">${rowSeq}</span>
         <button
           type="button"
           class="flat-cell-name"
