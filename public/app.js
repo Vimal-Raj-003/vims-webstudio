@@ -1691,14 +1691,20 @@ async function selectCityAndShowSubs(cityName) {
 }
 
 function getAllCitiesForActiveRegion() {
-  const tierGroups = getTierGroupsForActiveRegion();
+  const reg = normalizeClientRegion(selectedRadarRegion);
+  const src = (appState && appState.stateTierHierarchy) || FALLBACK_TIER_HIERARCHY;
+  const keys = reg === 'ALL' ? ['TN', 'DUBAI', 'US', 'AU'] : [reg];
   const seen = new Set();
   const out = [];
-  for (const g of tierGroups) {
-    for (const c of (g.cities || [])) {
-      if (seen.has(c.name)) continue;
-      seen.add(c.name);
-      out.push(c);
+  for (const rk of keys) {
+    const groups = src[rk] || FALLBACK_TIER_HIERARCHY[rk] || [];
+    for (const g of groups) {
+      for (const c of (g.cities || [])) {
+        const k = `${rk}:${c.name}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        out.push({ ...c, regTag: reg === 'ALL' ? (REGION_SHORT_CODE[rk] || rk) : '' });
+      }
     }
   }
   return out;

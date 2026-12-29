@@ -3021,12 +3021,16 @@ async function startGmapsBulkAnalyzeJob({ region = 'ALL', stateFilter = '', busi
   }
 
   const effTarget = Math.max(50, Math.min(5000, parseInt(targetCount, 10) || 5000));
+  const passKey = `gmaps_pass_${region || 'ALL'}`;
+  const passOffset = parseInt(engineDb.getSetting(passKey, '0'), 10) || 0;
+  engineDb.setSetting(passKey, String(passOffset + 1));
   const tasks = gmapsScraper.buildScanTasks({
     region,
     stateFilter,
     businessCategory,
     searchQuery: query,
-    targetCount: effTarget
+    targetCount: effTarget,
+    passOffset
   });
   const chunkSize = 4;
   const chunks = [];

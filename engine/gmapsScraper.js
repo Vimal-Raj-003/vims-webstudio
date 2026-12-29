@@ -341,7 +341,7 @@ function getCountryCities(regionCode) {
   return (CITY_POOLS[key] || CITY_POOLS.TN).map((c) => ({ ...c, region: key }));
 }
 
-function buildScanTasks({ region = 'ALL', stateFilter = '', businessCategory = 'ALL', searchQuery = '', targetCount = 5000 }) {
+function buildScanTasks({ region = 'ALL', stateFilter = '', businessCategory = 'ALL', searchQuery = '', targetCount = 5000, passOffset = 0 }) {
   const reg = String(region || 'ALL').toUpperCase();
   const cleanSearch = String(searchQuery || '').trim();
   const cleanState = String(stateFilter || '').replace(/^ALL$/i, '').trim();
@@ -398,13 +398,16 @@ function buildScanTasks({ region = 'ALL', stateFilter = '', businessCategory = '
     return tasks;
   }
 
-  // Group 4 categories per city per pass so every chunk shares 1 geo (~4-5s / ~180 businesses) and easily scales past 5,000!
+  // Rotate start city/category across repeat Analyze clicks so fresh districts are scanned every pass!
   const estTasksNeeded = Math.max(12, Math.min(220, Math.ceil((Number(targetCount) || 5000) / 30)));
   const kwGroupSize = 4;
-  for (let kwBase = 0; kwBase < catList.length && tasks.length < estTasksNeeded; kwBase += kwGroupSize) {
+  const kwTotal = catList.length;
+  const cityTotal = matchedCities.length;
+  const cityStart = cityTotal > 1 ? ((Number(passOffset) || 0) * 3) % cityTotal : 0;
+  for (let kwBase = 0; kwBase < kwTotal && tasks.length < estTasksNeeded; kwBase += kwGroupSize) {
     const kwSlice = catList.slice(kwBase, kwBase + kwGroupSize);
-    for (let cIdx = 0; cIdx < matchedCities.length && tasks.length < estTasksNeeded; cIdx++) {
-      const c = matchedCities[cIdx];
+    for (let i = 0; i < cityTotal && tasks.length < estTasksNeeded; i++) {
+      const c = matchedCities[(cityStart + i) % cityTotal];
       for (const kw of kwSlice) {
         if (tasks.length >= estTasksNeeded) break;
         tasks.push({
