@@ -49,7 +49,10 @@ const CATEGORY_SYNONYM_GROUPS = [
 ];
 
 function correctQueryTypos(str = '') {
-  return String(str || '')
+  let s = String(str || '')
+    // Un-glue accidental double pastes like "dentel chennaidentel chennai"
+    .replace(/(chennai|coimbatore|madurai|salem|trichy|india|tamil\s*nadu|bengaluru|mumbai|delhi|hyderabad)(?=[a-z])/gi, '$1 ')
+    .replace(/([a-z])(chennai|coimbatore|madurai|salem|trichy|india|tamil\s*nadu|bengaluru|mumbai|delhi|hyderabad)/gi, '$1 $2')
     .replace(/\bdentel\b/gi, 'dental')
     .replace(/\bdentist\b/gi, 'dentist')
     .replace(/\bchenai\b|\bchenni\b/gi, 'chennai')
@@ -61,7 +64,20 @@ function correctQueryTypos(str = '') {
     .replace(/\bresturant\b|\brestuarant\b/gi, 'restaurant')
     .replace(/\bsaloon\b/gi, 'salon')
     .replace(/\bcollge\b|\bcollage\b/gi, 'college')
-    .replace(/\bscholl\b/gi, 'school');
+    .replace(/\bscholl\b/gi, 'school')
+    .replace(/\s+/g, ' ')
+    .trim();
+  // Deduplicate repeated tokens in accidental double pastes (preserving order)
+  const seenW = new Set();
+  const dedupWords = [];
+  for (const w of s.split(/\s+/)) {
+    const wl = w.toLowerCase();
+    if (!seenW.has(wl)) {
+      seenW.add(wl);
+      dedupWords.push(w);
+    }
+  }
+  return dedupWords.join(' ');
 }
 
 function expandSynonymsForQuery(kw = '') {

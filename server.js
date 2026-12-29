@@ -3308,17 +3308,23 @@ function getDisplayedLeads(overrides = {}) {
   let effCountry = overrides.countryCode !== undefined
     ? worldGeo.normalizeCountryCode(overrides.countryCode, 'ALL')
     : activeCountryCode;
-  if ((!effCountry || effCountry === 'ALL') && parsedNatural.countryCode) {
-    effCountry = parsedNatural.countryCode;
-  }
-  const reg = overrides.region !== undefined ? overrides.region : (activeAnalyzedRegion || 'ALL');
+  let reg = overrides.region !== undefined ? overrides.region : (activeAnalyzedRegion || 'ALL');
   let effState = overrides.stateFilter !== undefined ? overrides.stateFilter : activeStateFilter;
-  if ((!effState || effState === 'ALL') && parsedNatural.stateFilter) {
-    effState = parsedNatural.stateFilter;
-  }
   let effDistrict = overrides.districtFilter !== undefined ? overrides.districtFilter : activeDistrictFilter;
-  if ((!effDistrict || effDistrict === 'ALL') && parsedNatural.districtFilter) {
-    effDistrict = parsedNatural.districtFilter;
+
+  // When search text explicitly names a country/state/district (e.g. "dentel chennai"), override stale mismatched dropdowns (e.g. leftover Australia)
+  if (parsedNatural.countryCode && parsedNatural.countryCode !== effCountry) {
+    effCountry = parsedNatural.countryCode;
+    reg = parsedNatural.countryCode === 'IN' ? 'TN' : (parsedNatural.countryCode === 'AE' ? 'DUBAI' : parsedNatural.countryCode);
+    effState = parsedNatural.stateFilter || '';
+    effDistrict = parsedNatural.districtFilter || '';
+  } else {
+    if (parsedNatural.stateFilter && (!effState || effState === 'ALL' || effState.toLowerCase() !== parsedNatural.stateFilter.toLowerCase())) {
+      effState = parsedNatural.stateFilter;
+    }
+    if (parsedNatural.districtFilter && (!effDistrict || effDistrict === 'ALL' || effDistrict.toLowerCase() !== parsedNatural.districtFilter.toLowerCase())) {
+      effDistrict = parsedNatural.districtFilter;
+    }
   }
   const effCat = overrides.businessCategory !== undefined ? overrides.businessCategory : activeBusinessCategory;
   const effWeb = overrides.websiteFilter !== undefined ? overrides.websiteFilter : activeWebsiteFilter;
@@ -5121,6 +5127,18 @@ const server = http.createServer(async (req, res) => {
       }
       if (parsedUrl.searchParams.has('q')) {
         activeDistrictQuery = (parsedUrl.searchParams.get('q') || '').trim();
+        if (activeDistrictQuery) {
+          const pNat = geoPipeline.parseNaturalBusinessQuery(activeDistrictQuery);
+          if (pNat.countryCode && pNat.countryCode !== activeCountryCode) {
+            activeCountryCode = pNat.countryCode;
+            activeAnalyzedRegion = pNat.countryCode === 'IN' ? 'TN' : (pNat.countryCode === 'AE' ? 'DUBAI' : pNat.countryCode);
+            activeStateFilter = pNat.stateFilter || '';
+            activeDistrictFilter = pNat.districtFilter || '';
+          } else {
+            if (pNat.stateFilter) activeStateFilter = pNat.stateFilter;
+            if (pNat.districtFilter) activeDistrictFilter = pNat.districtFilter;
+          }
+        }
       }
       if (parsedUrl.searchParams.has('minRating')) {
         activeMinRating = Math.max(0, Math.min(5, parseFloat(parsedUrl.searchParams.get('minRating')) || 0));
