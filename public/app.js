@@ -1524,6 +1524,7 @@ function toggleFilterMenu(which, e) {
   closeAllFilterMenus();
   if (wasHidden) {
     if (which === 'state') {
+      syncCascadingMenuInitialSelection();
       renderStateMenuOptions();
       setTimeout(() => {
         const inp = document.getElementById('flt-state-search');
@@ -1701,25 +1702,33 @@ function getTierGroupsForActiveRegion() {
   }));
 }
 
+function syncCascadingMenuInitialSelection() {
+  const cur = selectedStateFilter || 'ALL';
+  const tierGroups = getTierGroupsForActiveRegion();
+  if (!cur || cur === 'ALL') return;
+  const tm = cur.match(/^TIER:([123])$/i);
+  if (tm) {
+    activeStateTierTab = tm[1];
+    activeMenuCityName = '';
+    return;
+  }
+  const curCityPart = cur.includes(',') ? cur.split(',').pop().trim() : cur;
+  for (const grp of tierGroups) {
+    const hit = (grp.cities || []).find(c => c.name === cur || c.name.split(',')[0].trim() === curCityPart);
+    if (hit) {
+      activeStateTierTab = String(grp.tier);
+      activeMenuCityName = hit.name;
+      return;
+    }
+  }
+}
+
 function renderStateMenuOptions() {
   const wrap = document.getElementById('flt-state-options');
   if (!wrap) return;
   const q = ((document.getElementById('flt-state-search') || {}).value || '').trim().toLowerCase();
   const cur = selectedStateFilter || 'ALL';
   const tierGroups = getTierGroupsForActiveRegion();
-
-  // If current selected state lives in a tier and user didn't switch tabs manually, sync initial view cleanly
-  if (!activeMenuCityName && cur && cur !== 'ALL' && !/^TIER:/i.test(cur)) {
-    const curCityPart = cur.includes(',') ? cur.split(',').pop().trim() : cur;
-    for (const grp of tierGroups) {
-      const hit = (grp.cities || []).find(c => c.name === cur || c.name.split(',')[0].trim() === curCityPart);
-      if (hit) {
-        activeStateTierTab = String(grp.tier);
-        activeMenuCityName = hit.name;
-        break;
-      }
-    }
-  }
   if (!activeStateTierTab || activeStateTierTab === 'ALL') activeStateTierTab = '1';
 
   // Column 1: Tiers
