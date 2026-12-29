@@ -422,7 +422,7 @@ function buildScanTasks({ countryCode = '', region = 'ALL', stateFilter = '', di
 
   let matchedPlaces = [];
   if (cc === 'ALL' && !cleanState && !cleanDistrict) {
-    for (const code of ['IN', 'AE', 'US', 'AU', 'GB', 'SG']) {
+    for (const code of ['IN', 'AE', 'US', 'AU', 'GB', 'SG', 'MY']) {
       const ds = worldGeo.getDistrictsForState(code, code === 'IN' ? 'Tamil Nadu' : (code === 'AE' ? 'Dubai' : '')).slice(0, 10);
       for (const d of ds) {
         matchedPlaces.push({
@@ -431,6 +431,33 @@ function buildScanTasks({ countryCode = '', region = 'ALL', stateFilter = '', di
           region: deriveTaskStorageRegion(code, d.stateName)
         });
       }
+    }
+  } else if (!cleanDistrict) {
+    const exLocs = worldGeo.getExhaustiveLocations({
+      countryCode: cc,
+      stateFilter: cleanState,
+      districtFilter: ''
+    });
+    for (const d of exLocs) {
+      matchedPlaces.push({
+        ...d,
+        region: deriveTaskStorageRegion(d.countryCode || cc, d.stateName || cleanState)
+      });
+    }
+    if (matchedPlaces.length === 0 && resolvedAnchor && resolvedAnchor.lat) {
+      const cName2 = worldGeo.getCountryDisplayName(cc);
+      matchedPlaces.push({
+        name: [cleanState, cName2 !== 'All Countries' ? cName2 : ''].filter(Boolean).join(', '),
+        shortDistrict: cleanState,
+        lat: resolvedAnchor.lat,
+        lon: resolvedAnchor.lon,
+        bbox: resolvedAnchor.bbox || worldGeo.computeGridBbox(resolvedAnchor.lat, resolvedAnchor.lon, 10.0),
+        gridCell: 4.5,
+        countryCode: cc === 'ALL' ? (resolvedAnchor.countryCode || 'IN') : cc,
+        countryName: cName2,
+        stateName: cleanState,
+        region: deriveTaskStorageRegion(cc, cleanState)
+      });
     }
   } else {
     const stObj = worldGeo.resolveStateObject(cc, cleanState);
@@ -479,7 +506,8 @@ function buildScanTasks({ countryCode = '', region = 'ALL', stateFilter = '', di
         shortDistrict: d.name,
         lat: d.lat,
         lon: d.lon,
-        bbox: d.bbox || worldGeo.computeGridBbox(d.lat, d.lon, cleanDistrict ? 7.5 : 9.0),
+        bbox: d.bbox || worldGeo.computeGridBbox(d.lat, d.lon, 13.0),
+        gridCell: 2.5,
         countryCode: d.countryCode || cc,
         countryName: cName !== 'All Countries' ? cName : worldGeo.getCountryDisplayName(d.countryCode),
         stateName: d.stateName || stateDisplay,
@@ -487,11 +515,12 @@ function buildScanTasks({ countryCode = '', region = 'ALL', stateFilter = '', di
       });
       for (const sub of (d.subAreas || [])) {
         matchedPlaces.push({
-          name: `${sub}, ${d.name}`,
+          name: `${sub}, ${d.name}${stateDisplay ? ', ' + stateDisplay : ''}`,
           shortDistrict: d.name,
           lat: d.lat,
           lon: d.lon,
-          bbox: worldGeo.computeGridBbox(d.lat, d.lon, 5.5),
+          bbox: worldGeo.computeGridBbox(d.lat, d.lon, 6.5),
+          gridCell: 2.5,
           countryCode: d.countryCode || cc,
           countryName: cName !== 'All Countries' ? cName : worldGeo.getCountryDisplayName(d.countryCode),
           stateName: d.stateName || stateDisplay,
@@ -506,7 +535,8 @@ function buildScanTasks({ countryCode = '', region = 'ALL', stateFilter = '', di
         shortDistrict: cleanDistrict || stateDisplay,
         lat: resolvedAnchor.lat,
         lon: resolvedAnchor.lon,
-        bbox: resolvedAnchor.bbox || worldGeo.computeGridBbox(resolvedAnchor.lat, resolvedAnchor.lon, 8.5),
+        bbox: resolvedAnchor.bbox || worldGeo.computeGridBbox(resolvedAnchor.lat, resolvedAnchor.lon, 12.0),
+        gridCell: 2.5,
         countryCode: cc === 'ALL' ? (resolvedAnchor.countryCode || 'IN') : cc,
         countryName: cName2,
         stateName: stateDisplay,
@@ -519,7 +549,8 @@ function buildScanTasks({ countryCode = '', region = 'ALL', stateFilter = '', di
     matchedPlaces = getCountryCities('TN').slice(0, 12).map((c) => ({
       ...c,
       shortDistrict: c.name,
-      bbox: worldGeo.computeGridBbox(c.lat, c.lon, 8.5),
+      bbox: worldGeo.computeGridBbox(c.lat, c.lon, 10.0),
+      gridCell: 4.5,
       countryCode: 'IN',
       countryName: 'India',
       stateName: 'Tamil Nadu'
@@ -532,20 +563,27 @@ function buildScanTasks({ countryCode = '', region = 'ALL', stateFilter = '', di
 
   const tasks = [];
   if (cleanSearch) {
-    for (const p of matchedPlaces.slice(0, cleanDistrict ? 6 : 16)) {
-      tasks.push({
-        query: `${cleanSearch} in ${p.name}`,
-        geo: `${p.lat},${p.lon}`,
-        gridBbox: p.bbox || '',
-        gridCell: 4.5,
-        city: p.shortDistrict || p.name,
-        districtName: p.shortDistrict || cleanDistrict || '',
-        stateName: p.stateName || cleanState || '',
-        countryCode: p.countryCode || cc,
-        countryName: p.countryName || '',
-        region: p.region || deriveTaskStorageRegion(p.countryCode || cc, p.stateName),
-        radius: 25000
-      });
+    const kwInfo = worldGeo.expandBusinessKeywordVariants(cleanSearch);
+    const searchKwList = (kwInfo.queries && kwInfo.queries.length) ? kwInfo.queries : [cleanSearch];
+    const maxTasks = 360;
+    for (const kw of searchKwList) {
+      for (const p of matchedPlaces) {
+        if (tasks.length >= maxTasks) break;
+        tasks.push({
+          query: `${kw} in ${p.name}`,
+          geo: `${p.lat},${p.lon}`,
+          gridBbox: p.bbox || worldGeo.computeGridBbox(p.lat, p.lon, cleanDistrict ? 10.0 : 9.0),
+          gridCell: p.gridCell || (cleanDistrict ? 2.5 : 4.5),
+          city: p.shortDistrict || p.name,
+          districtName: p.shortDistrict || cleanDistrict || '',
+          stateName: p.stateName || cleanState || '',
+          countryCode: p.countryCode || cc,
+          countryName: p.countryName || '',
+          region: p.region || deriveTaskStorageRegion(p.countryCode || cc, p.stateName),
+          radius: 25000
+        });
+      }
+      if (tasks.length >= maxTasks) break;
     }
     return tasks;
   }
@@ -819,11 +857,18 @@ function mapRawPlaceToCandidate(raw, taskRegion, fallbackCity, geoMeta = {}) {
   };
 }
 
-// 2nd Open-Source Engine: OpenStreetMap Overpass API POIs inside district bounding box (zero neighborhood missed!)
-function scrapeOverpassBusinessesBatch({ gridBbox = '', lat = 0, lon = 0, countryCode = 'IN', countryName = '', stateName = '', districtName = '', region = 'TN' } = {}) {
-  const bboxStr = gridBbox || worldGeo.computeGridBbox(lat, lon, 6.0);
+// 2nd Open-Source Engine: OpenStreetMap Overpass API POIs inside district bounding box (supports targeted business keyword!)
+function scrapeOverpassBusinessesBatch({ gridBbox = '', lat = 0, lon = 0, countryCode = 'IN', countryName = '', stateName = '', districtName = '', region = 'TN', searchQuery = '' } = {}) {
+  const bboxStr = gridBbox || worldGeo.computeGridBbox(lat, lon, 10.0);
   if (!bboxStr) return Promise.resolve([]);
-  const ql = `[out:json][timeout:14];(node["name"]["shop"](${bboxStr});way["name"]["shop"](${bboxStr});node["name"]["amenity"~"^(hospital|clinic|dentist|pharmacy|restaurant|cafe|bank|school|college|hotel|fuel|bakery|marketplace)$"](${bboxStr});node["name"]["office"](${bboxStr});node["name"]["tourism"~"^(hotel|resort|guest_house)$"](${bboxStr}););out center 250;`;
+  const kwInfo = worldGeo.expandBusinessKeywordVariants(searchQuery);
+  let ql;
+  if (kwInfo && kwInfo.overpassFilter) {
+    const clauses = kwInfo.overpassFilter.split('|').filter(Boolean).map((f) => `node${f}(${bboxStr});way${f}(${bboxStr});`).join('');
+    ql = `[out:json][timeout:10];(${clauses});out center 450;`;
+  } else {
+    ql = `[out:json][timeout:10];(node["name"]["shop"](${bboxStr});way["name"]["shop"](${bboxStr});node["name"]["amenity"~"^(hospital|clinic|dentist|pharmacy|restaurant|cafe|bank|school|college|hotel|fuel|bakery|marketplace)$"](${bboxStr});node["name"]["office"](${bboxStr});node["name"]["tourism"~"^(hotel|resort|guest_house)$"](${bboxStr}););out center 300;`;
+  }
 
   const tryEndpoint = (ep) => new Promise((resolve) => {
     const req = https.request(ep, {

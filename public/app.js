@@ -2037,8 +2037,8 @@ async function applyUnifiedFilters(patch = {}) {
       (selectedDistrictFilter && selectedDistrictFilter !== 'ALL');
     const isQualityFilterOff = !(selectedMinRating > 0 || selectedMinReviews > 0 || selectedHasEmail || selectedHasPhone);
     const curTotal = Number((appState && appState.counts && appState.counts.filteredTotal) || 0);
-    const locKey = `${selectedCountryCode || 'ALL'}|${selectedStateFilter || 'ALL'}|${selectedDistrictFilter || 'ALL'}`;
-    if (isGeoPick && hasSpecificGeo && isQualityFilterOff && curTotal === 0 && !autoScrapedLocKeys.has(locKey)) {
+    const locKey = `${selectedCountryCode || 'ALL'}|${selectedStateFilter || 'ALL'}|${selectedDistrictFilter || 'ALL'}|${selectedBusinessCategory || 'ALL'}|${(searchQuery || '').toLowerCase()}`;
+    if (isGeoPick && hasSpecificGeo && isQualityFilterOff && curTotal < 25 && !autoScrapedLocKeys.has(locKey)) {
       autoScrapedLocKeys.add(locKey);
       const gmRes = await fetch('/api/gmaps/analyze', {
         method: 'POST',
@@ -2050,7 +2050,7 @@ async function applyUnifiedFilters(patch = {}) {
           districtFilter: selectedDistrictFilter,
           businessCategory: selectedBusinessCategory,
           query: searchQuery,
-          targetCount: selectedGmapsTarget || 5000
+          targetCount: searchQuery ? 25000 : (selectedGmapsTarget || 5000)
         })
       }).then(r => r.ok ? r.json() : null).catch(() => null);
       if (gmRes && gmRes.job && gmRes.job.running) {
@@ -2245,7 +2245,7 @@ async function runDistrictSearch() {
           districtFilter: selectedDistrictFilter,
           businessCategory: selectedBusinessCategory,
           query: district,
-          targetCount: selectedGmapsTarget || 5000
+          targetCount: district ? 25000 : (selectedGmapsTarget || 5000)
         })
       }).then(r => r.ok ? r.json() : null).catch(() => null)
     ];
@@ -2321,8 +2321,8 @@ async function loadMoreRadar() {
       (selectedDistrictFilter && selectedDistrictFilter !== 'ALL');
     const isQualityFilterOff = !(selectedMinRating > 0 || selectedMinReviews > 0 || selectedHasEmail || selectedHasPhone);
     const curTotal = Number((appState && appState.counts && appState.counts.filteredTotal) || 0);
-    const locKey = `${selectedCountryCode || 'ALL'}|${selectedStateFilter || 'ALL'}|${selectedDistrictFilter || 'ALL'}`;
-    if (isGeoPick && hasSpecificGeo && isQualityFilterOff && curTotal === 0 && !autoScrapedLocKeys.has(locKey)) {
+    const locKey = `${selectedCountryCode || 'ALL'}|${selectedStateFilter || 'ALL'}|${selectedDistrictFilter || 'ALL'}|${selectedBusinessCategory || 'ALL'}|${(searchQuery || '').toLowerCase()}`;
+    if (isGeoPick && hasSpecificGeo && isQualityFilterOff && curTotal < 25 && !autoScrapedLocKeys.has(locKey)) {
       autoScrapedLocKeys.add(locKey);
       const gmRes = await fetch('/api/gmaps/analyze', {
         method: 'POST',
@@ -2334,7 +2334,7 @@ async function loadMoreRadar() {
           districtFilter: selectedDistrictFilter,
           businessCategory: selectedBusinessCategory,
           query: searchQuery,
-          targetCount: selectedGmapsTarget || 5000
+          targetCount: searchQuery ? 25000 : (selectedGmapsTarget || 5000)
         })
       }).then(r => r.ok ? r.json() : null).catch(() => null);
       if (gmRes && gmRes.job && gmRes.job.running) {

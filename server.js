@@ -3025,7 +3025,8 @@ async function runGmapsChunkTaskGroup(tasksChunk = [], jobId = '', jobOverpassDo
         countryName: geoMeta.countryName,
         stateName: geoMeta.stateName,
         districtName: geoMeta.districtName,
-        region: refTask.region
+        region: refTask.region,
+        searchQuery: gmapsJobState.query || ''
       }).then((osmList) => {
         if (!Array.isArray(osmList) || !osmList.length) return;
         let osmAdded = 0;
@@ -3076,7 +3077,7 @@ async function startGmapsBulkAnalyzeJob({ countryCode = 'ALL', region = 'ALL', s
 
   // Immediately abort & kill any superseded scraper job so new Country/State/District never mixes with old batches!
   const jobId = `gmaps_${Date.now()}`;
-  const effTarget = Math.max(50, Math.min(5000, parseInt(targetCount, 10) || 5000));
+  const effTarget = Math.max(50, Math.min(25000, parseInt(targetCount, 10) || 25000));
   const effCc = worldGeo.normalizeCountryCode(countryCode || region, 'ALL');
   if (gmapsJobState.running) {
     gmapsJobState.stopRequested = true;
@@ -3125,7 +3126,7 @@ async function startGmapsBulkAnalyzeJob({ countryCode = 'ALL', region = 'ALL', s
     // First 4 single-query starter chunks finish in ~3-5s in parallel!
     const starterCount = Math.min(4, tasks.length);
     for (let s = 0; s < starterCount; s++) chunks.push([tasks[s]]);
-    const chunkSize = (districtFilter && districtFilter !== 'ALL') ? 2 : 3;
+    const chunkSize = (query || (districtFilter && districtFilter !== 'ALL')) ? 1 : 3;
     for (let i = starterCount; i < tasks.length; i += chunkSize) {
       chunks.push(tasks.slice(i, i + chunkSize));
     }
@@ -3297,11 +3298,12 @@ function getDisplayedLeads(overrides = {}) {
     const stObj = worldGeo.resolveStateObject(effCountry !== 'ALL' ? effCountry : 'ALL', effState);
     const stLow = (stObj ? stObj.name : effState).toLowerCase().trim();
     const stCodeLow = (stObj ? stObj.code : '').toLowerCase();
+    const stWordRe = new RegExp(`\\b${stLow.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
     list = list.filter((item) => {
       const g = worldGeo.deriveLeadGeo(item);
       if (g.stateName && (g.stateName.toLowerCase() === stLow || g.stateName.toLowerCase().includes(stLow))) return true;
-      const hay = `${item.stateName || ''} ${item.district || ''} ${item.city || ''}`.toLowerCase();
-      if (hay.includes(stLow)) return true;
+      const hay = `${item.stateName || ''} ${item.district || ''} ${item.city || ''}`;
+      if (stWordRe.test(hay)) return true;
       if (stCodeLow && stCodeLow.length === 2 && new RegExp(`,\\s*${stCodeLow}\\b`, 'i').test(hay)) return true;
       return false;
     });
@@ -3342,11 +3344,13 @@ function getDisplayedLeads(overrides = {}) {
     );
   }
 
-  // 3. Free-text Search query (matches business name, city, district, category, website domain, or email)
+  // 3. Free-text Search query (supports typo stem + synonyms like dentel->dental/dentist, matching ALL businesses)
   if (effQuery) {
-    const dq = effQuery.toLowerCase().trim();
+    const kwInfo = worldGeo.expandBusinessKeywordVariants(effQuery);
+    const dq = (kwInfo.normalized || effQuery).toLowerCase().trim();
     const dqClean = dq.replace(/[.\-_]+/g, ' ').replace(/\s+/g, ' ').trim();
     const dqTokens = dqClean.split(' ').filter((t) => t.length >= 2 && !/^(the|and|for|in|at|of|official|website)$/.test(t));
+    const synTokens = (kwInfo.matchTokens && kwInfo.matchTokens.length > 1) ? kwInfo.matchTokens : [];
     const isWholeRegionWord = /^(tamil\s*nadu|tamilnadu|tamizhnadu|tn|india|united\s*states|usa|us|dubai|db|uae|australia|aus|au|all)$/i.test(dq);
     if (!isWholeRegionWord) {
       list = list.filter((item) => {
@@ -3356,6 +3360,7 @@ function getDisplayedLeads(overrides = {}) {
         if (hay.includes(dq)) return true;
         const hayClean = hay.replace(/[.\-_]+/g, ' ').replace(/\s+/g, ' ');
         if (dqClean && hayClean.includes(dqClean)) return true;
+        if (synTokens.length && synTokens.some((st) => hayClean.includes(st))) return true;
         if (dqTokens.length >= 2) {
           return dqTokens.every((tok) => hayClean.includes(tok));
         }
@@ -4064,7 +4069,8 @@ const server = http.createServer(async (req, res) => {
     const districtFilter = typeof body.districtFilter === 'string' ? (body.districtFilter === 'ALL' ? '' : body.districtFilter.trim()) : activeDistrictFilter;
     const businessCategory = typeof body.businessCategory === 'string' ? (body.businessCategory.trim() || 'ALL') : activeBusinessCategory;
     const query = typeof body.query === 'string' ? body.query.trim() : activeDistrictQuery;
-    const targetCount = Math.max(50, Math.min(5000, parseInt(body.targetCount || activeGmapsTarget || 5000, 10) || 5000));
+    const defaultTgt = query ? 25000 : (activeGmapsTarget || 5000);
+    const targetCount = Math.max(50, Math.min(25000, parseInt(body.targetCount || defaultTgt, 10) || defaultTgt));
 
     activeCountryCode = countryCode;
     activeAnalyzedRegion = region;

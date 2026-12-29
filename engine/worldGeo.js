@@ -7,7 +7,7 @@ const PINNED_COUNTRY_CODES = [
 
 // Official 38 Districts of Tamil Nadu + Key Industrial / Commercial Hubs with precise center lat/lon
 const TN_OFFICIAL_DISTRICTS = [
-  { name: 'Chennai', lat: 13.0827, lon: 80.2707, subAreas: ['T. Nagar', 'Anna Nagar', 'Adyar', 'Velachery', 'Guindy', 'Ambattur', 'Porur', 'Tambaram', 'OMR', 'Mylapore'] },
+  { name: 'Chennai', lat: 13.0827, lon: 80.2707, subAreas: ['T. Nagar', 'Anna Nagar', 'Adyar', 'Velachery', 'Guindy', 'Ambattur', 'Porur', 'Tambaram', 'OMR', 'Mylapore', 'Chromepet', 'Sholinganallur', 'Perambur', 'Thiruvanmiyur', 'Kilpauk', 'Vadapalani', 'Kodambakkam', 'Egmore', 'Royapettah', 'Alwarpet', 'Mogappair', 'Madhavaram'] },
   { name: 'Coimbatore', lat: 11.0168, lon: 76.9558, subAreas: ['RS Puram', 'Gandhipuram', 'Peelamedu', 'Saibaba Colony', 'Race Course', 'Saravanampatti', 'Pollachi'] },
   { name: 'Madurai', lat: 9.9252, lon: 78.1198, subAreas: ['Anna Nagar', 'KK Nagar', 'Simmakkal', 'Goripalayam', 'Thiruparankundram'] },
   { name: 'Tiruchirappalli', lat: 10.7905, lon: 78.7047, subAreas: ['Thillai Nagar', 'Cantonment', 'Srirangam', 'Woraiyur', 'KK Nagar'] },
@@ -310,7 +310,8 @@ function deriveLeadGeo(item = {}) {
     const low = `${dist} ${city}`.toLowerCase();
     let matchedSt = 'Tamil Nadu';
     for (const st of (State.getStatesOfCountry('IN') || [])) {
-      if (low.includes(st.name.toLowerCase())) {
+      const escSt = st.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (new RegExp(`\\b${escSt}\\b`, 'i').test(low)) {
         matchedSt = st.name;
         break;
       }
@@ -452,6 +453,147 @@ function geocodePlaceNominatim(placeQuery) {
   });
 }
 
+// Exhaustive non-truncated locations covering Country (every State!), State (every District!), or District (every Sub-Area!)
+function getExhaustiveLocations({ countryCode = 'ALL', stateFilter = '', districtFilter = '' } = {}) {
+  const cc = normalizeCountryCode(countryCode, 'ALL');
+  const stClean = String(stateFilter || '').replace(/^ALL$/i, '').trim();
+  const distClean = String(districtFilter || '').replace(/^ALL$/i, '').trim();
+
+  if (cc !== 'ALL' && !stClean && !distClean) {
+    // Whole-Country Sweep: collect major cities/hubs from EVERY state/province in the country!
+    const states = getStatesForCountry(cc);
+    const cname = getCountryDisplayName(cc);
+    const out = [];
+    const seen = new Set();
+    const maxPerState = states.length > 20 ? 3 : 5;
+    for (const st of states) {
+      const dists = getDistrictsForState(cc, st.name);
+      let picked = 0;
+      for (const d of dists) {
+        if (!d.lat || !d.lon) continue;
+        const k = `${d.name.toLowerCase()}|${st.code}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        out.push({
+          name: `${d.name}, ${st.name}, ${cname}`,
+          shortDistrict: d.name,
+          stateName: st.name,
+          countryCode: cc,
+          countryName: cname,
+          lat: d.lat,
+          lon: d.lon,
+          bbox: computeGridBbox(d.lat, d.lon, 10.0),
+          gridCell: 5.0
+        });
+        picked++;
+        if (picked >= maxPerState) break;
+      }
+      if (picked === 0 && st.lat && st.lon) {
+        out.push({
+          name: `${st.name}, ${cname}`,
+          shortDistrict: st.name,
+          stateName: st.name,
+          countryCode: cc,
+          countryName: cname,
+          lat: st.lat,
+          lon: st.lon,
+          bbox: computeGridBbox(st.lat, st.lon, 12.0),
+          gridCell: 5.5
+        });
+      }
+    }
+    return out;
+  }
+
+  if (stClean && !distClean) {
+    // Whole-State Sweep: ALL districts/cities in that state (38 districts in TN, etc.)
+    const stObj = resolveStateObject(cc, stClean);
+    const stDisplay = stObj ? stObj.name : stClean;
+    const effCc = stObj ? stObj.countryCode : cc;
+    const cname = getCountryDisplayName(effCc);
+    const dists = getDistrictsForState(effCc, stDisplay);
+    const out = [];
+    const seen = new Set();
+    for (const d of dists) {
+      if (!d.lat || !d.lon) continue;
+      const k = d.name.toLowerCase();
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push({
+        name: [d.name, stDisplay, cname !== 'All Countries' ? cname : ''].filter(Boolean).join(', '),
+        shortDistrict: d.name,
+        stateName: stDisplay,
+        countryCode: effCc,
+        countryName: cname !== 'All Countries' ? cname : '',
+        lat: d.lat,
+        lon: d.lon,
+        bbox: computeGridBbox(d.lat, d.lon, 9.0),
+        gridCell: 4.5,
+        subAreas: d.subAreas || []
+      });
+      if (out.length >= 90) break;
+    }
+    return out;
+  }
+
+  return [];
+}
+
+// Normalize typos (e.g. dentel -> dental) & generate rich keyword variants + Overpass filter for zero-miss discovery
+function expandBusinessKeywordVariants(rawQuery = '') {
+  let q = String(rawQuery || '').trim();
+  if (!q) return { normalized: '', queries: [], matchTokens: [], overpassFilter: '' };
+  q = q
+    .replace(/\bdentel\b/gi, 'dental')
+    .replace(/\bhosptal\b/gi, 'hospital')
+    .replace(/\bjewlery\b|\bjewellry\b/gi, 'jewellery')
+    .replace(/\bresturant\b|\brestuarant\b/gi, 'restaurant')
+    .replace(/\bsaloon\b/gi, 'salon')
+    .replace(/\bcollge\b|\bcollage\b/gi, 'college')
+    .replace(/\bscholl\b/gi, 'school');
+  const low = q.toLowerCase();
+
+  if (/\b(dental|dentist|orthodont)\b/i.test(low)) {
+    return {
+      normalized: 'dental',
+      queries: ['dental clinic', 'dentist', 'dental hospital'],
+      matchTokens: ['dental', 'dentist', 'orthodont', 'implant', 'endodont', 'tooth', 'oral care'],
+      overpassFilter: '["amenity"="dentist"]["name"]|["healthcare"="dentist"]["name"]|["name"~"dental|dentist|orthodont|tooth",i]'
+    };
+  }
+  if (/\b(hospital|clinic|medical|eye|fertility|nursing)\b/i.test(low) && !/dental/i.test(low)) {
+    return {
+      normalized: q,
+      queries: [q, `${q} clinic`, `${q} hospital`].filter((v, i, a) => a.indexOf(v) === i).slice(0, 3),
+      matchTokens: [low, 'hospital', 'clinic', 'medical', 'healthcare'],
+      overpassFilter: `["amenity"~"hospital|clinic|doctors"]["name"]|["healthcare"]["name"]|["name"~"${low.replace(/"/g, '')}",i]`
+    };
+  }
+  if (/\b(jewel|gold|diamond|silk|saree)\b/i.test(low)) {
+    return {
+      normalized: q,
+      queries: [q, `${q} showroom`, `${q} shop`].slice(0, 3),
+      matchTokens: [low, 'jewel', 'gold', 'diamond', 'saree', 'silks'],
+      overpassFilter: `["shop"~"jewelry|clothes|fashion|boutique"]["name"]|["name"~"${low.replace(/"/g, '')}",i]`
+    };
+  }
+  if (/\b(bakery|sweet|cake|tea|coffee|cafe|restaurant|hotel|biryani)\b/i.test(low)) {
+    return {
+      normalized: q,
+      queries: [q, `${q} shop`].slice(0, 2),
+      matchTokens: [low],
+      overpassFilter: `["amenity"~"restaurant|cafe|fast_food"]["name"]|["shop"~"bakery|confectionery|tea|coffee|pastry"]["name"]|["tourism"~"hotel|resort"]["name"]|["name"~"${low.replace(/"/g, '')}",i]`
+    };
+  }
+  const safeRe = low.replace(/[^a-z0-9\s]/gi, '').trim().replace(/\s+/g, '|') || low;
+  return {
+    normalized: q,
+    queries: [q, `${q} services`].slice(0, 2),
+    matchTokens: low.split(/\s+/).filter((t) => t.length >= 2),
+    overpassFilter: `["name"~"${safeRe}",i]`
+  };
+}
+
 module.exports = {
   TN_OFFICIAL_DISTRICTS,
   DUBAI_ZONES,
@@ -461,6 +603,8 @@ module.exports = {
   getStatesForCountry,
   resolveStateObject,
   getDistrictsForState,
+  getExhaustiveLocations,
+  expandBusinessKeywordVariants,
   deriveLeadGeo,
   computeGridBbox,
   geocodePlaceNominatim
