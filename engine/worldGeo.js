@@ -307,10 +307,18 @@ function deriveLeadGeo(item = {}) {
   const dist = String(item.district || '').trim();
 
   if (reg === 'TN' || reg === 'IN') {
+    const low = `${dist} ${city}`.toLowerCase();
+    let matchedSt = 'Tamil Nadu';
+    for (const st of (State.getStatesOfCountry('IN') || [])) {
+      if (low.includes(st.name.toLowerCase())) {
+        matchedSt = st.name;
+        break;
+      }
+    }
     return {
       countryCode: 'IN',
       countryName: 'India',
-      stateName: 'Tamil Nadu',
+      stateName: item.stateName || matchedSt,
       districtName: dist || city.split(',')[0].trim() || 'Tamil Nadu'
     };
   }
@@ -330,22 +338,62 @@ function deriveLeadGeo(item = {}) {
     };
   }
   if (reg === 'US') {
-    const m = `${dist} ${city}`.match(/,\s*([A-Z]{2})\b/);
-    const st = (m && US_ABBR_TO_NAME[m[1]]) ? US_ABBR_TO_NAME[m[1]] : 'Texas';
+    const hay = `${dist} ${city}`;
+    const low = hay.toLowerCase();
+    let st = '';
+    for (const fullName of Object.values(US_ABBR_TO_NAME)) {
+      if (low.includes(fullName.toLowerCase())) { st = fullName; break; }
+    }
+    if (!st) {
+      const m = hay.match(/(?:,\s*|\s+)([A-Z]{2})(?:\s+\d{5})?\b/);
+      if (m && US_ABBR_TO_NAME[m[1]]) st = US_ABBR_TO_NAME[m[1]];
+    }
+    if (!st) {
+      if (/chicago/i.test(low)) st = 'Illinois';
+      else if (/dallas|houston|austin|san antonio/i.test(low)) st = 'Texas';
+      else if (/miami|tampa|orlando/i.test(low)) st = 'Florida';
+      else if (/atlanta/i.test(low)) st = 'Georgia';
+      else if (/phoenix|scottsdale|tempe/i.test(low)) st = 'Arizona';
+      else if (/charlotte/i.test(low)) st = 'North Carolina';
+      else if (/denver/i.test(low)) st = 'Colorado';
+      else if (/nashville/i.test(low)) st = 'Tennessee';
+      else if (/columbus|cleveland/i.test(low)) st = 'Ohio';
+      else if (/philadelphia|pittsburgh/i.test(low)) st = 'Pennsylvania';
+      else if (/los angeles|san francisco|san diego/i.test(low)) st = 'California';
+      else if (/new york|brooklyn|manhattan/i.test(low)) st = 'New York';
+    }
     return {
       countryCode: 'US',
       countryName: 'United States',
-      stateName: st,
+      stateName: st || '',
       districtName: dist || city.split(',')[0].trim()
     };
   }
   if (reg === 'AU') {
-    const m = `${dist} ${city}`.match(/,\s*(NSW|VIC|QLD|WA|SA|TAS|ACT|NT)\b/i);
-    const st = (m && AU_ABBR_TO_NAME[m[1].toUpperCase()]) ? AU_ABBR_TO_NAME[m[1].toUpperCase()] : 'New South Wales';
+    const hay = `${dist} ${city}`;
+    const low = hay.toLowerCase();
+    let st = '';
+    for (const fullName of Object.values(AU_ABBR_TO_NAME)) {
+      if (low.includes(fullName.toLowerCase())) { st = fullName; break; }
+    }
+    if (!st) {
+      const m = hay.match(/(?:,\s*|\s+)(NSW|VIC|QLD|WA|SA|TAS|ACT|NT)\b/i);
+      if (m && AU_ABBR_TO_NAME[m[1].toUpperCase()]) st = AU_ABBR_TO_NAME[m[1].toUpperCase()];
+    }
+    if (!st) {
+      if (/sydney|parramatta|newcastle|wollongong/i.test(low)) st = 'New South Wales';
+      else if (/melbourne|geelong|ballarat|bendigo|dandenong/i.test(low)) st = 'Victoria';
+      else if (/brisbane|gold coast|sunshine coast|townsville|cairns/i.test(low)) st = 'Queensland';
+      else if (/perth|fremantle|joondalup/i.test(low)) st = 'Western Australia';
+      else if (/adelaide|glenelg|mount gambier/i.test(low)) st = 'South Australia';
+      else if (/hobart|launceston/i.test(low)) st = 'Tasmania';
+      else if (/canberra/i.test(low)) st = 'Australian Capital Territory';
+      else if (/darwin/i.test(low)) st = 'Northern Territory';
+    }
     return {
       countryCode: 'AU',
       countryName: 'Australia',
-      stateName: st,
+      stateName: st || '',
       districtName: dist || city.split(',')[0].trim()
     };
   }

@@ -3814,7 +3814,13 @@ function renderRadar() {
     const aTot = Number((appState && appState.counts && appState.counts.analyzedTotal) ?? fTot);
     const startIdx = fTot > 0 ? ((pag.page - 1) * pag.pageSize + 1) : 0;
     const endIdx = Math.min(fTot, (pag.page - 1) * pag.pageSize + leads.length);
-    cntEl.textContent = `Showing ${startIdx.toLocaleString('en-US')}–${endIdx.toLocaleString('en-US')} of ${fTot.toLocaleString('en-US')} businesses (${aTot.toLocaleString('en-US')} Google Maps scraped)`;
+    const scopeParts = [
+      activeDistrict || '',
+      activeState || '',
+      (activeCountry !== 'ALL' && cObj && cObj.name) ? cObj.name : ''
+    ].filter(Boolean);
+    const scopeText = scopeParts.length ? ` in ${scopeParts.join(', ')}` : ` (${aTot.toLocaleString('en-US')} total world pool)`;
+    cntEl.textContent = `Showing ${startIdx.toLocaleString('en-US')}–${endIdx.toLocaleString('en-US')} of ${fTot.toLocaleString('en-US')} businesses${scopeText}`;
   }
 
   const gJob = appState && appState.gmapsJob;
@@ -3858,7 +3864,18 @@ function renderRadar() {
 
   if (leads.length === 0) {
     if (moreWrap) moreWrap.classList.add('hidden');
-    listEl.innerHTML = `<p class="empty-muted" style="padding:14px 4px;">No businesses match this filter.</p>`;
+    const locLabel = [
+      activeDistrict || '',
+      activeState || '',
+      (activeCountry !== 'ALL' && cObj && cObj.name) ? cObj.name : ''
+    ].filter(Boolean).join(', ') || 'this selection';
+    listEl.innerHTML = `
+      <div style="padding:26px 16px;text-align:center;border:1px dashed var(--border);border-radius:12px;background:var(--bg-soft,#f8fafc);">
+        <div style="font-size:0.92rem;font-weight:700;margin-bottom:6px;">No businesses scraped yet for ${escapeHtml(locLabel)}</div>
+        <div style="font-size:0.78rem;opacity:0.72;margin-bottom:14px;">Select Country / State / District and click <strong>Analyze</strong> to scrape live via Google Maps Scraper + OpenStreetMap Overpass.</div>
+        <button type="button" class="btn-green" style="height:36px;padding:0 18px;font-size:0.82rem;" onclick="runDistrictSearch()">⚡ Scrape ${escapeHtml(locLabel)} Now</button>
+      </div>
+    `;
     return;
   }
 
