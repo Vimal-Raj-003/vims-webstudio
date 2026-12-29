@@ -1441,6 +1441,7 @@ let selectedHasEmail = false;
 let selectedHasPhone = false;
 let selectedGmapsTarget = 5000;
 let radarPage = 1;
+let radarPageSize = 5000;
 let gmapsPollTimer = null;
 
 function normalizeClientRegion(raw) {
@@ -1966,6 +1967,8 @@ function changeRadarPage(delta) {
   const next = Math.max(1, Math.min(totalPages, radarPage + delta));
   if (next !== radarPage) {
     radarPage = next;
+    const listEl = document.getElementById('radar-list');
+    if (listEl) listEl.scrollTop = 0;
     fetchState();
   }
 }
@@ -3222,7 +3225,7 @@ async function fetchState() {
   try {
     const qs = new URLSearchParams({
       page: String(radarPage || 1),
-      pageSize: '200',
+      pageSize: String(radarPageSize || 5000),
       activeId: activeLeadId || '',
       _t: String(Date.now())
     });
@@ -3700,7 +3703,15 @@ function renderRadar() {
     return;
   }
 
-  if (moreWrap) moreWrap.classList.remove('hidden');
+  if (moreWrap) {
+    const moreBtn = document.getElementById('btn-discover-more');
+    if (pag.page < pag.totalPages) {
+      moreWrap.classList.remove('hidden');
+      if (moreBtn) moreBtn.textContent = `Next ${Number(pag.pageSize || 5000).toLocaleString('en-US')} Businesses (Page ${pag.page + 1} / ${pag.totalPages}) ▶`;
+    } else {
+      moreWrap.classList.add('hidden');
+    }
+  }
 
   const headerHtml = `
     <div class="flat-line-header">

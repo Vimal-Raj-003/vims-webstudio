@@ -4694,7 +4694,7 @@ const server = http.createServer(async (req, res) => {
     ensureAllRegionsSeeded();
 
     const page = Math.max(1, parseInt(parsedUrl.searchParams.get('page') || '1', 10) || 1);
-    const pageSize = Math.max(50, Math.min(500, parseInt(parsedUrl.searchParams.get('pageSize') || '200', 10) || 200));
+    const pageSize = Math.max(50, Math.min(5000, parseInt(parsedUrl.searchParams.get('pageSize') || '5000', 10) || 5000));
 
     const { runThreeAgentAnalyzeBatch, BUSINESS_FILTER_CATEGORIES } = require('./engine/vimsJudgeAndSeoEngine');
     const allTracked = getAllTrackedLeads();
