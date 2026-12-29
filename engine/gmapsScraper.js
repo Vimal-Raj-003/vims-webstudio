@@ -557,9 +557,11 @@ function buildScanTasks({ countryCode = '', region = 'ALL', stateFilter = '', di
     }));
   }
 
-  const catList = CATEGORY_KEYWORDS[businessCategory] || (
+  const rawCatList = CATEGORY_KEYWORDS[businessCategory] || (
     businessCategory && businessCategory !== 'ALL' ? [businessCategory.toLowerCase()] : CATEGORY_KEYWORDS.ALL
   );
+  const isSouthAsia = ['IN', 'MY', 'SG', 'LK'].includes(cc);
+  const catList = isSouthAsia ? rawCatList : rawCatList.map((k) => (k === 'silk sarees' ? 'fashion boutiques' : k));
 
   const tasks = [];
   if (cleanSearch) {

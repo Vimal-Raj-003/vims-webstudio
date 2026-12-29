@@ -453,53 +453,92 @@ function geocodePlaceNominatim(placeQuery) {
   });
 }
 
-// Exhaustive non-truncated locations covering Country (every State!), State (every District!), or District (every Sub-Area!)
+const WORLD_MAJOR_HUBS = {
+  DE: ['Berlin', 'Munich', 'Hamburg', 'Cologne', 'Frankfurt am Main', 'Stuttgart', 'Düsseldorf', 'Dortmund', 'Essen', 'Leipzig', 'Bremen', 'Dresden', 'Hanover', 'Nuremberg'],
+  GB: ['London', 'Manchester', 'Birmingham', 'Leeds', 'Glasgow', 'Liverpool', 'Bristol', 'Edinburgh', 'Sheffield', 'Cardiff', 'Belfast'],
+  FR: ['Paris', 'Marseille', 'Lyon', 'Toulouse', 'Nice', 'Nantes', 'Strasbourg', 'Montpellier', 'Bordeaux', 'Lille'],
+  CA: ['Toronto', 'Montreal', 'Vancouver', 'Calgary', 'Edmonton', 'Ottawa', 'Winnipeg', 'Quebec City', 'Mississauga'],
+  MY: ['Kuala Lumpur', 'George Town', 'Ipoh', 'Shah Alam', 'Petaling Jaya', 'Johor Bahru', 'Kota Bharu', 'Kuching', 'Kota Kinabalu', 'Melaka'],
+  SG: ['Singapore', 'Jurong East', 'Tampines', 'Woodlands', 'Punggol'],
+  SA: ['Riyadh', 'Jeddah', 'Dammam', 'Mecca', 'Medina', 'Khobar', 'Abha'],
+  QA: ['Doha', 'Al Wakrah', 'Al Khor'],
+  OM: ['Muscat', 'Salalah', 'Sohar', 'Nizwa'],
+  IN: ['Mumbai', 'New Delhi', 'Delhi', 'Bengaluru', 'Hyderabad', 'Chennai', 'Kolkata', 'Pune', 'Ahmedabad', 'Jaipur', 'Kochi', 'Thiruvananthapuram', 'Coimbatore', 'Madurai', 'Surat', 'Lucknow', 'Chandigarh', 'Indore', 'Bhopal', 'Nagpur', 'Visakhapatnam', 'Patna', 'Bhubaneswar', 'Guwahati'],
+  US: ['New York', 'Los Angeles', 'Chicago', 'Houston', 'Phoenix', 'Philadelphia', 'San Antonio', 'San Diego', 'Dallas', 'Austin', 'Miami', 'Atlanta', 'Seattle', 'Denver', 'Boston', 'Indianapolis'],
+  AE: ['Dubai', 'Abu Dhabi', 'Sharjah', 'Ajman', 'Al Ain', 'Ras Al Khaimah'],
+  AU: ['Sydney', 'Melbourne', 'Brisbane', 'Perth', 'Adelaide', 'Gold Coast', 'Canberra', 'Hobart']
+};
+
+// Exhaustive non-truncated locations covering Country (major hubs + every State round-robin!), State (every District!), or District (every Sub-Area!)
 function getExhaustiveLocations({ countryCode = 'ALL', stateFilter = '', districtFilter = '' } = {}) {
   const cc = normalizeCountryCode(countryCode, 'ALL');
   const stClean = String(stateFilter || '').replace(/^ALL$/i, '').trim();
   const distClean = String(districtFilter || '').replace(/^ALL$/i, '').trim();
 
   if (cc !== 'ALL' && !stClean && !distClean) {
-    // Whole-Country Sweep: collect major cities/hubs from EVERY state/province in the country!
+    // Whole-Country Sweep: prioritize major commercial hubs FIRST, then round-robin across EVERY state!
     const states = getStatesForCountry(cc);
     const cname = getCountryDisplayName(cc);
     const out = [];
     const seen = new Set();
+    const hubsSet = new Set((WORLD_MAJOR_HUBS[cc] || []).map((x) => x.toLowerCase()));
+    const byState = [];
     const maxPerState = states.length > 20 ? 3 : 5;
+
     for (const st of states) {
       const dists = getDistrictsForState(cc, st.name).filter((d) => d && d.lat && d.lon);
-      let picked = 0;
+      const stateList = [];
+      // 1) Pick major hubs in this state first
+      for (const d of dists) {
+        if (hubsSet.has(d.name.toLowerCase())) {
+          const k = `${d.name.toLowerCase()}|${st.code}`;
+          if (!seen.has(k)) {
+            seen.add(k);
+            stateList.push(d);
+          }
+        }
+      }
+      // 2) Fill remaining slots evenly distributed across this state
       const step = dists.length > maxPerState ? Math.max(1, Math.floor(dists.length / maxPerState)) : 1;
-      for (let idx = 0; idx < dists.length && picked < maxPerState; idx += step) {
+      for (let idx = 0; idx < dists.length && stateList.length < maxPerState; idx += step) {
         const d = dists[idx];
         const k = `${d.name.toLowerCase()}|${st.code}`;
         if (seen.has(k)) continue;
         seen.add(k);
-        out.push({
-          name: `${d.name}, ${st.name}, ${cname}`,
+        stateList.push(d);
+      }
+      if (stateList.length === 0 && st.lat && st.lon) {
+        stateList.push({ name: st.name, lat: st.lat, lon: st.lon });
+      }
+      if (stateList.length) byState.push({ st, list: stateList });
+    }
+
+    // Put major-hub states at front, then round-robin 1 city per state per pass so every state is hit fast!
+    const hubItems = [];
+    const restByState = byState.map((grp) => {
+      const rem = [];
+      for (const d of grp.list) {
+        const entry = {
+          name: `${d.name}, ${grp.st.name}, ${cname}`,
           shortDistrict: d.name,
-          stateName: st.name,
+          stateName: grp.st.name,
           countryCode: cc,
           countryName: cname,
           lat: d.lat,
           lon: d.lon,
           bbox: computeGridBbox(d.lat, d.lon, 10.0),
           gridCell: 5.0
-        });
-        picked++;
+        };
+        if (hubsSet.has(d.name.toLowerCase())) hubItems.push(entry);
+        else rem.push(entry);
       }
-      if (picked === 0 && st.lat && st.lon) {
-        out.push({
-          name: `${st.name}, ${cname}`,
-          shortDistrict: st.name,
-          stateName: st.name,
-          countryCode: cc,
-          countryName: cname,
-          lat: st.lat,
-          lon: st.lon,
-          bbox: computeGridBbox(st.lat, st.lon, 12.0),
-          gridCell: 5.5
-        });
+      return rem;
+    });
+
+    out.push(...hubItems);
+    for (let round = 0; round < maxPerState; round++) {
+      for (const rem of restByState) {
+        if (rem[round]) out.push(rem[round]);
       }
     }
     return out;
