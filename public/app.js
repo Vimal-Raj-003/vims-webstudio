@@ -2028,6 +2028,13 @@ async function runDistrictSearch() {
   const region = selectedRadarRegion || (appState && appState.activeAnalyzedRegion) || 'ALL';
   const btn = document.getElementById('btn-district-search');
   radarPage = 1;
+  // Reset Filter checks on fresh Analyze so ALL scraped businesses (up to 5,000+) show first; user narrows via Filter later!
+  selectedWebsiteFilter = 'ALL';
+  selectedMinRating = 0;
+  selectedMinReviews = 0;
+  selectedHasEmail = false;
+  selectedHasPhone = false;
+  syncAdvancedFilterPopoverInputs();
   if (btn) {
     btn.disabled = true;
     btn.textContent = 'Analyzing...';
@@ -2051,7 +2058,7 @@ async function runDistrictSearch() {
       }).then(r => r.ok ? r.json() : null).catch(() => null)
     ];
 
-    if (looksSpecificEntity || district) {
+    if (looksSpecificEntity) {
       tasks.push(
         fetch('/api/search-district', {
           method: 'POST',

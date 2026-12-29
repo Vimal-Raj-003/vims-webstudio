@@ -2016,6 +2016,7 @@ function seedRealVerifiedCompanies(regionCode) {
       region: regionCode,
       regionLabel: regionCode === 'TN' ? 'Tamil Nadu' : 'United States',
       sourceEngine: item.sourceEngine || '',
+    _gmapsJobId: item._gmapsJobId || '',
     verified: true,
       proofBadge: item.proofBadge,
       mapsUrl: item.mapsUrl,
@@ -2872,15 +2873,17 @@ async function runBackgroundWebsiteEmailSweep() {
   try {
     const batch = [];
     for (const rk of ['TN', 'DUBAI', 'AU', 'US']) {
-      for (const l of (REGION_LISTS[rk] || [])) {
+      const arr = REGION_LISTS[rk] || [];
+      for (let i = arr.length - 1; i >= 0; i--) {
+        const l = arr[i];
         if (!l || l._emailSwept || l.websiteDeveloped) continue;
         if (!l.hasWebsite || !/^https?:\/\//i.test(l.oldWebsiteUrl || '')) continue;
         const em = String(l.email || '').trim();
         if (em.includes('@') && !/^contact form/i.test(em)) continue;
         batch.push(l);
-        if (batch.length >= 24) break;
+        if (batch.length >= 30) break;
       }
-      if (batch.length >= 24) break;
+      if (batch.length >= 30) break;
     }
     if (batch.length === 0) return;
     await Promise.all(batch.map(async (lead) => {
@@ -2899,7 +2902,7 @@ async function runBackgroundWebsiteEmailSweep() {
 }
 setTimeout(() => {
   runBackgroundWebsiteEmailSweep().catch(() => {});
-  setInterval(() => { runBackgroundWebsiteEmailSweep().catch(() => {}); }, 1200);
+  setInterval(() => { runBackgroundWebsiteEmailSweep().catch(() => {}); }, 900);
 }, 2000);
 
 const gmapsJobState = {
@@ -2953,7 +2956,7 @@ function ensureAllRegionsSeeded() {
   }
 }
 
-async function runGmapsChunkTaskGroup(tasksChunk = []) {
+async function runGmapsChunkTaskGroup(tasksChunk = [], jobId = '') {
   const binPath = gmapsScraper.findGmapsScraperBinary();
   if (!binPath || !tasksChunk.length) return { ok: false, rawCount: 0, ingested: 0, error: 'Binary unavailable' };
 
@@ -2974,9 +2977,9 @@ async function runGmapsChunkTaskGroup(tasksChunk = []) {
       queries,
       geo: group.geo,
       radius: group.radius,
-      depth: 5,
-      concurrency: 2,
-      timeoutMs: 42000
+      depth: 8,
+      concurrency: 4,
+      timeoutMs: 52000
     });
     const recs = Array.isArray(res.records) ? res.records : [];
     rawCount += recs.length;
@@ -2993,7 +2996,8 @@ async function runGmapsChunkTaskGroup(tasksChunk = []) {
     if (candidates.length > 0) {
       for (const cand of candidates) {
         delete cand._rawUrl;
-        if (ingestVerifiedMokkaItem(cand, cand.region || 'TN', false)) {
+        cand._gmapsJobId = jobId || '';
+        if (ingestVerifiedMokkaItem(cand, cand.region || 'TN', true)) {
           ingested++;
         }
       }
@@ -3026,7 +3030,7 @@ async function startGmapsBulkAnalyzeJob({ region = 'ALL', stateFilter = '', busi
     targetCount: effTarget,
     passOffset
   });
-  const chunkSize = 4;
+  const chunkSize = 6;
   const chunks = [];
   for (let i = 0; i < tasks.length; i += chunkSize) {
     chunks.push(tasks.slice(i, i + chunkSize));
@@ -3050,18 +3054,21 @@ async function startGmapsBulkAnalyzeJob({ region = 'ALL', stateFilter = '', busi
   gmapsJobState.error = '';
   gmapsJobState.lastMessage = `Google Maps Scraper running (0 / ${effTarget.toLocaleString('en-US')} businesses)...`;
 
-  // Return immediately (<50ms) and stream every 4-query city batch live every ~5s!
+  // Return immediately (<50ms) and stream 2 chunks in parallel every wave!
   setImmediate(async () => {
     try {
-      for (let i = 0; i < chunks.length; i++) {
+      for (let i = 0; i < chunks.length; i += 2) {
         if (gmapsJobState.stopRequested || gmapsJobState.jobId !== jobId) break;
         if (gmapsJobState.ingestedCount >= gmapsJobState.targetCount) break;
-        const cr = await runGmapsChunkTaskGroup(chunks[i]);
+        const wave = chunks.slice(i, i + 2);
+        const results = await Promise.all(wave.map((ch) => runGmapsChunkTaskGroup(ch, jobId)));
         if (gmapsJobState.jobId !== jobId) break;
-        gmapsJobState.scannedRaw += cr.rawCount;
-        gmapsJobState.ingestedCount += cr.ingested;
-        gmapsJobState.chunksDone = i + 1;
-        gmapsJobState.lastMessage = `Analyzing via Google Maps Scraper: ${gmapsJobState.ingestedCount.toLocaleString('en-US')} unique added (${gmapsJobState.scannedRaw.toLocaleString('en-US')} scanned, step ${i + 1}/${chunks.length})`;
+        for (const cr of results) {
+          gmapsJobState.scannedRaw += cr.rawCount;
+          gmapsJobState.ingestedCount += cr.ingested;
+        }
+        gmapsJobState.chunksDone = Math.min(chunks.length, i + wave.length);
+        gmapsJobState.lastMessage = `Scraping via Google Maps: ${gmapsJobState.ingestedCount.toLocaleString('en-US')} unique added (${gmapsJobState.scannedRaw.toLocaleString('en-US')} scanned, step ${gmapsJobState.chunksDone}/${chunks.length})`;
       }
     } catch (err) {
       if (gmapsJobState.jobId === jobId) gmapsJobState.error = err.message;
@@ -3277,6 +3284,7 @@ function getDisplayedLeads(overrides = {}) {
     }
   }
 
+  const curJobId = gmapsJobState && gmapsJobState.jobId ? gmapsJobState.jobId : '';
   list.sort((a, b) => {
     if (dqSort) {
       const aName = `${a.businessName || ''} ${a.oldWebsiteUrl || ''}`.toLowerCase().replace(/[.\-_]+/g, ' ');
@@ -3284,6 +3292,11 @@ function getDisplayedLeads(overrides = {}) {
       const aHit = aName.includes(dqSort) ? 1 : 0;
       const bHit = bName.includes(dqSort) ? 1 : 0;
       if (aHit !== bHit) return bHit - aHit;
+    }
+    if (curJobId) {
+      const aNew = a._gmapsJobId === curJobId ? 1 : 0;
+      const bNew = b._gmapsJobId === curJobId ? 1 : 0;
+      if (aNew !== bNew) return bNew - aNew;
     }
     return ((b.qualification && b.qualification.priorityRankScore) || 0) - ((a.qualification && a.qualification.priorityRankScore) || 0);
   });
@@ -3508,6 +3521,7 @@ function ingestVerifiedMokkaItem(item, regionCode, unshiftTop = false) {
     region: regionCode,
     regionLabel: REGION_NAME_MAP[regionCode] || regionCode,
     sourceEngine: item.sourceEngine || '',
+    _gmapsJobId: item._gmapsJobId || '',
     verified: true,
     proofBadge: item.proofBadge,
     mapsUrl: item.mapsUrl,
@@ -3931,6 +3945,11 @@ const server = http.createServer(async (req, res) => {
     activeStateFilter = stateFilter;
     activeBusinessCategory = businessCategory;
     activeDistrictQuery = query;
+    activeWebsiteFilter = 'ALL';
+    activeMinRating = 0;
+    activeMinReviews = 0;
+    activeHasEmail = false;
+    activeHasPhone = false;
     activeGmapsTarget = targetCount;
     analyzeMenuOpen = true;
     savePersistedFilters();
@@ -5377,6 +5396,7 @@ const server = http.createServer(async (req, res) => {
       region: regionCode,
       regionLabel: REGION_NAME_MAP[regionCode] || regionCode,
       sourceEngine: item.sourceEngine || '',
+    _gmapsJobId: item._gmapsJobId || '',
     verified: true,
       rating: 'Direct Verified Entry',
       youtubeUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(displayName)}`,

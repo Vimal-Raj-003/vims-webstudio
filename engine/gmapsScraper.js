@@ -303,7 +303,15 @@ const CATEGORY_KEYWORDS = {
     'manufacturers', 'diagnostic labs', 'furniture showrooms', 'electronics stores',
     'colleges', 'schools', 'plumbing hvac', 'car repair', 'opticals clinics',
     'textile shops', 'catering services', 'real estate agencies', 'interior designers',
-    'beauty salons', 'travel agencies', 'hardware stores'
+    'beauty salons', 'travel agencies', 'hardware stores',
+    'pharmacies', 'gyms fitness centers', 'car showrooms', 'printing press',
+    'packaging suppliers', 'solar panel dealers', 'water purifiers', 'cctv security',
+    'ac repair', 'courier logistics', 'tax consultants', 'architects',
+    'wedding planners', 'photography studios', 'coaching centers', 'preschools',
+    'nursing homes', 'scan centers', 'garment exporters', 'rice mills',
+    'mobile showrooms', 'computer stores', 'event management', 'electrical suppliers',
+    'boutiques', 'ayurvedic clinics', 'veterinary clinics', 'physiotherapy centers',
+    'wedding halls', 'steel traders'
   ],
   HOTELS: ['hotels', 'resorts', 'lodges', 'banquet halls', 'marriage halls', 'guest houses'],
   HOSPITALS: ['hospitals', 'dental clinics', 'eye hospitals', 'diagnostic labs', 'medical clinics', 'fertility clinics', 'physiotherapy clinics'],
@@ -398,14 +406,42 @@ function buildScanTasks({ region = 'ALL', stateFilter = '', businessCategory = '
     return tasks;
   }
 
-  // Rotate start city/category across repeat Analyze clicks so fresh districts are scanned every pass!
-  const estTasksNeeded = Math.max(12, Math.min(220, Math.ceil((Number(targetCount) || 5000) / 30)));
-  const kwGroupSize = 4;
+  // Expand location pool with State Tier sub-areas so repeat/5,000 bulk Analyze hits fresh neighborhoods!
+  if (!cleanState) {
+    const cityMap = new Map(matchedCities.map((c) => [c.name, c]));
+    const regKeys = reg === 'ALL' ? ['TN', 'DUBAI', 'US', 'AU'] : [reg === 'DB' || reg === 'UAE' ? 'DUBAI' : reg];
+    const expanded = [...matchedCities];
+    for (const rk of regKeys) {
+      for (const grp of (STATE_TIER_HIERARCHY[rk] || [])) {
+        for (const hc of (grp.cities || [])) {
+          const parent = cityMap.get(hc.name) || matchedCities.find((x) => x.region === rk) || matchedCities[0];
+          for (const sub of (hc.subStates || [])) {
+            expanded.push({
+              name: `${sub}, ${hc.name}`,
+              lat: parent.lat,
+              lon: parent.lon,
+              region: rk
+            });
+          }
+        }
+      }
+    }
+    if (expanded.length > matchedCities.length) matchedCities = expanded;
+  }
+
+  // Rotate start city & category across repeat Analyze clicks so fresh districts/categories are scanned every pass!
+  const estTasksNeeded = Math.max(12, Math.min(340, Math.ceil((Number(targetCount) || 5000) / 18)));
+  const kwGroupSize = 6;
   const kwTotal = catList.length;
   const cityTotal = matchedCities.length;
-  const cityStart = cityTotal > 1 ? ((Number(passOffset) || 0) * 3) % cityTotal : 0;
-  for (let kwBase = 0; kwBase < kwTotal && tasks.length < estTasksNeeded; kwBase += kwGroupSize) {
-    const kwSlice = catList.slice(kwBase, kwBase + kwGroupSize);
+  const passNum = Number(passOffset) || 0;
+  const cityStart = cityTotal > 1 ? (passNum * 7) % cityTotal : 0;
+  const kwStart = kwTotal > kwGroupSize ? (passNum * kwGroupSize) % kwTotal : 0;
+  for (let kwStep = 0; kwStep < kwTotal && tasks.length < estTasksNeeded; kwStep += kwGroupSize) {
+    const kwSlice = [];
+    for (let k = 0; k < kwGroupSize && (kwStep + k) < kwTotal; k++) {
+      kwSlice.push(catList[(kwStart + kwStep + k) % kwTotal]);
+    }
     for (let i = 0; i < cityTotal && tasks.length < estTasksNeeded; i++) {
       const c = matchedCities[(cityStart + i) % cityTotal];
       for (const kw of kwSlice) {
