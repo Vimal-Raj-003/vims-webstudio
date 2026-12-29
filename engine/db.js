@@ -165,9 +165,10 @@ function normalizePhoneKey(phoneStr) {
 function buildFingerprints(lead) {
   const fps = [];
   const reg = (lead.region || 'TN').toUpperCase();
+  const locKey = String(lead.district || lead.city || '').split(',')[0].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16);
   const brand = normalizeBrandKey(lead.businessName);
   if (brand && brand.length >= 3) {
-    fps.push(`brand:${reg}:${brand}`);
+    fps.push(locKey ? `brand:${reg}:${locKey}:${brand}` : `brand:${reg}:${brand}`);
   }
   const dom = normalizeDomainKey(lead.oldWebsiteUrl);
   if (dom && dom.length >= 4) {

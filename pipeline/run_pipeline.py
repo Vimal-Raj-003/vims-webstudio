@@ -64,10 +64,11 @@ def run_full_pipeline(
         ))
 
     def run_osm():
-        if not pbf_path or not os.path.exists(pbf_path):
+        eff_pbf = '/data/geodata/southern-pois.osm.pbf' if os.path.exists('/data/geodata/southern-pois.osm.pbf') else pbf_path
+        if not eff_pbf or not os.path.exists(eff_pbf):
             return ('osm_geofabrik_pbf', [])
         return ('osm_geofabrik_pbf', ingest_osm_pbf(
-            pbf_path=pbf_path,
+            pbf_path=eff_pbf,
             bbox=bbox,
             keywords=keywords,
             country=country,

@@ -40,12 +40,18 @@ def ingest_fsq(
     xmin, ymin, xmax, ymax = [float(x.strip()) for x in bbox.split(',')]
     local_cache = '/data/geodata/fsq_in_cache.parquet'
     con = duckdb.connect()
+    hf_tok = os.environ.get('HF_TOKEN', '').strip()
     if os.path.exists(local_cache) and (not country_code or country_code.upper() in ('IN', 'ALL')):
         con.execute("SET threads=8;")
         src_expr = f"read_parquet('{local_cache}')"
     else:
         shards = get_latest_fsq_shards(max_shards)
         con.execute("INSTALL httpfs; LOAD httpfs; SET threads=8; SET enable_object_cache=true;")
+        if hf_tok:
+            try:
+                con.execute(f"CREATE SECRET hf_auth (TYPE HTTP, BEARER_TOKEN '{hf_tok}');")
+            except Exception:
+                pass
         src_expr = f"read_parquet({json.dumps(shards)})"
 
     where_clauses = [
@@ -86,7 +92,13 @@ def ingest_fsq(
     LIMIT {int(limit)}
     """
 
-    rows = con.execute(sql).fetchall()
+    try:
+        rows = con.execute(sql).fetchall()
+    except Exception as e:
+        print(f"[ingest_fsq warn] Remote FSQ Parquet requires HF_TOKEN or local /data/geodata/fsq_in_cache.parquet ({str(e)[:120]})")
+        os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+        open(out_path, 'w', encoding='utf-8').close()
+        return []
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     records = []
     with open(out_path, 'w', encoding='utf-8') as f:

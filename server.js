@@ -3647,7 +3647,8 @@ function hydrateBusinessesFromSqlite() {
       lead.googleProofUrl = `https://www.google.com/search?q=${encodeURIComponent(`"${lead.businessName}" ${lead.city} reviews`)}`;
       lead.proofBadge = lead.proofBadge || '✓ Verified Real Business (Maps + DNS + HTML Checked)';
     }
-    const dedupeKey = `${lead.region || 'TN'}:${(lead.businessName || '').toLowerCase()}`;
+    const distOrLoc = String(lead.district || lead.city || lead.placeId || '').split(',')[0].toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16);
+    const dedupeKey = `${lead.region || 'TN'}:${distOrLoc}:${(lead.businessName || '').toLowerCase()}`;
     if (SEEN_KEYS.has(dedupeKey)) continue;
     SEEN_KEYS.add(dedupeKey);
     ALL_CATALOG_MAP.set(lead.id, lead);
