@@ -467,10 +467,11 @@ function getExhaustiveLocations({ countryCode = 'ALL', stateFilter = '', distric
     const seen = new Set();
     const maxPerState = states.length > 20 ? 3 : 5;
     for (const st of states) {
-      const dists = getDistrictsForState(cc, st.name);
+      const dists = getDistrictsForState(cc, st.name).filter((d) => d && d.lat && d.lon);
       let picked = 0;
-      for (const d of dists) {
-        if (!d.lat || !d.lon) continue;
+      const step = dists.length > maxPerState ? Math.max(1, Math.floor(dists.length / maxPerState)) : 1;
+      for (let idx = 0; idx < dists.length && picked < maxPerState; idx += step) {
+        const d = dists[idx];
         const k = `${d.name.toLowerCase()}|${st.code}`;
         if (seen.has(k)) continue;
         seen.add(k);
@@ -486,7 +487,6 @@ function getExhaustiveLocations({ countryCode = 'ALL', stateFilter = '', distric
           gridCell: 5.0
         });
         picked++;
-        if (picked >= maxPerState) break;
       }
       if (picked === 0 && st.lat && st.lon) {
         out.push({
