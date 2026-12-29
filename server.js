@@ -4807,6 +4807,96 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, statePayload);
   }
 
+  // GET /api/leads/export.csv — Download Filtered or All Scraped/Analyzed Businesses for Microsoft Excel (UTF-8 BOM CSV)
+  if (req.method === 'GET' && pathname === '/api/leads/export.csv') {
+    ensureAllRegionsSeeded();
+    const scope = String(parsedUrl.searchParams.get('scope') || 'filtered').toLowerCase() === 'all' ? 'all' : 'filtered';
+    let rows = [];
+    if (scope === 'all') {
+      const seenIds = new Set();
+      for (const rk of ['TN', 'DUBAI', 'AU', 'US']) {
+        for (const item of (REGION_LISTS[rk] || [])) {
+          if (!item || (item.id && seenIds.has(item.id))) continue;
+          if (item.id) seenIds.add(item.id);
+          rows.push(item);
+        }
+      }
+    } else {
+      const ov = {};
+      if (parsedUrl.searchParams.has('region')) {
+        const rq = String(parsedUrl.searchParams.get('region') || '').trim();
+        ov.region = rq.toUpperCase() === 'DB' ? 'DUBAI' : normalizeRegion(rq, activeAnalyzedRegion || 'ALL');
+      }
+      if (parsedUrl.searchParams.has('state')) {
+        const sv = String(parsedUrl.searchParams.get('state') || '').trim();
+        ov.stateFilter = (!sv || sv === 'ALL') ? '' : sv;
+      }
+      if (parsedUrl.searchParams.has('category')) ov.businessCategory = String(parsedUrl.searchParams.get('category') || '').trim() || 'ALL';
+      if (parsedUrl.searchParams.has('website')) ov.websiteFilter = String(parsedUrl.searchParams.get('website') || '').trim() || 'ALL';
+      if (parsedUrl.searchParams.has('q')) ov.districtQuery = String(parsedUrl.searchParams.get('q') || '').trim();
+      if (parsedUrl.searchParams.has('minRating')) ov.minRating = Math.max(0, Math.min(5, parseFloat(parsedUrl.searchParams.get('minRating')) || 0));
+      if (parsedUrl.searchParams.has('minReviews')) ov.minReviews = Math.max(0, parseInt(parsedUrl.searchParams.get('minReviews'), 10) || 0);
+      if (parsedUrl.searchParams.has('hasEmail')) ov.hasEmail = parsedUrl.searchParams.get('hasEmail') === '1' || parsedUrl.searchParams.get('hasEmail') === 'true';
+      if (parsedUrl.searchParams.has('hasPhone')) ov.hasPhone = parsedUrl.searchParams.get('hasPhone') === '1' || parsedUrl.searchParams.get('hasPhone') === 'true';
+      rows = getDisplayedLeads(ov);
+    }
+
+    const csvCell = (val) => {
+      const s = String(val == null ? '' : val).replace(/\r?\n/g, ' ').trim();
+      const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    const csvPhone = (val) => {
+      const s = String(val == null ? '' : val).replace(/\r?\n/g, ' ').trim();
+      if (!s) return '""';
+      return `"=""${s.replace(/"/g, '""')}"""`;
+    };
+
+    const headers = [
+      '#', 'Country', 'State / District', 'City / Address', 'Business Name', 'Category',
+      'Phone', 'Email', 'Website Status', 'Website URL', 'Website Audit Notes',
+      'Google Rating', 'Reviews Count', 'Google Maps Link', 'Source'
+    ];
+    const lines = [headers.map(csvCell).join(',')];
+    rows.forEach((item, idx) => {
+      const { numRating, numReviews } = getParsedStarAndReview(item);
+      const hasWeb = Boolean(item.hasWebsite && /^https?:\/\//i.test(item.oldWebsiteUrl || ''));
+      const webStatus = !hasWeb
+        ? 'No Website'
+        : (item.statusCategory === 'OLD_WEBSITE' ? 'Old / Outdated Website' : 'Has Website');
+      const webUrl = hasWeb ? item.oldWebsiteUrl : '';
+      const src = item.sourceEngine || 'VIMS Discovery';
+      lines.push([
+        csvCell(idx + 1),
+        csvCell(item.region || ''),
+        csvCell(item.district || ''),
+        csvCell(item.city || ''),
+        csvCell(item.businessName || ''),
+        csvCell(item.category || ''),
+        csvPhone(item.phone || ''),
+        csvCell(item.email || ''),
+        csvCell(webStatus),
+        csvCell(webUrl),
+        csvCell(item.websiteAgeAndFlaws || ''),
+        csvCell(numRating > 0 ? numRating.toFixed(1) : (item.rating || '')),
+        csvCell(numReviews > 0 ? numReviews : ''),
+        csvCell(item.mapsUrl || ''),
+        csvCell(src)
+      ].join(','));
+    });
+
+    const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const fileName = `vims-${scope}-businesses-${todayStr}.csv`;
+    const csvBuf = Buffer.from('\uFEFF' + lines.join('\r\n'), 'utf8');
+    res.writeHead(200, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${fileName}"`,
+      'Content-Length': csvBuf.length,
+      'Cache-Control': 'no-store'
+    });
+    return res.end(csvBuf);
+  }
+
   // GET /api/notifications — Live Viewed, Replied, Scheduled Reminders & OK Hot-Lead Alerts
   if (req.method === 'GET' && pathname === '/api/notifications') {
     const reminders = engineDb.listScheduledReminders(60);

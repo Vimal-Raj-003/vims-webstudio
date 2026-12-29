@@ -1510,7 +1510,7 @@ document.addEventListener('click', (e) => {
 });
 
 function closeAllFilterMenus() {
-  ['region', 'state', 'business', 'website', 'advanced'].forEach(k => {
+  ['region', 'state', 'business', 'website', 'advanced', 'download'].forEach(k => {
     const m = document.getElementById('flt-menu-' + k);
     if (m) m.classList.add('hidden');
   });
@@ -3627,6 +3627,10 @@ function renderRadar() {
       pagWrap.classList.add('hidden');
     }
   }
+  const dlFlt = document.getElementById('dl-filtered-count');
+  const dlAll = document.getElementById('dl-all-count');
+  if (dlFlt) dlFlt.textContent = Number((appState && appState.counts && appState.counts.filteredTotal) ?? pag.totalFiltered ?? leads.length).toLocaleString('en-US');
+  if (dlAll) dlAll.textContent = Number((appState && appState.counts && appState.counts.analyzedTotal) ?? 0).toLocaleString('en-US');
   syncAdvancedFilterPopoverInputs();
 
   const listEl = document.getElementById('radar-list');
@@ -3889,6 +3893,58 @@ window.openBusinessFullDetailsModal = function openBusinessFullDetailsModal(lead
   `;
 
   m.classList.remove('hidden');
+};
+
+window.downloadBusinessesCsv = async function downloadBusinessesCsv(scope = 'filtered') {
+  closeAllFilterMenus();
+  const dlBtn = document.getElementById('flt-btn-download');
+  if (dlBtn) dlBtn.disabled = true;
+  showToast(scope === 'all' ? 'Preparing All Scraped Excel CSV...' : 'Preparing Filtered Excel CSV...');
+  try {
+    const reg = normalizeClientRegion(selectedRadarRegion);
+    const distInput = document.getElementById('district-search-input');
+    const qVal = distInput ? distInput.value.trim() : '';
+    const qs = new URLSearchParams({
+      scope: scope === 'all' ? 'all' : 'filtered',
+      region: reg,
+      state: selectedStateFilter || 'ALL',
+      category: selectedBusinessCategory || 'ALL',
+      website: selectedWebsiteFilter || 'ALL',
+      q: qVal,
+      minRating: String(selectedMinRating || 0),
+      minReviews: String(selectedMinReviews || 0),
+      hasEmail: selectedHasEmail ? '1' : '0',
+      hasPhone: selectedHasPhone ? '1' : '0'
+    });
+    const headers = {};
+    try {
+      const tok = localStorage.getItem(STUDIO_DEVICE_TOKEN_KEY) || '';
+      if (tok) headers['x-studio-admin-token'] = tok;
+    } catch (e) {}
+    const res = await fetch(`/api/leads/export.csv?${qs.toString()}`, { headers });
+    if (!res.ok) {
+      showToast('Download failed — please try again');
+      return;
+    }
+    const blob = await res.blob();
+    const disp = res.headers.get('content-disposition') || '';
+    const fnMatch = disp.match(/filename="?([^"]+)"?/i);
+    const fileName = fnMatch ? fnMatch[1] : `vims-${scope}-businesses.csv`;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showToast(`✓ Downloaded ${fileName} (open in Excel)`);
+  } catch (err) {
+    console.error(err);
+    showToast('Error downloading CSV');
+  } finally {
+    if (dlBtn) dlBtn.disabled = false;
+  }
 };
 
 function ensureDirectBizMailModal() {
