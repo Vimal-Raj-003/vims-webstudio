@@ -3278,6 +3278,7 @@ function getDisplayedLeads(overrides = {}) {
   }
 
   const curJobId = gmapsJobState && gmapsJobState.jobId ? gmapsJobState.jobId : '';
+  const prioritizeQualityOrder = Boolean(effMinRating > 0 || effMinReviews > 0 || effHasPhone);
   list.sort((a, b) => {
     if (dqSort) {
       const aName = `${a.businessName || ''} ${a.oldWebsiteUrl || ''}`.toLowerCase().replace(/[.\-_]+/g, ' ');
@@ -3286,7 +3287,11 @@ function getDisplayedLeads(overrides = {}) {
       const bHit = bName.includes(dqSort) ? 1 : 0;
       if (aHit !== bHit) return bHit - aHit;
     }
-    if (curJobId) {
+    if (prioritizeQualityOrder) {
+      const aEm = (a.email && String(a.email).includes('@') && !/^contact form/i.test(a.email)) ? 1 : 0;
+      const bEm = (b.email && String(b.email).includes('@') && !/^contact form/i.test(b.email)) ? 1 : 0;
+      if (aEm !== bEm) return bEm - aEm;
+    } else if (curJobId) {
       const aNew = a._gmapsJobId === curJobId ? 1 : 0;
       const bNew = b._gmapsJobId === curJobId ? 1 : 0;
       if (aNew !== bNew) return bNew - aNew;

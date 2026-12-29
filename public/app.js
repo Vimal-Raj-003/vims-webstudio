@@ -1928,21 +1928,34 @@ function syncAdvancedFilterPopoverInputs() {
   }
 }
 
+function toggleOneClickSmartFilter(ev) {
+  if (ev) ev.stopPropagation();
+  closeAllFilterMenus();
+  const isCurrentlyFiltered = Boolean(
+    selectedMinRating > 0 ||
+    selectedMinReviews > 0 ||
+    selectedHasPhone ||
+    selectedHasEmail
+  );
+  if (isCurrentlyFiltered) {
+    applyUnifiedFilters({
+      minRating: 0,
+      minReviews: 0,
+      hasPhone: false,
+      hasEmail: false
+    });
+  } else {
+    applyUnifiedFilters({
+      minRating: 4.3,
+      minReviews: 50,
+      hasPhone: true,
+      hasEmail: false
+    });
+  }
+}
+
 function applyAdvancedFilterPopover() {
-  const webEl = document.getElementById('adv-flt-website');
-  const ratEl = document.getElementById('adv-flt-rating');
-  const revEl = document.getElementById('adv-flt-reviews');
-  const phEl = document.getElementById('adv-flt-phone');
-  const emEl = document.getElementById('adv-flt-email');
-  const tgtEl = document.getElementById('adv-flt-target');
-  applyUnifiedFilters({
-    websiteFilter: webEl ? webEl.value : 'ALL',
-    minRating: ratEl ? parseFloat(ratEl.value) : 0,
-    minReviews: revEl ? parseInt(revEl.value, 10) : 0,
-    hasPhone: phEl ? phEl.checked : false,
-    hasEmail: emEl ? emEl.checked : false,
-    gmapsTarget: tgtEl ? parseInt(tgtEl.value, 10) : 5000
-  });
+  toggleOneClickSmartFilter();
 }
 
 function resetAllDiscoverFilters() {
@@ -3636,17 +3649,17 @@ function renderRadar() {
     b.classList.toggle('active', b.dataset.webOpt === activeWeb);
   });
 
-  // 4b. Sync Right-side Filter Button + Count + Pagination + Google Maps Job Status
+  // 4b. Sync Right-side One-Click Smart Filter Button + Count + Pagination + Google Maps Job Status
   const advBtn = document.getElementById('flt-btn-advanced');
   const advLbl = document.getElementById('flt-lbl-advanced');
-  const activeAdvCount =
-    (activeWeb && activeWeb !== 'ALL' ? 1 : 0) +
-    (selectedMinRating > 0 ? 1 : 0) +
-    (selectedMinReviews > 0 ? 1 : 0) +
-    (selectedHasEmail ? 1 : 0) +
-    (selectedHasPhone ? 1 : 0);
-  if (advBtn) advBtn.classList.toggle('has-selection', activeAdvCount > 0);
-  if (advLbl) advLbl.textContent = activeAdvCount > 0 ? `Filter (${activeAdvCount})` : 'Filter';
+  const isSmartFilterOn = Boolean(
+    selectedMinRating > 0 ||
+    selectedMinReviews > 0 ||
+    selectedHasEmail ||
+    selectedHasPhone
+  );
+  if (advBtn) advBtn.classList.toggle('has-selection', isSmartFilterOn);
+  if (advLbl) advLbl.textContent = isSmartFilterOn ? 'Filter: Real ✓' : 'Filter';
 
   const pag = (appState && appState.pagination) || { page: 1, pageSize: 200, totalFiltered: leads.length, totalPages: 1 };
   const cntEl = document.getElementById('radar-count-summary');

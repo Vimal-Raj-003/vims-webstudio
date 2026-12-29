@@ -1306,70 +1306,12 @@
             </button>
 
             <div class="flt-drop-wrap">
-              <button type="button" id="flt-btn-advanced" class="flt-icon-pill" onclick="toggleFilterMenu('advanced', event)" title="Filter Analyzed Businesses">
+              <button type="button" id="flt-btn-advanced" class="flt-icon-pill" onclick="toggleOneClickSmartFilter(event)" title="One-Click Filter: Real High-Trust Businesses (4.3+ ★, 50+ Reviews, Valid Phone)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
                 </svg>
                 <span id="flt-lbl-advanced">Filter</span>
-                <span class="flt-caret">▾</span>
               </button>
-              <div id="flt-menu-advanced" class="flt-popover hidden" onclick="event.stopPropagation()" style="right:0;left:auto;min-width:295px;padding:12px;">
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--border);">
-                  <strong style="font-size:0.8rem;">Filter &amp; Bulk Scrape</strong>
-                  <span id="adv-flt-match-badge" style="font-size:0.72rem;font-weight:700;color:var(--green);">0 matched</span>
-                </div>
-                <div style="display:grid;gap:8px;font-size:0.78rem;">
-                  <div>
-                    <label style="display:block;font-weight:700;margin-bottom:3px;">Website Status</label>
-                    <select id="adv-flt-website" class="mini-select" style="width:100%;height:32px;">
-                      <option value="ALL">All Websites</option>
-                      <option value="HAS_WEBSITE">Has Website</option>
-                      <option value="NO_WEBSITE">No Website Yet</option>
-                    </select>
-                  </div>
-                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                    <div>
-                      <label style="display:block;font-weight:700;margin-bottom:3px;">Min Rating</label>
-                      <select id="adv-flt-rating" class="mini-select" style="width:100%;height:32px;">
-                        <option value="0">Any Rating</option>
-                        <option value="3.5">3.5+ ★</option>
-                        <option value="4">4.0+ ★</option>
-                        <option value="4.5">4.5+ ★</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label style="display:block;font-weight:700;margin-bottom:3px;">Min Reviews</label>
-                      <select id="adv-flt-reviews" class="mini-select" style="width:100%;height:32px;">
-                        <option value="0">Any Reviews</option>
-                        <option value="10">10+ Reviews</option>
-                        <option value="50">50+ Reviews</option>
-                        <option value="100">100+ Reviews</option>
-                        <option value="500">500+ Reviews</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div style="display:flex;gap:12px;align-items:center;padding:2px 0;">
-                    <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-weight:600;">
-                      <input type="checkbox" id="adv-flt-phone" /> With Phone
-                    </label>
-                    <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-weight:600;">
-                      <input type="checkbox" id="adv-flt-email" /> With Email
-                    </label>
-                  </div>
-                  <div>
-                    <label style="display:block;font-weight:700;margin-bottom:3px;">Google Maps Analyze Target</label>
-                    <select id="adv-flt-target" class="mini-select" style="width:100%;height:32px;">
-                      <option value="500">500 Businesses (Quick)</option>
-                      <option value="2000">2,000 Businesses</option>
-                      <option value="5000" selected>5,000 Businesses (Bulk)</option>
-                    </select>
-                  </div>
-                  <div style="display:flex;gap:6px;margin-top:4px;">
-                    <button type="button" class="btn-green" style="flex:1;height:33px;font-size:0.78rem;" onclick="applyAdvancedFilterPopover()">Apply Filter</button>
-                    <button type="button" class="btn-ghost sm" style="height:33px;padding:0 12px;font-size:0.76rem;" onclick="resetAllDiscoverFilters()">Reset</button>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
 
@@ -1740,6 +1682,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261229_show5000_v40"></script>
+  <script src="app.js?v=20261229_oneclick_filter_v41"></script>
 </body>
 </html>
