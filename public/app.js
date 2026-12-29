@@ -3652,7 +3652,7 @@ function renderRadar() {
     const aTot = Number((appState && appState.counts && appState.counts.analyzedTotal) ?? fTot);
     const startIdx = fTot > 0 ? ((pag.page - 1) * pag.pageSize + 1) : 0;
     const endIdx = Math.min(fTot, (pag.page - 1) * pag.pageSize + leads.length);
-    cntEl.textContent = `Showing ${startIdx.toLocaleString('en-US')}–${endIdx.toLocaleString('en-US')} of ${fTot.toLocaleString('en-US')} filtered businesses (${aTot.toLocaleString('en-US')} analyzed pool)`;
+    cntEl.textContent = `Showing ${startIdx.toLocaleString('en-US')}–${endIdx.toLocaleString('en-US')} of ${fTot.toLocaleString('en-US')} businesses (${aTot.toLocaleString('en-US')} Google Maps scraped)`;
   }
 
   const gJob = appState && appState.gmapsJob;

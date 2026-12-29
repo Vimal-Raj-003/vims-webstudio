@@ -2866,6 +2866,13 @@ function savePersistedFilters() {
   } catch (e) {}
 })();
 
+function isGmapsScraperLead(item) {
+  if (!item) return false;
+  return item.sourceEngine === 'gosom/google-maps-scraper' ||
+    String(item.placeId || '').startsWith('gmaps:') ||
+    /Google Maps Scraper/i.test(String(item.proofBadge || ''));
+}
+
 let isEmailSweepBusy = false;
 async function runBackgroundWebsiteEmailSweep() {
   if (isEmailSweepBusy) return;
@@ -2876,7 +2883,7 @@ async function runBackgroundWebsiteEmailSweep() {
       const arr = REGION_LISTS[rk] || [];
       for (let i = arr.length - 1; i >= 0; i--) {
         const l = arr[i];
-        if (!l || l._emailSwept || l.websiteDeveloped) continue;
+        if (!l || l._emailSwept || l.websiteDeveloped || !isGmapsScraperLead(l)) continue;
         if (!l.hasWebsite || !/^https?:\/\//i.test(l.oldWebsiteUrl || '')) continue;
         const em = String(l.email || '').trim();
         if (em.includes('@') && !/^contact form/i.test(em)) continue;
@@ -2948,12 +2955,7 @@ function getParsedStarAndReview(item = {}) {
 }
 
 function ensureAllRegionsSeeded() {
-  ensureNoWebsiteHighTrafficLeadsSeeded();
-  for (const rk of ['TN', 'DUBAI', 'AU', 'US']) {
-    if (!REGION_LISTS[rk] || REGION_LISTS[rk].length === 0) {
-      seedRealVerifiedCompanies(rk);
-    }
-  }
+  // Pure Open-Source Scraper Mode: old hardcoded/pre-seeded directories are intentionally disabled for Discover.
 }
 
 async function runGmapsChunkTaskGroup(tasksChunk = [], jobId = '') {
@@ -3185,22 +3187,13 @@ function getDisplayedLeads(overrides = {}) {
     : (REGION_LISTS[reg] || []);
 
   const seenDisplayIds = new Set();
-  const seenDisplayLegacy = new Set();
   let list = rawPool.filter(item => {
     if (!item || item.websiteDeveloped || item.approvedOk || (item.emailStatus && item.emailStatus !== 'not_sent')) return false;
+    if (!isGmapsScraperLead(item)) return false;
     if (engineDb.isBusinessAlreadyEmailed(item)) return false;
-    const isGmapsLead = item.sourceEngine === 'gosom/google-maps-scraper' || String(item.placeId || '').startsWith('gmaps:') || /Google Maps/i.test(item.proofBadge || '');
-    if (!isGmapsLead && isFalsePositiveCaughtByAgent2(item).blocked) return false;
     const pidKey = String(item.placeId || item.id || '').trim();
     if (pidKey && seenDisplayIds.has(pidKey)) return false;
     if (pidKey) seenDisplayIds.add(pidKey);
-    if (!isGmapsLead) {
-      const bKey = engineDb.normalizeBrandKey(item.businessName);
-      const dKey = engineDb.normalizeDomainKey(item.oldWebsiteUrl);
-      if ((bKey && seenDisplayLegacy.has(`b:${bKey}`)) || (dKey && seenDisplayLegacy.has(`d:${dKey}`))) return false;
-      if (bKey) seenDisplayLegacy.add(`b:${bKey}`);
-      if (dKey) seenDisplayLegacy.add(`d:${dKey}`);
-    }
     return true;
   });
 
@@ -3478,22 +3471,14 @@ function hydrateBusinessesFromSqlite() {
     const numM = String(storedId).match(/-(\d+)$/);
     if (numM && Number(numM[1]) >= uniqueSeq) uniqueSeq = Number(numM[1]) + 1;
   }
-  // Seed verified directory entries across Tamil Nadu, US, Dubai & Australia!
-  seedRealVerifiedCompanies('TN');
-  seedRealVerifiedCompanies('US');
-  seedRealVerifiedCompanies('DUBAI');
-  seedRealVerifiedCompanies('AU');
+  // Pure gosom/google-maps-scraper mode: legacy directory seeds & old mokka background scanner disabled.
 }
 
 let startupRebuildQueue = Promise.resolve();
 hydrateBusinessesFromSqlite();
 
-// ============================================================================
-// AUTONOMOUS MULTI-REGION 2000s / OLD MOKKA WEBSITE BACKGROUND SCANNER
-// Continuously discovers real TN, US, Dubai & Australia outdated websites!
-// ============================================================================
 const scannerState = {
-  running: true,
+  running: false,
   currentRegion: 'TN',
   currentDistrict: 'Chennai',
   currentIndustries: 'Silks, Pumps, Jewellery',
@@ -3963,10 +3948,14 @@ const server = http.createServer(async (req, res) => {
       targetCount
     });
     const shown = getDisplayedLeads();
+    const analyzedPoolCount = ['TN', 'DUBAI', 'AU', 'US'].reduce(
+      (acc, rk) => acc + (REGION_LISTS[rk] || []).filter(isGmapsScraperLead).length,
+      0
+    );
     return sendJson(res, startRes.ok ? 200 : 500, {
       ...startRes,
       totalMatching: shown.length,
-      analyzedPoolCount: ['TN', 'DUBAI', 'AU', 'US'].reduce((acc, rk) => acc + (REGION_LISTS[rk] || []).length, 0)
+      analyzedPoolCount
     });
   }
 
@@ -3979,7 +3968,10 @@ const server = http.createServer(async (req, res) => {
   // GET /api/gmaps/status — Live progress of gosom/google-maps-scraper bulk job
   if (req.method === 'GET' && pathname === '/api/gmaps/status') {
     const shown = getDisplayedLeads();
-    const analyzedPoolCount = ['TN', 'DUBAI', 'AU', 'US'].reduce((acc, rk) => acc + (REGION_LISTS[rk] || []).length, 0);
+    const analyzedPoolCount = ['TN', 'DUBAI', 'AU', 'US'].reduce(
+      (acc, rk) => acc + (REGION_LISTS[rk] || []).filter(isGmapsScraperLead).length,
+      0
+    );
     return sendJson(res, 200, {
       ok: true,
       job: getGmapsJobSnapshot(),
@@ -4712,9 +4704,9 @@ const server = http.createServer(async (req, res) => {
     const repliedLeads = allTracked.filter(l => l.emailStatus === 'replied');
     const displayedLeads = getDisplayedLeads();
     const curReg = activeAnalyzedRegion || 'ALL';
-    const rawRegionAll = curReg === 'ALL'
+    const rawRegionAll = (curReg === 'ALL'
       ? ['TN', 'DUBAI', 'AU', 'US'].flatMap((rk) => REGION_LISTS[rk] || [])
-      : (REGION_LISTS[curReg] || []);
+      : (REGION_LISTS[curReg] || [])).filter(isGmapsScraperLead);
     const judgeRun = curReg === 'ALL'
       ? { approvedLeads: rawRegionAll, judgeBatchSummary: null }
       : runThreeAgentAnalyzeBatch(rawRegionAll, curReg, activeDistrictQuery);
@@ -4867,10 +4859,10 @@ const server = http.createServer(async (req, res) => {
       },
       scannerState: {
         ...scannerState,
-        tnTotal: REGION_LISTS.TN.length,
-        usTotal: REGION_LISTS.US.length,
-        dubaiTotal: REGION_LISTS.DUBAI.length,
-        auTotal: REGION_LISTS.AU.length
+        tnTotal: (REGION_LISTS.TN || []).filter(isGmapsScraperLead).length,
+        usTotal: (REGION_LISTS.US || []).filter(isGmapsScraperLead).length,
+        dubaiTotal: (REGION_LISTS.DUBAI || []).filter(isGmapsScraperLead).length,
+        auTotal: (REGION_LISTS.AU || []).filter(isGmapsScraperLead).length
       },
       tnDistricts: ALL_TN_DISTRICTS,
       usCities: ALL_US_CITIES,
@@ -4881,7 +4873,7 @@ const server = http.createServer(async (req, res) => {
       counts: {
         totalLeads: displayedLeads.length,
         filteredTotal: displayedLeads.length,
-        analyzedTotal: ['TN', 'DUBAI', 'AU', 'US'].reduce((acc, rk) => acc + (REGION_LISTS[rk] || []).length, 0),
+        analyzedTotal: ['TN', 'DUBAI', 'AU', 'US'].reduce((acc, rk) => acc + (REGION_LISTS[rk] || []).filter(isGmapsScraperLead).length, 0),
         regionTotal: regionAll.length,
         regionOldWebsiteCount: regionAll.filter(l => l.hasWebsite).length,
         regionNoWebsiteCount: regionAll.filter(l => !l.hasWebsite).length,
@@ -4930,7 +4922,8 @@ const server = http.createServer(async (req, res) => {
       const seenIds = new Set();
       for (const rk of ['TN', 'DUBAI', 'AU', 'US']) {
         for (const item of (REGION_LISTS[rk] || [])) {
-          if (!item || (item.id && seenIds.has(item.id))) continue;
+          if (!isGmapsScraperLead(item)) continue;
+          if (item.id && seenIds.has(item.id)) continue;
           if (item.id) seenIds.add(item.id);
           rows.push(item);
         }
@@ -5301,9 +5294,6 @@ const server = http.createServer(async (req, res) => {
       activeAnalyzedRegion = action;
       activeStateFilter = '';
       activeDistrictQuery = '';
-      if (REGION_LISTS[action].length === 0) {
-        seedRealVerifiedCompanies(action);
-      }
       return sendJson(res, 200, {
         ok: true,
         analyzeMenuOpen,
@@ -5317,11 +5307,8 @@ const server = http.createServer(async (req, res) => {
 
     if (action === 'FILTER_STATUS') {
       activeWebsiteFilter = body.statusFilter || 'ALL';
-      const region = activeAnalyzedRegion || 'TN';
+      const region = activeAnalyzedRegion || 'ALL';
       activeAnalyzedRegion = region;
-      if (getDisplayedLeads().length < 9) {
-        appendUniqueBusinessesToRegion(region, 12, activeWebsiteFilter);
-      }
       return sendJson(res, 200, {
         ok: true,
         analyzeMenuOpen,
