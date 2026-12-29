@@ -1945,11 +1945,12 @@ function toggleOneClickSmartFilter(ev) {
       hasEmail: false
     });
   } else {
+    const isNoWebsiteOnly = selectedWebsiteFilter === 'NO_WEBSITE';
     applyUnifiedFilters({
       minRating: 4.0,
       minReviews: 10,
       hasPhone: true,
-      hasEmail: true
+      hasEmail: !isNoWebsiteOnly
     });
   }
 }
@@ -2044,8 +2045,7 @@ async function runDistrictSearch() {
   const region = selectedRadarRegion || (appState && appState.activeAnalyzedRegion) || 'ALL';
   const btn = document.getElementById('btn-district-search');
   radarPage = 1;
-  // Reset Filter checks on fresh Analyze so ALL scraped businesses (up to 5,000+) show first; user narrows via Filter later!
-  selectedWebsiteFilter = 'ALL';
+  // Reset quality Filter toggle on fresh Analyze while KEEPING user's Country, State/City, Business & Website selection!
   selectedMinRating = 0;
   selectedMinReviews = 0;
   selectedHasEmail = false;

@@ -406,15 +406,20 @@ function buildScanTasks({ region = 'ALL', stateFilter = '', businessCategory = '
     return tasks;
   }
 
-  // Expand location pool with State Tier sub-areas so repeat/5,000 bulk Analyze hits fresh neighborhoods!
-  if (!cleanState) {
-    const cityMap = new Map(matchedCities.map((c) => [c.name, c]));
+  // Expand location pool with State Tier sub-areas (both for full-country & single-city Analyze so 5,000 target finds fresh neighborhoods!)
+  {
+    const cityMap = new Map(cities.map((c) => [c.name, c]));
     const regKeys = reg === 'ALL' ? ['TN', 'DUBAI', 'US', 'AU'] : [reg === 'DB' || reg === 'UAE' ? 'DUBAI' : reg];
     const expanded = [...matchedCities];
+    const sfLow = cleanState.toLowerCase().split(',')[0].split('&')[0].trim();
     for (const rk of regKeys) {
       for (const grp of (STATE_TIER_HIERARCHY[rk] || [])) {
         for (const hc of (grp.cities || [])) {
-          const parent = cityMap.get(hc.name) || matchedCities.find((x) => x.region === rk) || matchedCities[0];
+          const hcLow = hc.name.toLowerCase().split(',')[0].split('&')[0].trim();
+          const subMatch = !cleanState || hcLow === sfLow || hc.name.toLowerCase() === cleanState.toLowerCase() ||
+            (hc.subStates || []).some((s) => s.toLowerCase().trim() === sfLow);
+          if (!subMatch) continue;
+          const parent = cityMap.get(hc.name) || matchedCities[0] || cities[0];
           for (const sub of (hc.subStates || [])) {
             expanded.push({
               name: `${sub}, ${hc.name}`,

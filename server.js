@@ -3937,7 +3937,6 @@ const server = http.createServer(async (req, res) => {
     activeStateFilter = stateFilter;
     activeBusinessCategory = businessCategory;
     activeDistrictQuery = query;
-    activeWebsiteFilter = 'ALL';
     activeMinRating = 0;
     activeMinReviews = 0;
     activeHasEmail = false;
